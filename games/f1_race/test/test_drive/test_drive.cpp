@@ -39,7 +39,16 @@ constexpr std::int32_t kFrame120 = 8;
 
 /// The demo's own circuit: 512 segments is long enough that a second of throttle
 /// cannot wrap it, so the lap tests are about laps and not about arithmetic.
-const Circuit& kLong = circuits::kCircuits[0];
+///
+/// Its traffic is switched off here. These cases are about the wheel, the pedals
+/// and the clock; a rival in the way would turn them into traffic tests that fail
+/// when the seed changes. F4's own cases below put the cars back.
+Circuit kLong{circuits::kCircuits[0].segments, circuits::kCircuits[0].count,
+              circuits::kCircuits[0].lapTime, 0};
+
+/// The same road with its rivals on it: three cars, ready to be placed.
+Circuit kBusy{circuits::kCircuits[0].segments, circuits::kCircuits[0].count,
+              circuits::kCircuits[0].lapTime, 3};
 
 /// Sixteen segments: a lap short enough to cross on purpose.
 Segment gShortSegments[16] = {};
@@ -102,12 +111,11 @@ void test_the_loop_does_not_depend_on_the_frame_rate(void) {
                            static_cast<int>(hundredTwenty.zQ8));
 }
 
-void test_steering_is_a_rate_that_stops_at_the_edge(void) {
+void test_the_wheel_crosses_the_kerb_and_stops_on_the_grass(void) {
     Drive drive;
     drive.start(kLong);
 
     PadState right;
-    right.a = true;
     right.right = true;
     // A tenth of a second of steering: some travel, but nowhere near the edge.
     for (int frame = 0; frame < 6; ++frame) {
@@ -117,48 +125,49 @@ void test_steering_is_a_rate_that_stops_at_the_edge(void) {
     TEST_ASSERT_TRUE(drive.carXQ8 > 0);
     TEST_ASSERT_TRUE(drive.carXQ8 < Drive::kMaxLateralQ8);
 
-    // Held long enough, the car reaches the tarmac's edge and stays there.
+    // The wheel moves the car 10 units a frame, so the kerb at 256 is crossed
+    // between the 25th frame and the 26th.
+    for (int frame = 6; frame < 25; ++frame) {
+        drive.step(right, kFrame60, kLong);
+    }
+    TEST_ASSERT_TRUE(drive.carXQ8 <= Drive::kMaxLateralQ8);
+    drive.step(right, kFrame60, kLong);
+    TEST_ASSERT_TRUE(drive.carXQ8 > Drive::kMaxLateralQ8);
+
+    // Held past the kerb, the car stops where the verge stops it, not at the
+    // tarmac's edge: that is the room a mistake gets.
     for (int frame = 0; frame < 60; ++frame) {
         drive.step(right, kFrame60, kLong);
     }
-    TEST_ASSERT_EQUAL_INT(Drive::kMaxLateralQ8, drive.carXQ8);
+    TEST_ASSERT_EQUAL_INT(Drive::kVergeLimitQ8, drive.carXQ8);
 
     PadState left;
-    left.a = true;
     left.left = true;
     for (int frame = 0; frame < 120; ++frame) {
         drive.step(left, kFrame60, kLong);
     }
-    TEST_ASSERT_EQUAL_INT(-Drive::kMaxLateralQ8, drive.carXQ8);
+    TEST_ASSERT_EQUAL_INT(-Drive::kVergeLimitQ8, drive.carXQ8);
     TEST_ASSERT_EQUAL_INT(-1, drive.steer);
 }
 
-void test_the_car_stays_on_the_tarmac_at_both_edges(void) {
+void test_the_car_can_put_a_wheel_on_the_grass(void) {
     road::Projection projection;
     projection.build(240, 240);
     const int halfBottom = projection.halfWidth(projection.rows - 1);
     constexpr int kCarHalf = 12;
 
-    Drive drive;
-    drive.start(kLong);
-    PadState right;
-    right.right = true;
-    for (int frame = 0; frame < 60; ++frame) {
-        drive.step(right, kFrame60, kLong);
-    }
-    const int rightColumn =
-        road::carColumn(projection.centreX, halfBottom, kCarHalf, drive.carXQ8);
-    TEST_ASSERT_EQUAL_INT(projection.centreX + halfBottom - 2 * kCarHalf, rightColumn);
+    const int atKerb =
+        road::carColumn(projection.centreX, halfBottom, kCarHalf, Drive::kMaxLateralQ8);
+    const int onGrass =
+        road::carColumn(projection.centreX, halfBottom, kCarHalf, Drive::kVergeLimitQ8);
 
-    PadState left;
-    left.left = true;
-    for (int frame = 0; frame < 120; ++frame) {
-        drive.step(left, kFrame60, kLong);
-    }
-    const int leftColumn =
-        road::carColumn(projection.centreX, halfBottom, kCarHalf, drive.carXQ8);
-    TEST_ASSERT_EQUAL_INT(projection.centreX - halfBottom, leftColumn);
-    TEST_ASSERT_TRUE(rightColumn > leftColumn);
+    // At the kerb the car's outer edge is exactly the tarmac's edge...
+    TEST_ASSERT_EQUAL_INT(projection.centreX + halfBottom - 2 * kCarHalf, atKerb);
+    // ...and past it the outer half of the car is over the grass, still inside
+    // the frame, which is what makes the verge readable.
+    TEST_ASSERT_TRUE(onGrass > atKerb);
+    TEST_ASSERT_TRUE(onGrass + 2 * kCarHalf > projection.centreX + halfBottom);
+    TEST_ASSERT_TRUE(onGrass + 2 * kCarHalf < 2 * projection.centreX);
 }
 
 void test_crossing_the_line_advances_the_lap_and_refills_the_clock(void) {
@@ -230,6 +239,153 @@ void test_start_clears_the_last_race(void) {
     TEST_ASSERT_EQUAL_INT(0, drive.gears.speedQ8());
     TEST_ASSERT_EQUAL_INT(41000, drive.race.timeLeftMs);
     TEST_ASSERT_TRUE(drive.race.state == RaceState::Running);
+    // A new race is not still inside the last crash either.
+    TEST_ASSERT_FALSE(drive.crash.active());
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(kLong.traffic), drive.traffic.count());
+}
+
+// --- The corner, the verge and the traffic -----------------------------------
+
+void test_a_corner_pushes_the_car_outwards_at_speed(void) {
+    // One circuit that turns one way only, all the way round.
+    Segment turn[8] = {};
+    for (int i = 0; i < 8; ++i) {
+        turn[i] = Segment{43, 0};
+    }
+    Circuit corner{turn, 8, 60, 0};
+
+    // Standing still in a corner is standing still: the drift is speed times
+    // curvature, and half of that product is zero.
+    Drive still;
+    still.start(corner);
+    still.step(PadState{}, kFrame60, corner);
+    TEST_ASSERT_EQUAL_INT(0, still.carXQ8);
+
+    // At speed the right-hander throws the car towards the outside, which is the
+    // left kerb. The wheel pulls 10 units a frame the other way at its most, so
+    // this is a drift the driver can hold against -- but not ignore.
+    Drive fast;
+    fast.start(corner);
+    PadState pedal;
+    pedal.a = true;
+    for (int frame = 0; frame < 90; ++frame) {
+        fast.step(pedal, kFrame60, corner);
+    }
+    TEST_ASSERT_TRUE(fast.gears.speedQ8() > (8 << 8));
+    TEST_ASSERT_TRUE(fast.carXQ8 < -8);
+}
+
+void test_the_grass_takes_speed_away(void) {
+    Segment straight[8] = {};
+    Circuit road{straight, 8, 60, 0};
+
+    Drive onTarmac;
+    Drive onGrass;
+    onTarmac.start(road);
+    onGrass.start(road);
+
+    PadState pedal;
+    pedal.a = true;
+    PadState offTheRoad = pedal;
+    offTheRoad.right = true;
+
+    for (int frame = 0; frame < 60; ++frame) {
+        onTarmac.step(pedal, kFrame60, road);
+        onGrass.step(offTheRoad, kFrame60, road);
+    }
+
+    TEST_ASSERT_EQUAL_INT(Drive::kVergeLimitQ8, onGrass.carXQ8);
+    // Same pedal, same second: the car that left the road is slower, and that is
+    // the whole rule. Leaving the tarmac is a mistake, not a shortcut.
+    TEST_ASSERT_TRUE(onGrass.gears.speedQ8() < onTarmac.gears.speedQ8());
+}
+
+/// Drive with a single rival placed in the car's own lane, a bumper ahead, and
+/// nothing else on the road: the setup every crash case needs.
+void forceAHit(Drive& drive, const Circuit& circuit) {
+    drive.traffic.start(1, 0xC0FFEEu);
+    drive.traffic.mutableRival(0).aheadQ8 = 0;
+    drive.traffic.mutableRival(0).xQ8 = drive.carXQ8;
+    // It drives on while the player is stopped, or the car would be hit again
+    // the instant the stall ends.
+    drive.traffic.mutableRival(0).speedQ8 = Traffic::kSlowestQ8;
+    drive.traffic.mutableRival(0).palette = 1;
+    (void)circuit;
+}
+
+void test_a_collision_stops_the_car_and_costs_time(void) {
+    Drive drive;
+    drive.start(kBusy);
+    drive.traffic.start(1, 0xABCu);
+    drive.traffic.mutableRival(0).aheadQ8 = 400 << 8;   // parked past the horizon
+
+    PadState pedal;
+    pedal.a = true;
+    for (int frame = 0; frame < 40; ++frame) {
+        drive.step(pedal, kFrame60, kBusy);
+    }
+    TEST_ASSERT_TRUE(drive.gears.speedQ8() > 0);
+    TEST_ASSERT_FALSE(drive.crash.active());
+
+    forceAHit(drive, kBusy);
+    const std::int32_t clockBefore = drive.race.timeLeftMs;
+    drive.step(pedal, kFrame60, kBusy);
+
+    TEST_ASSERT_TRUE(drive.crash.state() == CrashState::Blast);
+    TEST_ASSERT_EQUAL_INT(0, drive.gears.speedQ8());
+    // The frame's own tick plus the penalty: the clock pays for the mistake.
+    TEST_ASSERT_EQUAL_INT(clockBefore - kFrame60 - Crash::kPenaltyMs, drive.race.timeLeftMs);
+}
+
+void test_the_car_is_stopped_during_the_stall_and_comes_back_centred(void) {
+    Drive drive;
+    drive.start(kBusy);
+    drive.traffic.start(1, 0xABCu);
+    drive.traffic.mutableRival(0).aheadQ8 = 400 << 8;
+
+    PadState pedal;
+    pedal.a = true;
+    pedal.right = true;
+    for (int frame = 0; frame < 40; ++frame) {
+        drive.step(pedal, kFrame60, kBusy);
+    }
+
+    forceAHit(drive, kBusy);
+    drive.step(pedal, kFrame60, kBusy);
+    TEST_ASSERT_TRUE(drive.crash.active());
+
+    // Out of the driver's hands: the throttle does nothing and the car does not
+    // creep along a frozen lap.
+    const std::uint32_t stoppedAt = drive.zQ8;
+    for (int frame = 0; frame < 40; ++frame) {
+        drive.step(pedal, kFrame60, kBusy);
+    }
+    TEST_ASSERT_TRUE(drive.crash.active());
+    TEST_ASSERT_EQUAL_UINT32(stoppedAt, drive.zQ8);
+    TEST_ASSERT_EQUAL_INT(0, drive.gears.speedQ8());
+
+    // When the stall ends the car is on the centreline, from a standstill --
+    // with the pads released, or the wheel would take it off the line again.
+    const PadState released;
+    for (int frame = 0; frame < 100; ++frame) {
+        drive.step(released, kFrame60, kBusy);
+    }
+    TEST_ASSERT_FALSE(drive.crash.active());
+    TEST_ASSERT_EQUAL_INT(0, drive.carXQ8);
+    TEST_ASSERT_EQUAL_INT(0, drive.gears.speedQ8());
+}
+
+void test_the_blast_shows_its_frames_and_then_the_stall_holds(void) {
+    Crash crash;
+    crash.start();
+    TEST_ASSERT_EQUAL_INT(0, crash.frame());
+    crash.step(Crash::kBlastMs / Crash::kBlastFrames);
+    TEST_ASSERT_EQUAL_INT(1, crash.frame());
+    crash.step(Crash::kBlastMs / Crash::kBlastFrames);
+    TEST_ASSERT_EQUAL_INT(2, crash.frame());
+    crash.step(Crash::kBlastMs / Crash::kBlastFrames);
+    TEST_ASSERT_TRUE(crash.state() == CrashState::Stalled);
+    TEST_ASSERT_TRUE(crash.active());
 }
 
 // --- The pad seam ------------------------------------------------------------
@@ -342,8 +498,13 @@ int main(int, char**) {
     RUN_TEST(test_held_throttle_accelerates_and_moves_the_camera);
     RUN_TEST(test_a_pedal_is_a_level_and_not_a_frame);
     RUN_TEST(test_the_loop_does_not_depend_on_the_frame_rate);
-    RUN_TEST(test_steering_is_a_rate_that_stops_at_the_edge);
-    RUN_TEST(test_the_car_stays_on_the_tarmac_at_both_edges);
+    RUN_TEST(test_the_wheel_crosses_the_kerb_and_stops_on_the_grass);
+    RUN_TEST(test_the_car_can_put_a_wheel_on_the_grass);
+    RUN_TEST(test_a_corner_pushes_the_car_outwards_at_speed);
+    RUN_TEST(test_the_grass_takes_speed_away);
+    RUN_TEST(test_a_collision_stops_the_car_and_costs_time);
+    RUN_TEST(test_the_car_is_stopped_during_the_stall_and_comes_back_centred);
+    RUN_TEST(test_the_blast_shows_its_frames_and_then_the_stall_holds);
     RUN_TEST(test_crossing_the_line_advances_the_lap_and_refills_the_clock);
     RUN_TEST(test_a_dead_clock_stops_the_car_even_with_the_throttle_held);
     RUN_TEST(test_start_clears_the_last_race);

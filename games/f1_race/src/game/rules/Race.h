@@ -54,6 +54,25 @@ struct Race {
         }
     }
 
+    /**
+     * @brief Takes time off the clock for a mistake.
+     *
+     * A collision costs time twice -- the 1.5 s spent stationary and a fixed
+     * penalty on top -- and a clock that dies from the penalty ends the race the
+     * same way one that ran out does. That is why this is here and not in the
+     * crash: the clock has one way of stopping.
+     */
+    void penalise(std::int32_t ms) {
+        if (state != RaceState::Running || ms <= 0) {
+            return;
+        }
+        timeLeftMs -= ms;
+        if (timeLeftMs <= 0) {
+            timeLeftMs = 0;
+            state = RaceState::TimedOut;
+        }
+    }
+
     /// @brief Called when the car crosses the start line.
     void crossLine(const Circuit& circuit) {
         if (state != RaceState::Running) {

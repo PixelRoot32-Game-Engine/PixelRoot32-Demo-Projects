@@ -46,6 +46,7 @@ enum class Role : std::uint8_t {
     PlayerCar,    ///< The player's car (red, as the era's F1 cars were).
     RivalAmber,   ///< Rival car, first palette.
     RivalBlue,    ///< Rival car, second palette.
+    RivalGreen,   ///< Rival car, third palette.
     HillFar,      ///< Distant ridge behind the road, hazier than the grass.
     HillNear,     ///< Nearer ridge, drawn over the foot of the far one.
     Count
@@ -69,6 +70,7 @@ inline constexpr Rgb kRoles[kRoleCount] = {
     /* PlayerCar   */ {219, 36, 0},
     /* RivalAmber  */ {255, 182, 0},
     /* RivalBlue   */ {36, 36, 170},
+    /* RivalGreen  */ {36, 182, 85},
     /* HillFar     */ {36, 73, 85},
     /* HillNear    */ {36, 109, 85},
 };

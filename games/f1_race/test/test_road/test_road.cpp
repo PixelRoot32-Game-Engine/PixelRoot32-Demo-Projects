@@ -25,7 +25,9 @@
 #include "game/rules/Circuit.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
+#include "game/rules/RoadTraffic.h"
 #include "game/rules/RoadView.h"
+#include "game/rules/Traffic.h"
 #include "generated/circuits.h"
 
 namespace {
@@ -302,6 +304,170 @@ void test_paint_covers_the_frame_and_never_escapes_it(void) {
     }
 }
 
+// --- Traffic on the road -----------------------------------------------------
+
+/// A target that keeps every span, so a case can ask where a colour went and how
+/// wide it was. The painter is a template over two methods; this is what makes
+/// "the rivals are drawn where the projection says" an assertion.
+struct SpanLog {
+    struct Span {
+        int x, y, w;
+        palette::Rgb colour;
+    };
+    std::vector<Span> spans;
+
+    void span(int x, int y, int w, palette::Rgb colour) { spans.push_back({x, y, w, colour}); }
+    void fill(int x, int y, int w, int h, palette::Rgb colour) {
+        for (int row = 0; row < h; ++row) {
+            span(x, y + row, w, colour);
+        }
+    }
+
+    static bool is(palette::Rgb a, palette::Rgb b) {
+        return a.r == b.r && a.g == b.g && a.b == b.b;
+    }
+
+    /// Width of the widest span of a role: the rival's body.
+    int widestOf(palette::Role role) const {
+        const palette::Rgb wanted = palette::rgb(role);
+        int widest = 0;
+        for (const Span& span : spans) {
+            if (is(span.colour, wanted) && span.w > widest) {
+                widest = span.w;
+            }
+        }
+        return widest;
+    }
+
+    /// Left edge of the widest span of a role, or -1.
+    int bodyXOf(palette::Role role) const {
+        const palette::Rgb wanted = palette::rgb(role);
+        int widest = 0;
+        int x = -1;
+        for (const Span& span : spans) {
+            if (is(span.colour, wanted) && span.w > widest) {
+                widest = span.w;
+                x = span.x;
+            }
+        }
+        return x;
+    }
+
+    /// Row of the first span of a role, or -1: the order spans arrive in is the
+    /// order they are painted in.
+    int firstYOf(palette::Role role) const {
+        const palette::Rgb wanted = palette::rgb(role);
+        for (const Span& span : spans) {
+            if (is(span.colour, wanted)) {
+                return span.y;
+            }
+        }
+        return -1;
+    }
+};
+
+void test_a_rival_is_painted_on_the_road_s_centreline_and_at_its_lane(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    Traffic field;
+    field.start(1, 0x1234u);
+    field.mutableRival(0).aheadQ8 = 6 << 8;
+    field.mutableRival(0).xQ8 = 0;
+    field.mutableRival(0).palette = 0;
+
+    SpanLog centred;
+    road::paintRivals(centred, projection, gStraightCircuit, camera, field);
+
+    const int width = centred.widestOf(palette::Role::RivalAmber);
+    TEST_ASSERT_TRUE(width >= 4);
+    TEST_ASSERT_TRUE(width <= road::kRivalWidthPx);
+    // In the middle of the road, so its middle is the camera axis.
+    const int bodyX = centred.bodyXOf(palette::Role::RivalAmber);
+    TEST_ASSERT_INT_WITHIN(1, projection.centreX, bodyX + width / 2);
+
+    // Every span stays in its band and inside the frame.
+    for (const SpanLog::Span& span : centred.spans) {
+        TEST_ASSERT_TRUE(span.y >= projection.horizon);
+        TEST_ASSERT_TRUE(span.y < kHeight);
+        TEST_ASSERT_TRUE(span.x >= 0);
+        TEST_ASSERT_TRUE(span.x + span.w <= kWidth);
+    }
+
+    // The same car on the right kerb is painted to the right of that.
+    field.mutableRival(0).xQ8 = 220;
+    SpanLog atTheKerb;
+    road::paintRivals(atTheKerb, projection, gStraightCircuit, camera, field);
+    TEST_ASSERT_TRUE(atTheKerb.bodyXOf(palette::Role::RivalAmber) > bodyX + 20);
+}
+
+void test_a_rival_farther_out_is_painted_smaller(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    Traffic near;
+    near.start(1, 0x1234u);
+    near.mutableRival(0).aheadQ8 = 4 << 8;
+    near.mutableRival(0).xQ8 = 0;
+    near.mutableRival(0).palette = 0;
+    SpanLog close;
+    road::paintRivals(close, projection, gStraightCircuit, camera, near);
+
+    Traffic far;
+    far.start(1, 0x1234u);
+    far.mutableRival(0).aheadQ8 = 24 << 8;
+    far.mutableRival(0).xQ8 = 0;
+    far.mutableRival(0).palette = 0;
+    SpanLog distant;
+    road::paintRivals(distant, projection, gStraightCircuit, camera, far);
+
+    // The projection gives a smaller half width farther up, so the billboard
+    // shrinks with it -- no table of sizes, one proportion.
+    TEST_ASSERT_TRUE(close.widestOf(palette::Role::RivalAmber) >
+                     distant.widestOf(palette::Role::RivalAmber));
+    TEST_ASSERT_TRUE(distant.widestOf(palette::Role::RivalAmber) >= 3);
+}
+
+void test_a_rival_beyond_the_projection_is_not_painted(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    Traffic field;
+    field.start(1, 0x1234u);
+    field.mutableRival(0).aheadQ8 = 5000 << 8;   // past the last row's distance
+    field.mutableRival(0).palette = 0;
+
+    SpanLog log;
+    road::paintRivals(log, projection, gStraightCircuit, camera, field);
+
+    TEST_ASSERT_EQUAL_INT(0, static_cast<int>(log.spans.size()));
+}
+
+void test_rivals_are_painted_far_to_near(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    Traffic field;
+    field.start(2, 0x1234u);
+    field.mutableRival(0).aheadQ8 = 4 << 8;      // near, amber
+    field.mutableRival(0).xQ8 = -120;
+    field.mutableRival(0).palette = 0;
+    field.mutableRival(1).aheadQ8 = 16 << 8;     // far, blue
+    field.mutableRival(1).xQ8 = 120;
+    field.mutableRival(1).palette = 1;
+
+    SpanLog log;
+    road::paintRivals(log, projection, gStraightCircuit, camera, field);
+
+    const int far = log.firstYOf(palette::Role::RivalBlue);
+    const int near = log.firstYOf(palette::Role::RivalAmber);
+    TEST_ASSERT_TRUE(far >= 0);
+    TEST_ASSERT_TRUE(near >= 0);
+    // Painted far first, and a farther row is higher up: that pair of facts is
+    // the whole depth buffer.
+    TEST_ASSERT_TRUE(far < near);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -315,6 +481,10 @@ int main(void) {
     RUN_TEST(test_every_circuit_stays_in_its_band);
     RUN_TEST(test_dashes_follow_the_segment_index);
     RUN_TEST(test_paint_covers_the_frame_and_never_escapes_it);
+    RUN_TEST(test_a_rival_is_painted_on_the_road_s_centreline_and_at_its_lane);
+    RUN_TEST(test_a_rival_farther_out_is_painted_smaller);
+    RUN_TEST(test_a_rival_beyond_the_projection_is_not_painted);
+    RUN_TEST(test_rivals_are_painted_far_to_near);
 
     return UNITY_END();
 }
