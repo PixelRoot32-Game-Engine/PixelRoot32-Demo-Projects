@@ -15,18 +15,19 @@
 
 **A rear-view Formula 1 arcade racer on a 240×240 panel, where the circuit is a
 table of curvatures rather than a map.** The same segment vector draws the
-asphalt in perspective, places the traffic and decides the collisions; the
-minimap will be the same table again. Ten circuits of two bytes per segment,
-three overlapping levels, no tilemap, no texture, no asset file.
+asphalt in perspective, places the traffic, decides the collisions and draws the
+minimap in the band. Ten circuits of two bytes per segment, three overlapping
+levels, no tilemap, no texture, no asset file.
 
-**This repository state is phase F5.** The game has a shape now: ten circuits,
-three overlapping skill levels (1–5, 3–7, 6–10 as the manual lists them) and a
-title screen that chooses between them. F4's traffic, collisions and crash are
-behind it, then F3's two gears, lap clock and HUD proved at compile time, then
-F2's road — a projection built one screen row at a time, tarmac written as raw
-spans. The car is a 4bpp sprite drawn through the engine's renderer, the rivals
-are four rectangles on the road's own rows, the title is rectangles and text,
-and the frame still has exactly two writers which still agree.
+**This repository state is phase F5, with its assets reworked.** The game has a
+shape: ten circuits, three overlapping skill levels (1–5, 3–7, 6–10 as the manual
+lists them) and a title screen that chooses between them. Since the last pause
+the cars are drawn properly — a 32×22 player's car and five sizes of rival, so
+the field shrinks with distance — and the band carries a minimap of the circuit
+with the car's place on it. F4's traffic and crash are behind that, then F3's two
+gears, lap clock and HUD proved at compile time, then F2's road: a projection
+built one screen row at a time, tarmac written as raw spans. The frame still has
+exactly two writers, which still agree.
 
 Select on a board still opens the **colour probe** from phase F1: it draws each
 palette role twice, reads the raw ones back and reports `PASS n/n`. That is the
@@ -44,7 +45,7 @@ Set in [`lib/platformio.ini`](lib/platformio.ini):
 
 | Flag | Value | Why |
 |------|-------|-----|
-| `PIXELROOT32_ENABLE_4BPP_SPRITES` | on | The player's car is a 16-colour sprite. Without it the sprite descriptors compile to nothing. (The rivals are rectangles on the road, not sprites: `Sprite4bpp` cannot be scaled and they have to shrink with distance.) |
+| `PIXELROOT32_ENABLE_4BPP_SPRITES` | on | The player's car and the rivals are 16-colour sprites. Without it the sprite descriptors compile to nothing. The engine cannot scale a 4bpp blit, so the rivals ship as five sizes and the road picks one per row; nothing is resampled at run time. |
 | `PIXELROOT32_ENABLE_AUDIO` | `0` | No sound in this phase. F6 turns it on with its own measured cost; the platform wiring for I2S and SDL2 audio is already there behind the flag. |
 | `PIXELROOT32_ENABLE_PARTICLES` | `0` | No effects yet. |
 | `PIXELROOT32_ENABLE_UI_SYSTEM` | `0` | The HUD is `Renderer` text and rectangles; a layout tree would be dead weight. |
@@ -154,20 +155,42 @@ score is one point per ten world units covered, so it stops with the clock.
 - **A HUD layout the compiler checks.** Every column of the band is a
   `constexpr` in [`HudLayout.h`](src/game/render/HudLayout.h), and a
   `static_assert` per column proves the labels, the tachometer, the gear, the
-  speed, the clock and the score all fit a 240-px frame without touching each
-  other — and that the band stays above the horizon. The wider canvas gets the
+  speed, the clock, the score and the minimap all fit a 240-px frame without
+  touching each other — and that the band stays above the horizon. The wider
+  canvas gets the
   extra pixels as gap, because the right cluster is placed from the frame's
   right edge. The drawing itself is a template over a surface
   ([`HudPainter.h`](src/game/render/HudPainter.h)), which is why the suite can
   record the band's commands and assert them, and why
   `tools/preview_road.cpp` can paint the same band to a bitmap — the demo, the
   test and the preview all run one painter.
-- **The car is a sprite in the engine's format.** Three 24×16 4bpp frames (a
+- **The car is a sprite in the engine's format.** Three 32×22 4bpp frames (a
   straight one and its mirror for the turn) packed by
   [`tools/art_car.py`](tools/art_car.py) from ASCII art that is the actual
-  source: index 0 is transparent, so the road shows through the gap under the
-  wing, and the palette is five engine `Color`s, which keeps the sprite on the
-  same RGB332 grid as everything else.
+  source: index 0 is transparent, so the road shows through the gaps between the
+  tyres, and the palette is six engine `Color`s — body, wing, tyre, shadow and
+  rim — which keeps the sprite on the same RGB332 grid as everything else. The
+  turning frame is not a recolour: the whole silhouette moves two pixels left and
+  the wing loses its outer tip, so a corner shows in the shape and not only in
+  the body colour.
+- **A rival is one of five cars, and the road picks.** `tools/art_rivals.py`
+  draws the same car five times, from 24×16 down to 8×5, sharing one four-slot
+  palette; [`assets/Rival.h`](src/game/assets/Rival.h) points three of those
+  palettes — amber, blue, green — at each frame, so six rivals in three colours
+  cost five pictures. `rules/RivalTiers.h` owns the sizes and the thresholds, and
+  the suite checks the generated art against it: a tier cannot shrink without its
+  picture. The tier is chosen from the row's own half width, so the shrink is the
+  road's geometry rather than a table of distances.
+- **The minimap is the circuit, not a drawing of it.**
+  [`rules/Minimap.h`](src/game/rules/Minimap.h) walks the same curvature table a
+  second time, a thirty-second of a turn per step, and samples the walk into
+twenty-six points: the loop that comes out is the track the road draws in
+perspective, folded flat. A circuit whose table did not close would show as an
+outline that does not meet — the most useful thing a minimap can say about a
+broken track. The loop is normalised into a square, kept to its own aspect and
+laid down landscape, then the band scales it into its 30-px box; the car's dot is
+one of the outline's own points, so it cannot drift off the line. It is built
+once per circuit, not once per frame, and drawn with the engine's `drawLine`.
 - **The driving loop is a rule, and the suite runs it.** `Drive::step` takes the
   pad, advances the gearbox, banks the distance, wraps the lap and moves the car
   across the road — one frame at a time, no window and no engine. That is the
@@ -229,21 +252,24 @@ src/
 ├── platforms/                backend wiring per target
 ├── generated/
 │   ├── circuits.h            curvature tables, emitted by tools/
-│   └── car.h                 the car's 4bpp frames, emitted by tools/
+│   ├── car.h                 the car's 4bpp frames, emitted by tools/
+│   └── rivals.h              the rivals' five sizes, emitted by tools/
 ├── game/
-│   ├── assets/               Car.h: the sprite descriptors and their palette
+│   ├── assets/               Car.h and Rival.h: sprite descriptors and palettes
 │   ├── rules/                engine-free: everything the host suite can reach
 │   │   ├── Palette.h         the roles, all on the RGB332 grid
 │   │   ├── Circuit.h         segments, lap length, mask wrap
 │   │   ├── RoadMath.h        per-row projection, the curvature walk, the car's column
 │   │   ├── RoadView.h        sky, ridges, tarmac, kerbs, dashes
-│   │   ├── RoadTraffic.h     rivals as billboards on the road's own rows
+│   │   ├── RoadTraffic.h     where each rival stands, and how small it is there
 │   │   ├── Gears.h           LOW and HI: pull, ceilings, drag, edge-triggered shifts
 │   │   ├── Race.h            clock, laps and score
 │   │   ├── Traffic.h         the rivals: distance, lane, pace, recycling, hits
 │   │   ├── Crash.h           blast, stall and the moment the driver is back
 │   │   ├── Drive.h           the loop: pad levels → gearbox → lap → traffic
 │   │   ├── Levels.h          the three overlapping skill levels
+│   │   ├── Minimap.h         the loop, walked out of the curvature table
+│   │   ├── RivalTiers.h      the five sizes of rival and where each takes over
 │   │   └── Controls.h        button indices and the one pad read
 │   ├── render/
 │   │   ├── DirectSurface.h   the raw-pixel sink the road writes into
@@ -257,6 +283,7 @@ src/
 tools/
 ├── generate_circuits.py      emits generated/circuits.h; refuses a lap that does not close
 ├── art_car.py                emits generated/car.h from the ASCII frames it holds
+├── art_rivals.py             emits generated/rivals.h: five sizes of rival car
 └── preview_road.cpp          renders one frame to a BMP with the demo's own code
 test/
 ├── test_palette/             RGB332 exactness and packing
@@ -309,10 +336,12 @@ look at:
 
 `--kmh`, `--gear low|hi`, `--time`, `--score` and `--state
 running|timeout|finish` set the readouts, and `--no-hud` leaves the band out.
+The band carries the circuit's minimap, built from the same table, so `--z`
+moves the dot along the loop as well as the camera up the road.
 
-The traffic is painted by `road::paintRivals`, the same walk and the same
-billboards the panel gets, so a rival that reads wrong at 24 pixels reads wrong
-here first:
+The traffic is placed by `road::planRivals` and blitted from the same five
+frames the panel uploads, with the same three palettes, so a rival that reads
+wrong at 24 pixels reads wrong here first:
 
 ```bash
 /tmp/preview_road --rivals 6 --seed 99 -o /tmp/traffic.bmp

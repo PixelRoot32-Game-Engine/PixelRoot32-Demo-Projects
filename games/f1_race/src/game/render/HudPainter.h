@@ -18,14 +18,16 @@
 
 #include "game/render/HudLayout.h"
 #include "game/rules/Gears.h"
+#include "game/rules/Minimap.h"
 #include "game/rules/Race.h"
 
 namespace f1::hud {
 
 /// The inks a surface-agnostic painter can ask for. Named rather than numbered
 /// so each surface maps them: the demo to engine `Color`s, the preview to RGB
-/// values, a test to strings. The band uses the first three; the title adds the
-/// red of its name and an accent for the selected level.
+/// values, a test to strings. The band uses white and grey; the title adds the
+/// red of its name, and the accent marks what is chosen -- the selected level
+/// there, the car's place on the circuit here.
 enum class Ink : std::uint8_t { Black, White, Gray, Red, Accent };
 
 /// Score wider than its column would run under the frame edge, so the display
@@ -43,12 +45,16 @@ inline constexpr int kMaxSecondsShown = 99;
  * `Target` must provide:
  *   - `void rect(int x, int y, int w, int h, Ink ink)`
  *   - `void text(int x, int y, const char* text, int scale, Ink ink)`
+ *   - `void line(int x0, int y0, int x1, int y1, Ink ink)`
  *
- * Both draw with the top-left corner at (x, y), the same convention the engine's
- * primitives use.
+ * All draw with the top-left corner at (x, y), the same convention the engine's
+ * primitives use. `map` is the circuit's outline and `dot` the point of it the
+ * car is at; the caller builds the shape once per circuit rather than this
+ * painter walking the table every frame.
  */
 template <class Target>
-void paint(Target& target, int width, const Race& race, const GearBox& gears) {
+void paint(Target& target, int width, const Race& race, const GearBox& gears,
+           const minimap::Shape& map, int dot) {
     target.rect(0, 0, width, kBandHeight, Ink::Black);
 
     // Tachometer: filled from the left as a share of HI's top, so the bar means
@@ -70,20 +76,41 @@ void paint(Target& target, int width, const Race& race, const GearBox& gears) {
 
     // The right cluster is placed from the frame's right edge: on the 320 canvas
     // the extra width becomes room, not a stretched number.
-    const int scoreX = width - kMargin - kScoreWidth;
-    const int timeX = scoreX - kColumnGap - kTimeWidth;
+    const int scoreLeft = scoreX(width);
+    const int timeLeft = timeX(width);
 
     const int seconds = race.secondsLeft();
     const int shownSeconds = seconds > kMaxSecondsShown ? kMaxSecondsShown : seconds;
     std::snprintf(buffer, sizeof(buffer), "%02d", shownSeconds);
-    target.text("TIME", timeX, kLabelY, 1, Ink::Gray);
-    target.text(buffer, timeX, kValueY, kValueScale, Ink::White);
+    target.text("TIME", timeLeft, kLabelY, 1, Ink::Gray);
+    target.text(buffer, timeLeft, kValueY, kValueScale, Ink::White);
 
     const std::uint32_t score = race.score();
     std::snprintf(buffer, sizeof(buffer), "%u",
                   static_cast<unsigned>(score > kMaxScoreShown ? kMaxScoreShown : score));
-    target.text("SCORE", scoreX, kLabelY, 1, Ink::Gray);
-    target.text(buffer, scoreX, kValueY, kValueScale, Ink::White);
+    target.text("SCORE", scoreLeft, kLabelY, 1, Ink::Gray);
+    target.text(buffer, scoreLeft, kValueY, kValueScale, Ink::White);
+
+    // The circuit, seen from above: the road's own table walked flat, with the
+    // car's place on it. The loop closes because the table does, and the dot is
+    // one of the loop's own points, so it cannot drift off the line.
+    const int mapLeft = mapX(width) + kMapWidth / 2;
+    const int mapTop = kMapY + kMapHeight / 2;
+    int previousX = 0;
+    int previousY = 0;
+    for (int i = 0; i <= minimap::kPoints; ++i) {
+        const int point = i % minimap::kPoints;
+        const int x = mapLeft + map.x[point] * kMapRadius / minimap::kScale;
+        const int y = mapTop + map.y[point] * kMapRadius / minimap::kScale;
+        if (i > 0) {
+            target.line(previousX, previousY, x, y, Ink::Gray);
+        }
+        previousX = x;
+        previousY = y;
+    }
+    const int car = dot < 0 ? 0 : (dot >= minimap::kPoints ? minimap::kPoints - 1 : dot);
+    target.rect(mapLeft + map.x[car] * kMapRadius / minimap::kScale - 1,
+                mapTop + map.y[car] * kMapRadius / minimap::kScale - 1, 3, 3, Ink::Accent);
 
     if (race.state != RaceState::Running) {
         const bool finished = race.state == RaceState::Finished;

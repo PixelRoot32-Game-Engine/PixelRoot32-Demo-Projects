@@ -52,6 +52,7 @@
 #include "game/render/TitlePainter.h"
 #include "game/rules/Circuit.h"
 #include "game/rules/Levels.h"
+#include "game/rules/Minimap.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
 #include "game/rules/RoadTraffic.h"
@@ -59,6 +60,7 @@
 #include "game/rules/Traffic.h"
 #include "generated/car.h"
 #include "generated/circuits.h"
+#include "generated/rivals.h"
 
 namespace {
 
@@ -102,19 +104,27 @@ struct Canvas {
 /// The car's palette slots with the RGB values the engine's PR32 palette gives
 /// the names `assets/Car.h` uses (see `PaletteDefs.h`). The canvas is RGB332, so
 /// these narrow exactly the way the demo's own surface narrows them.
-constexpr f1::palette::Rgb kCarInks[5] = {
+constexpr f1::palette::Rgb kCarInks[6] = {
     {0, 0, 0},       // 0 transparent, never drawn
     {193, 18, 31},   // 1 body: Color::Red, PR32 0xB884 (#C1121F)
     {255, 255, 255}, // 2 wing: Color::White, 0xFFFF
     {0, 0, 0},       // 3 tyres and cockpit: Color::Black, 0x0000
-    {141, 141, 141}, // 4 rims: Color::Gray, PR32 0x8C71 (#8D8D8D)
+    {106, 4, 15},    // 4 body shadow: Color::DarkRed, PR32 0x6822 (#6A040F)
+    {141, 141, 141}, // 5 rims: Color::Gray, PR32 0x8C71 (#8D8D8D)
+};
+
+/// The rivals' three palettes, in `Rival::palette` order: the same slots, the
+/// same engine colours the assets name (Orange, Blue and Green in PR32).
+constexpr f1::palette::Rgb kRivalInks[3][5] = {
+    {{0, 0, 0}, {255, 159, 28}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}}, // amber
+    {{0, 0, 0}, {0, 71, 255}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}},   // blue
+    {{0, 0, 0}, {46, 204, 64}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}}, // green
 };
 
 /// Blits one 4bpp frame: two pixels per byte, low nibble is the left pixel.
-void blitCar(Canvas& canvas, const std::uint8_t* data, int x, int y) {
-    constexpr int width = f1::generated::kCarWidth;
-    constexpr int height = f1::generated::kCarHeight;
-    constexpr int stride = (width * 4 + 7) / 8;
+void blitSprite(Canvas& canvas, const std::uint8_t* data, int width, int height,
+                const f1::palette::Rgb* inks, int x, int y) {
+    const int stride = (width * 4 + 7) / 8;
 
     for (int row = 0; row < height; ++row) {
         const std::uint8_t* line = data + row * stride;
@@ -124,9 +134,14 @@ void blitCar(Canvas& canvas, const std::uint8_t* data, int x, int y) {
             if (index == 0) {
                 continue;
             }
-            canvas.set(x + col, y + row, kCarInks[index]);
+            canvas.set(x + col, y + row, inks[index]);
         }
     }
+}
+
+void blitCar(Canvas& canvas, const std::uint8_t* data, int x, int y) {
+    blitSprite(canvas, data, f1::generated::kCarWidth, f1::generated::kCarHeight, kCarInks, x,
+               y);
 }
 
 /// One glyph of this tool's 5x7 face: five pixels per row, '#' is ink.
@@ -218,6 +233,32 @@ void drawText(Canvas& canvas, const char* text, int x, int y, int scale,
     }
 }
 
+/// A line the way the band needs one: the map is a polyline, and a pixel-by-pixel
+/// walk is all the preview has to offer (the engine has `drawLine`).
+void drawLine(Canvas& canvas, int x0, int y0, int x1, int y1, f1::palette::Rgb ink) {
+    int dx = x1 > x0 ? x1 - x0 : x0 - x1;
+    int dy = y1 > y0 ? y1 - y0 : y0 - y1;
+    const int sx = x0 < x1 ? 1 : -1;
+    const int sy = y0 < y1 ? 1 : -1;
+    dy = -dy;
+    int error = dx + dy;
+    while (true) {
+        canvas.set(x0, y0, ink);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        const int twice = 2 * error;
+        if (twice >= dy) {
+            error += dy;
+            x0 += sx;
+        }
+        if (twice <= dx) {
+            error += dx;
+            y0 += sy;
+        }
+    }
+}
+
 /// The surface `hud::paint` draws into: the demo's target, over a byte canvas.
 struct CanvasTarget {
     Canvas& canvas;
@@ -228,6 +269,10 @@ struct CanvasTarget {
 
     void text(const char* text, int x, int y, int scale, f1::hud::Ink ink) {
         drawText(canvas, text, x, y, scale, inkColor(ink));
+    }
+
+    void line(int x0, int y0, int x1, int y1, f1::hud::Ink ink) {
+        drawLine(canvas, x0, y0, x1, y1, inkColor(ink));
     }
 };
 
@@ -400,7 +445,26 @@ int main(int argc, char** argv) {
     const int wanted = rivalCount >= 0 ? rivalCount : static_cast<int>(circuit.traffic);
     if (drawRivals) {
         field.start(static_cast<std::uint8_t>(wanted), seed);
-        f1::road::paintRivals(canvas, projection, circuit, camera, field);
+
+        // The same plan the panel walks, drawn with the same five frames: a
+        // rival's size is its tier, and the tier is the road's own geometry.
+        f1::road::RivalPlan plan;
+        f1::road::planRivals(plan, projection, circuit, camera, field);
+        for (int i = 0; i < plan.count; ++i) {
+            const f1::road::PlacedRival& placed = plan.items[i];
+            const int palette = placed.rival->palette % 3;
+            const std::uint8_t* data = nullptr;
+            switch (placed.tier) {
+                case 0: data = f1::generated::kRival0; break;
+                case 1: data = f1::generated::kRival1; break;
+                case 2: data = f1::generated::kRival2; break;
+                case 3: data = f1::generated::kRival3; break;
+                default: data = f1::generated::kRival4; break;
+            }
+            blitSprite(canvas, data, f1::generated::kRivalWidth[placed.tier],
+                       f1::generated::kRivalHeight[placed.tier], kRivalInks[palette], placed.x,
+                       placed.y);
+        }
     }
 
     const std::uint8_t* frame = f1::generated::kCarCentre;
@@ -452,8 +516,11 @@ int main(int argc, char** argv) {
     }
 
     if (drawHud) {
+        f1::minimap::Shape map{};
+        f1::minimap::build(circuit, map);
         CanvasTarget target{canvas};
-        f1::hud::paint(target, width, race, gears);
+        f1::hud::paint(target, width, race, gears, map,
+                       f1::minimap::indexAt(circuit, camera.zQ8));
     }
 
     if (!writeBmp(canvas, out)) {

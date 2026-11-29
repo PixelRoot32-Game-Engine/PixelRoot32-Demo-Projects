@@ -23,13 +23,15 @@ namespace f1::assets {
 using pixelroot32::graphics::Color;
 using pixelroot32::graphics::Sprite4bpp;
 
-/// Slots named by the art tool: 0 transparent, 1 body, 2 wing, 3 tyres, 4 rims.
-inline constexpr Color kCarPalette[5] = {
-    Color::Black,   // 0: never drawn, the blitter treats 0 as transparent
-    Color::Red,     // 1: body
-    Color::White,   // 2: rear wing and endplates
-    Color::Black,   // 3: tyres and cockpit
-    Color::Gray,    // 4: wheel rims
+/// Slots named by the art tool: 0 transparent, 1 body, 2 wing, 3 tyres,
+/// 4 body shadow, 5 rims and the wing's stripe.
+inline constexpr Color kCarPalette[6] = {
+    Color::Black,    // 0: never drawn, the blitter treats 0 as transparent
+    Color::Red,      // 1: body
+    Color::White,    // 2: rear wing and endplates
+    Color::Black,    // 3: tyres, intake and cockpit
+    Color::DarkRed,  // 4: the shadow under the wing and along the flanks
+    Color::Gray,     // 5: wheel rims and the wing's stripe
 };
 
 inline constexpr Sprite4bpp kCarCentre{generated::kCarCentre, kCarPalette,

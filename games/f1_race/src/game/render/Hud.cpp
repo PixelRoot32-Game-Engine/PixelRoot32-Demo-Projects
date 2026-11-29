@@ -24,13 +24,18 @@ struct RendererTarget {
     void text(const char* text, int x, int y, int scale, hud::Ink ink) {
         renderer.drawText(text, x, y, render::colorOf(ink), scale);
     }
+
+    void line(int x0, int y0, int x1, int y1, hud::Ink ink) {
+        renderer.drawLine(x0, y0, x1, y1, render::colorOf(ink));
+    }
 };
 
 } // namespace
 
-void Hud::draw(gfx::Renderer& renderer, int width, const Race& race, const GearBox& gears) {
+void Hud::draw(gfx::Renderer& renderer, int width, const Race& race, const GearBox& gears,
+               const minimap::Shape& map, int dot) {
     RendererTarget target{renderer};
-    hud::paint(target, width, race, gears);
+    hud::paint(target, width, race, gears, map, dot);
 }
 
 } // namespace f1
