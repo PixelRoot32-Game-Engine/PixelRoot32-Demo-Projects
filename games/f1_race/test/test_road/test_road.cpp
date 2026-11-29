@@ -8,8 +8,9 @@
  *   - the curvature tables close, wrap with a mask and are a power of two, so
  *     "one lap" is a sum and not a special case;
  *   - the per-row walk keeps every row in its band, puts the bend on the side
- *     the curve says, grows it with distance, and lets the player's lateral
- *     offset move the road by exactly the road's half width at the edge.
+ *     the curve says and grows it with distance, while the road itself stays
+ *     centred -- the car moves across it, so the car's own placement is checked
+ *     separately, against the road's edge.
  *
  * `paint` is exercised through a recording target: the painter writes spans
  * through a two-method interface, so the suite can assert that no row escapes
@@ -202,35 +203,38 @@ void test_bend_grows_with_distance(void) {
     TEST_ASSERT_TRUE(bend[0] > 0);
 }
 
-void test_player_offset_moves_the_road(void) {
+void test_car_column_follows_the_lateral_offset(void) {
     const road::Projection projection = makeProjection();
+    const int halfBottom = projection.halfWidth(projection.rows - 1);
+    constexpr int kCarHalf = 12;
 
-    road::Camera rightEdge;
-    rightEdge.xQ8 = 256;
-    road::walk(projection, gStraightCircuit, rightEdge, [&](const road::Row& row) {
-        // Moving right pushes the road left by exactly the half width.
-        TEST_ASSERT_EQUAL_INT(projection.centreX - row.halfWidth, row.centre);
-    });
+    // Centred: the car straddles the camera axis.
+    TEST_ASSERT_EQUAL_INT(projection.centreX - kCarHalf,
+                          road::carColumn(projection.centreX, halfBottom, kCarHalf, 0));
 
-    road::Camera leftEdge;
-    leftEdge.xQ8 = -256;
-    road::walk(projection, gStraightCircuit, leftEdge, [&](const road::Row& row) {
-        TEST_ASSERT_EQUAL_INT(projection.centreX + row.halfWidth, row.centre);
-    });
+    // At the edges the car's outer edge stops at the road's edge, so it can be
+    // driven onto the kerb but not off the frame.
+    const int right = road::carColumn(projection.centreX, halfBottom, kCarHalf, 256);
+    const int left = road::carColumn(projection.centreX, halfBottom, kCarHalf, -256);
+    TEST_ASSERT_EQUAL_INT(projection.centreX + halfBottom - 2 * kCarHalf, right);
+    TEST_ASSERT_EQUAL_INT(projection.centreX - halfBottom, left);
 
-    road::Camera halfway;
-    halfway.xQ8 = 128;
-    road::walk(projection, gStraightCircuit, halfway, [&](const road::Row& row) {
-        TEST_ASSERT_EQUAL_INT(projection.centreX - row.halfWidth / 2, row.centre);
-    });
+    // Symmetric about the axis, and monotone in between: steering never jumps
+    // the car to the other side of the road.
+    TEST_ASSERT_EQUAL_INT(2 * projection.centreX - 2 * kCarHalf, left + right);
+    int previous = left;
+    for (std::int32_t x = -256; x <= 256; x += 32) {
+        const int column = road::carColumn(projection.centreX, halfBottom, kCarHalf, x);
+        TEST_ASSERT_TRUE(column >= previous);
+        previous = column;
+    }
 }
 
 void test_every_circuit_stays_in_its_band(void) {
     const road::Projection projection = makeProjection();
     for (int c = 0; c < circuits::kCount; ++c) {
-        for (int lateral = -256; lateral <= 256; lateral += 256) {
+        {
             road::Camera camera;
-            camera.xQ8 = lateral;
             camera.zQ8 = static_cast<std::uint32_t>(c * 64) << 8;
             road::walk(projection, circuits::kCircuits[c], camera, [&](const road::Row& row) {
                 TEST_ASSERT_TRUE(row.y >= projection.horizon);
@@ -281,7 +285,6 @@ void test_paint_covers_the_frame_and_never_escapes_it(void) {
         Recorder recorder(kWidth, kHeight);
         road::Camera camera;
         camera.zQ8 = 40u << 8;
-        camera.xQ8 = 96;
 
         road::paint(recorder, projection, circuits::kCircuits[c], camera, kWidth, kHeight);
 
@@ -308,7 +311,7 @@ int main(void) {
     RUN_TEST(test_straight_road_stays_centred);
     RUN_TEST(test_bend_follows_the_curve_sign);
     RUN_TEST(test_bend_grows_with_distance);
-    RUN_TEST(test_player_offset_moves_the_road);
+    RUN_TEST(test_car_column_follows_the_lateral_offset);
     RUN_TEST(test_every_circuit_stays_in_its_band);
     RUN_TEST(test_dashes_follow_the_segment_index);
     RUN_TEST(test_paint_covers_the_frame_and_never_escapes_it);

@@ -109,11 +109,31 @@ struct Projection {
     }
 };
 
-/// Where the car is: a scalar along the lap and a lateral offset.
+/**
+ * @brief Where the eye is: one scalar along the lap.
+ *
+ * There is no lateral field on purpose. The car moves across the road; the road
+ * does not slide underneath it. That is how the cabinet looked -- the car could
+ * leave the tarmac at the edge of the frame -- and it also keeps the projection
+ * independent of the driving rules.
+ */
 struct Camera {
     std::uint32_t zQ8 = 0;    ///< Lap position in Q8 segments.
-    std::int32_t xQ8 = 0;     ///< -256 (left edge) .. 256 (right edge).
 };
+
+/**
+ * @brief Left column of the car for a lateral position across the road.
+ *
+ * `xQ8` is -256 at the left edge, 0 in the centre and 256 at the right edge,
+ * spread over the road's bottom half width minus the car's own half width: the
+ * car's outer edge stops at the road's edge instead of hanging over the grass,
+ * which is what makes the offset readable as "on the tarmac" or "off it".
+ */
+inline int carColumn(int centreX, int halfBottom, int carHalfWidth, std::int32_t xQ8) {
+    const int travel = halfBottom - carHalfWidth;
+    const int offset = (xQ8 * travel) >> 8;
+    return centreX - carHalfWidth + offset;
+}
 
 /// Everything one screen row of road needs, already in pixels.
 struct Row {
@@ -195,13 +215,13 @@ WalkResult walk(const Projection& projection, const Circuit& circuit, const Came
         }
         previousDistance = distance;
 
-        // `lateral / distance` is the deviation of the road centre at this row;
-        // the shift is symmetric about zero, so the low bits are noise.
+        // The road is drawn centred: the bend is the only thing that moves it,
+        // because the car moves across the road rather than the other way
+        // round. See `carColumn` for the lateral placement.
         const int bend = distance > 0
                              ? ((lateral >> 4) * kBendGain) / distance
                              : 0;
-        const int playerShift = (camera.xQ8 * row.halfWidth) >> 8;
-        row.centre = projection.centreX + bend - playerShift;
+        row.centre = projection.centreX + bend;
 
         if (i == 0) {
             result.farBend = bend;

@@ -43,6 +43,13 @@ SEGMENT_LENGTH = 200
 # the timer reads in F3, not a measurement.
 NOMINAL_SPEED = 4000
 
+# Slack over the nominal lap. A clock equal to a perfect lap would be a clock
+# nobody can beat -- one corner taken wide and the circuit is over before the
+# second lap -- so the generated time is the nominal lap plus room to drive it.
+# 1.6 leaves a lap at ~60 % of the top gear's pace, which the demo's own test
+# refuses to go below (see test_every_generated_circuit_has_a_startable_clock).
+LAP_TIME_MARGIN = 1.6
+
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "circuits.h"
 
 
@@ -185,7 +192,7 @@ def emit(built) -> str:
     lines.append("/// Indexable by the demo's circuit selector.")
     lines.append("inline constexpr Circuit kCircuits[] = {")
     for name, curves, _ in built:
-        seconds = round(len(curves) * SEGMENT_LENGTH / NOMINAL_SPEED)
+        seconds = round(LAP_TIME_MARGIN * len(curves) * SEGMENT_LENGTH / NOMINAL_SPEED)
         lines.append(f"    {{{name}, {len(curves)}, {seconds}, 3}},")
     lines.append("};")
     lines.append("")
