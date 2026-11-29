@@ -33,9 +33,10 @@ constexpr int kStart = 6;
 constexpr int kSelect = 7;
 
 /// Lateral travel per second, in the same -256..256 units as `carXQ8_`: the
-/// full width of the road takes about 0.75 s, which is quick enough to dodge a
-/// kerb and slow enough to aim.
-constexpr std::int32_t kSteerQ8 = 340;
+/// full width of the road takes about 0.8 s, which is the weave the cabinet has
+/// -- quick enough to dodge a kerb, slow enough to aim. It is a rate, not a
+/// step per press: holding the direction is what moves the car.
+constexpr std::int32_t kSteerQ8 = 640;
 constexpr std::int32_t kMaxLateralQ8 = 256;
 
 /// The car sits this far above the bottom edge, so its tyres read as resting on
@@ -82,17 +83,23 @@ void RaceScene::drive(std::int32_t dt) {
 
     // Up and Down are the gear lever, not the throttle: the whole point of the
     // phase is that speed comes from two pedals and two gears.
+    //
+    // Every control here is a *level*, not an edge. `isButtonPressed` reports
+    // the single frame a button goes down, which for a pedal means one frame of
+    // thrust and then the drag rule pulling the car back to a standstill -- the
+    // car reads 0, tickles 1 km/h and drops to 0 again. The gearbox derives its
+    // own edges from these levels, so holding a shift still shifts once.
     Driving request;
-    request.throttle = input.isButtonPressed(kA);
-    request.brake = input.isButtonPressed(kB);
-    request.shiftUp = input.isButtonPressed(kUp);
-    request.shiftDown = input.isButtonPressed(kDown);
+    request.throttle = input.isButtonDown(kA);
+    request.brake = input.isButtonDown(kB);
+    request.shiftUp = input.isButtonDown(kUp);
+    request.shiftDown = input.isButtonDown(kDown);
 
     int steer = 0;
-    if (input.isButtonPressed(kLeft)) {
+    if (input.isButtonDown(kLeft)) {
         --steer;
     }
-    if (input.isButtonPressed(kRight)) {
+    if (input.isButtonDown(kRight)) {
         ++steer;
     }
     steer_ = steer;

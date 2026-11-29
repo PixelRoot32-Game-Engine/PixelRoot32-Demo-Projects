@@ -170,6 +170,27 @@ void test_brake_stops_and_never_reverses(void) {
     TEST_ASSERT_EQUAL_INT(0, box.speedQ8());
 }
 
+void test_acceleration_does_not_depend_on_the_frame_rate(void) {
+    // The same second of throttle at 60 and at 120 fps has to move the car the
+    // same distance: the rules integrate against dt, and a pedal held for one
+    // frame must not be the only frame that counts.
+    GearBox slow;
+    GearBox fast;
+    Driving pedal;
+    pedal.throttle = true;
+
+    for (int frame = 0; frame < 60; ++frame) {
+        slow.step(pedal, 16);
+    }
+    for (int frame = 0; frame < 120; ++frame) {
+        fast.step(pedal, 8);
+    }
+
+    const int difference = slow.speedQ8() - fast.speedQ8();
+    TEST_ASSERT_TRUE(difference <= 64 && difference >= -64);
+    TEST_ASSERT_TRUE(slow.kmh() > 0);
+}
+
 void test_coasting_slows_down(void) {
     GearBox box;
     Driving pedal;
@@ -365,6 +386,7 @@ int main(int, char**) {
     RUN_TEST(test_downshift_drops_to_the_low_ceiling);
     RUN_TEST(test_held_shift_fires_once);
     RUN_TEST(test_brake_stops_and_never_reverses);
+    RUN_TEST(test_acceleration_does_not_depend_on_the_frame_rate);
     RUN_TEST(test_coasting_slows_down);
     RUN_TEST(test_halt_keeps_the_gear);
     RUN_TEST(test_reset_returns_to_a_standing_start);
