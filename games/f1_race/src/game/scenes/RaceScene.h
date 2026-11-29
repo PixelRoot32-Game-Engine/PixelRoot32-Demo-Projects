@@ -1,11 +1,12 @@
 /**
  * @file RaceScene.h
- * @brief Phase F2: the road, driven by the keyboard, with no car yet.
+ * @brief Phase F3: the car on the road, with gears, a clock and a HUD.
  *
- * The circuit is a curvature table, the renderer projects it per screen row,
- * and the only thing the player controls is how fast the camera runs along it
- * and how far off-centre it sits. That is enough to answer the only question
- * this phase asks: does the projection read as a road?
+ * F2 proved the projection. F3 puts a car in the middle of it and gives the
+ * player something to do: two gears to work, a clock to beat, and a score that
+ * is simply how far the clock let them get. The scene is the only place the
+ * three rule sets meet -- it asks `GearBox` how fast the car goes, tells `Race`
+ * how far it went, and lets `Hud` draw the answers.
  */
 #pragma once
 
@@ -18,8 +19,11 @@
 #include <core/Scene.h>
 #include <graphics/Renderer.h>
 
+#include "game/render/Hud.h"
 #include "game/render/RoadRenderer.h"
 #include "game/rules/Circuit.h"
+#include "game/rules/Gears.h"
+#include "game/rules/Race.h"
 #include "game/rules/RoadMath.h"
 
 namespace f1 {
@@ -31,11 +35,14 @@ public:
     void draw(pixelroot32::graphics::Renderer& renderer) override;
 
 private:
-    /// Reads the pad and moves the camera: this is the whole of F2's input.
+    /// Reads the pad, works the gearbox and moves the car along the lap.
     void drive(std::int32_t deltaTime);
 
-    /// Cycles the generated circuits, so all of them can be reviewed on screen.
+    /// Cycles the generated circuits and starts a fresh race on the new one.
     void nextCircuit();
+
+    /// Draws the car at its place across the road, leaning into the steering.
+    void drawCar(pixelroot32::graphics::Renderer& renderer);
 
     /// F1's colour probe, kept on Select: it re-checks the contract on a board.
     void drawProbe(pixelroot32::graphics::Renderer& renderer);
@@ -44,7 +51,16 @@ private:
     road::Camera camera_;
     const Circuit* circuit_ = nullptr;
     int circuitIndex_ = 0;
-    std::int32_t speedQ8_ = 0;   ///< Segments per second, Q8.
+
+    GearBox gears_;
+    Race race_;
+    Hud hud_;
+
+    /// Where the car sits across the road: -256 left edge, 0 centre, 256 right.
+    std::int32_t carXQ8_ = 0;
+    /// Steering held this frame, for the car's frame: -1, 0 or 1.
+    int steer_ = 0;
+
     bool probe_ = false;
     bool selectHeld_ = false;
     bool startHeld_ = false;

@@ -12,10 +12,16 @@
  *   c++ -std=c++17 -O2 -I src tools/preview_road.cpp -o /tmp/preview_road
  *   /tmp/preview_road --circuit 0 --z 96 --x 0 -o /tmp/road.bmp
  *
- * `--z` is in segments, `--x` in -256..256 lateral units, `--size WxH` sets the
- * canvas (240x240 and 320x240 are the two real ones). The BMP header is written
- * with host integers, so the tool is little-endian only -- it is a development
- * aid, not a shipped asset path.
+ * `--z` is in segments, `--size WxH` sets the canvas (240x240 and 320x240 are
+ * the two real ones) and `--x` is the car's lateral position in -256..256: since
+ * F3 the road is always centred and the car moves across it, so `--x` places the
+ * car -- `--frame centre|left|right` picks the steering frame. The tiles are
+ * blitted from `src/generated/car.h`, the same bytes the demo uploads, with a
+ * local colour table because the engine's palette is not available outside the
+ * engine.
+ *
+ * The BMP header is written with host integers, so the tool is little-endian
+ * only -- it is a development aid, not a shipped asset path.
  */
 #include <cstdint>
 #include <cstdio>
@@ -28,6 +34,7 @@
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
 #include "game/rules/RoadView.h"
+#include "generated/car.h"
 #include "generated/circuits.h"
 
 namespace {
@@ -63,7 +70,41 @@ struct Canvas {
             span(x, y + row, w, colour);
         }
     }
+
+    void set(int x, int y, f1::palette::Rgb colour) {
+        span(x, y, 1, colour);
+    }
 };
+
+/// The car's palette slots with the RGB values the engine's PR32 palette gives
+/// the names `assets/Car.h` uses (see `PaletteDefs.h`). The canvas is RGB332, so
+/// these narrow exactly the way the demo's own surface narrows them.
+constexpr f1::palette::Rgb kCarInks[5] = {
+    {0, 0, 0},       // 0 transparent, never drawn
+    {193, 18, 31},   // 1 body: Color::Red, PR32 0xB884 (#C1121F)
+    {255, 255, 255}, // 2 wing: Color::White, 0xFFFF
+    {0, 0, 0},       // 3 tyres and cockpit: Color::Black, 0x0000
+    {141, 141, 141}, // 4 rims: Color::Gray, PR32 0x8C71 (#8D8D8D)
+};
+
+/// Blits one 4bpp frame: two pixels per byte, low nibble is the left pixel.
+void blitCar(Canvas& canvas, const std::uint8_t* data, int x, int y) {
+    constexpr int width = f1::generated::kCarWidth;
+    constexpr int height = f1::generated::kCarHeight;
+    constexpr int stride = (width * 4 + 7) / 8;
+
+    for (int row = 0; row < height; ++row) {
+        const std::uint8_t* line = data + row * stride;
+        for (int col = 0; col < width; ++col) {
+            const std::uint8_t packed = line[col >> 1];
+            const int index = (col & 1) != 0 ? (packed >> 4) : (packed & 0x0F);
+            if (index == 0) {
+                continue;
+            }
+            canvas.set(x + col, y + row, kCarInks[index]);
+        }
+    }
+}
 
 bool writeBmp(const Canvas& canvas, const char* path) {
     const int rowBytes = canvas.width * 3;
@@ -122,6 +163,7 @@ int main(int argc, char** argv) {
     int lateral = 0;
     int width = 240;
     int height = 240;
+    const char* frameName = "centre";
     const char* out = "/tmp/road.bmp";
 
     for (int i = 1; i < argc; ++i) {
@@ -133,6 +175,8 @@ int main(int argc, char** argv) {
             zSegments = std::atoi(argv[++i]);
         } else if (arg == "--x" && hasNext) {
             lateral = std::atoi(argv[++i]);
+        } else if (arg == "--frame" && hasNext) {
+            frameName = argv[++i];
         } else if (arg == "--size" && hasNext) {
             const char* spec = argv[++i];
             width = std::atoi(spec);
@@ -161,12 +205,27 @@ int main(int argc, char** argv) {
 
     f1::road::Camera camera;
     camera.zQ8 = static_cast<std::uint32_t>(zSegments) << 8;
-    camera.xQ8 = lateral;
 
     Canvas canvas(width, height);
     const f1::Circuit& circuit = f1::circuits::kCircuits[circuitIndex];
     const f1::road::WalkResult result =
         f1::road::paint(canvas, projection, circuit, camera, width, height);
+
+    const std::uint8_t* frame = f1::generated::kCarCentre;
+    if (std::strcmp(frameName, "left") == 0) {
+        frame = f1::generated::kCarLeft;
+    } else if (std::strcmp(frameName, "right") == 0) {
+        frame = f1::generated::kCarRight;
+    } else if (std::strcmp(frameName, "centre") != 0) {
+        std::fprintf(stderr, "unknown frame: %s\n", frameName);
+        return 2;
+    }
+
+    const int carX = f1::road::carColumn(projection.centreX,
+                                        projection.halfWidth(projection.rows - 1),
+                                        f1::generated::kCarWidth / 2, lateral);
+    const int carY = height - f1::generated::kCarHeight - 2;
+    blitCar(canvas, frame, carX, carY);
 
     if (!writeBmp(canvas, out)) {
         return 1;
@@ -192,6 +251,7 @@ int main(int argc, char** argv) {
                 projection.rows, projection.halfWidth(projection.rows - 1));
     std::printf("far bend %d px; centre far/middle/near: %d/%d/%d\n", result.farBend, centreTop,
                 centreMiddle, centreBottom);
+    std::printf("car %s frame at %d,%d for x=%d/256\n", frameName, carX, carY, lateral);
     std::printf("wrote %s\n", out);
     return 0;
 }

@@ -123,9 +123,9 @@ inline constexpr Segment kKinetic[] = {
 
 /// Indexable by the demo's circuit selector.
 inline constexpr Circuit kCircuits[] = {
-    {kLongStraights, 512, 26, 3},
-    {kSweepers, 512, 26, 3},
-    {kKinetic, 512, 26, 3},
+    {kLongStraights, 512, 41, 3},
+    {kSweepers, 512, 41, 3},
+    {kKinetic, 512, 41, 3},
 };
 
 inline constexpr int kCount = 3;
