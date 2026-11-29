@@ -213,21 +213,40 @@ WalkResult walk(const Projection& projection, const Circuit& circuit, const Came
 
     const std::uint32_t mask = maskOf(circuit);
 
-    std::int32_t slope = 0;     ///< Turn units accumulated so far, in heading terms.
-    std::int32_t lateral = 0;   ///< Turn units x segments: the centreline's deviation.
-
-    // The first row of the walk is the nearest one, and its own distance is the
-    // step from the camera: starting from zero would integrate the curvature
-    // under the car over the whole gap and bend the bottom of the road, which
-    // is the one row that must stay centred.
-    int previousDistance = static_cast<int>(
-        (camera.zQ8 + static_cast<std::uint32_t>(projection.distanceQ6[projection.rows - 1]) * 4u) >> 8);
+    // The centreline's deviation is the double integral of the curvature from
+    // the camera, kept in Q8 both ways so it moves continuously: with whole
+    // segments the centre of a row jumped two pixels and came back every time
+    // the camera crossed a boundary, which made the dashes and the rivals in a
+    // corner shimmer instead of slide. `slopeQ8` is the accumulated heading in
+    // Q8 turn units and `lateralQ8` the accumulated deviation in Q8 turn units
+    // times segments; the step is split at every segment boundary so a fractional
+    // segment integrates as `slope * d + curve * d^2 / 2`.
+    std::int32_t slopeQ8 = 0;
+    std::int32_t lateralQ8 = 0;
+    std::uint32_t previousQ8 = camera.zQ8;
 
     for (int i = projection.rows - 1; i >= 0; --i) {
         // Q6 segments in, Q8 out: one shift, no division, no wrap maths.
         const std::uint32_t positionQ8 =
             camera.zQ8 + static_cast<std::uint32_t>(projection.distanceQ6[i]) * 4u;
-        const int distance = static_cast<int>(positionQ8 >> 8);
+        // Integrate every fraction of a segment the row spans, not just the
+        // segment it lands on. Near the horizon a single row covers a hundred
+        // segments, and a corner that fell between two rows would be erased from
+        // the bend entirely -- the road would look straight through half the lap.
+        std::uint32_t at = previousQ8;
+        while (at < positionQ8) {
+            const std::uint32_t nextSegment = (at & ~0xFFu) + 256u;
+            const std::uint32_t take = (positionQ8 < nextSegment ? positionQ8 : nextSegment) - at;
+            const std::int32_t curve =
+                circuit.segments[(at >> 8) & mask].curve;
+            // lateral += slope * d + curve * d^2 / 2, with d = take / 256.
+            lateralQ8 += (slopeQ8 * static_cast<std::int32_t>(take)) >> 8;
+            lateralQ8 += curve * static_cast<std::int32_t>(take) *
+                         static_cast<std::int32_t>(take) / 131072;
+            slopeQ8 += curve * static_cast<std::int32_t>(take);
+            at += take;
+        }
+        previousQ8 = positionQ8;
 
         Row row;
         row.y = projection.horizon + i;
@@ -241,32 +260,18 @@ WalkResult walk(const Projection& projection, const Circuit& circuit, const Came
         const int dashWidth = row.halfWidth / 40;
         row.dash = ((row.segment >> 2) & 1) == 0 ? (dashWidth > 0 ? dashWidth : 1) : 0;
 
-        // Integrate every segment the row spans, not just the one it lands on.
-        // Near the horizon a single row covers a hundred segments, and a
-        // corner that falls between two rows would be erased from the bend
-        // entirely -- the road would look straight through half the lap.
-        const int step = distance - previousDistance;
-        for (int s = 0; s < step; ++s) {
-            // `previousDistance` is already a lap position, camera included.
-            const std::int32_t curve =
-                circuit.segments[(static_cast<std::uint32_t>(previousDistance) +
-                                  static_cast<std::uint32_t>(s)) &
-                                 mask]
-                    .curve;
-            slope += curve;
-            lateral += slope;
-        }
-        previousDistance = distance;
-
-        // The bend is the accumulated deviation divided by the distance that
-        // produced it -- the distance AHEAD of the eye, not the lap position.
-        // Dividing by the lap position was a real defect: the same corner bent
-        // less the further the car had travelled, so a circuit's feel changed
-        // from lap to lap and the near rows lost their bend entirely.
-        const int ahead = static_cast<int>((positionQ8 - camera.zQ8) >> 8);
-        const int bend = ahead > 0
-                             ? ((lateral >> 4) * kBendGain) / ahead
-                             : 0;
+        // The bend is that deviation divided by the distance that produced it --
+        // the distance AHEAD of the eye, not the lap position. Dividing by the lap
+        // position was a real defect: the same corner bent less the further the
+        // car had travelled, so a circuit's feel changed from lap to lap and the
+        // near rows lost their bend entirely. The division is in Q8 and in 64
+        // bits because the numerator is already Q8: the result is whole pixels.
+        const std::uint32_t aheadQ8 = positionQ8 - camera.zQ8;
+        const int bend =
+            aheadQ8 > 0
+                ? static_cast<int>(static_cast<std::int64_t>(lateralQ8) * kBendGain /
+                                   (static_cast<std::int64_t>(aheadQ8) * 16))
+                : 0;
         const int eyeShift = (camera.xQ8 * row.halfWidth) >> 8;
         row.centre = projection.centreX + bend - eyeShift;
 

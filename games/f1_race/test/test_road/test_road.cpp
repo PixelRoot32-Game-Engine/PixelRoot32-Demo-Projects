@@ -201,8 +201,12 @@ void test_bend_grows_with_distance(void) {
 
     // Index 0 is the farthest row and the last index is the road under the
     // camera: the bend builds towards the horizon and never turns back on
-    // itself on a constant curve.
-    TEST_ASSERT_EQUAL_INT(0, bend[static_cast<std::size_t>(projection.rows - 1)]);
+    // itself on a constant curve. The nearest row is not exactly zero -- the
+    // centreline has already curved over the two segments between the eye and
+    // it -- but it is a couple of pixels, not a bend, and that is what keeps the
+    // rows continuous instead of stepping in whole segments.
+    TEST_ASSERT_TRUE(bend[static_cast<std::size_t>(projection.rows - 1)] >= 0);
+    TEST_ASSERT_TRUE(bend[static_cast<std::size_t>(projection.rows - 1)] <= 4);
     for (int i = 1; i < projection.rows; ++i) {
         TEST_ASSERT_TRUE(bend[static_cast<std::size_t>(i)] <= bend[static_cast<std::size_t>(i - 1)]);
     }

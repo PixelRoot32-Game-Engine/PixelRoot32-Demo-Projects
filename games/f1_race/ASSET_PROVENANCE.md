@@ -50,11 +50,18 @@ not shipped. It is what makes the claims below observable rather than remembered
   car's travel — and leaves the remaining 12 % as the car's movement on screen,
   which is the ~10 px the ROM's sprite strays from x=128. `road::Camera::xQ8` is
   that value and `road::bottomCentre` is where the car is placed against it. The
-  eye follows the car with a 160 ms first-order lag (`Drive::kEyeLagMs`), because
-  the wheel is digital: at 30 fps one held frame moves the car 21 units, and an
-  eye that copied it shifted the band's bottom edge seven pixels per tap — the
-  curve read as a vibration. With the lag a tap moves the band one pixel and the
-  quarter-second hold still sweeps it the whole way.
+  eye follows the car with a 160 ms first-order lag (`Drive::kEyeLagMs`) and is
+  capped at 154 units a second (`Drive::kEyeMaxRateQ8`), because the wheel is
+  digital: at 30 fps one held frame moves the car 21 units, and an eye that copied
+  it shifted the band's bottom edge seven pixels per tap — a curve read as a
+  vibration. The cap is the ROM's own speed: measured frame by frame, its tarmac's
+  right edge walks one pixel per frame at 60 Hz while a direction is held (eighteen
+  pixels in forty frames). With both, a tap moves the band one pixel and a held
+  direction slides it at the original's rate, so a two-pixel dash never skips six.
+  The bend itself is integrated in Q8 from the camera, splitting each row's step at
+  segment boundaries: with whole segments the centre of a row jumped two pixels and
+  came back every time the car crossed a boundary, which is what made the dashes
+  and the rivals shimmer.
 - **Board scale.** The original's banner is a fixed 16x40 sprite because its
   roadside scrolls instead of converging; the demo's road is a projection, where
   a fixed 40-pixel board thirty segments away would stand as tall as the whole

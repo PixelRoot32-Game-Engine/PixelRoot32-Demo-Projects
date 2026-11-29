@@ -336,11 +336,26 @@ void test_the_eye_glides_so_the_band_does_not_vibrate(void) {
     TEST_ASSERT_TRUE(moved >= 0);
     TEST_ASSERT_TRUE(moved < target / 2);
 
-    // Held for a second it has caught up: the sweep is intact, only its edges
-    // are smooth.
-    for (int frame = 0; frame < 30; ++frame) {
+    // It never moves the band faster than the original does: the eye is capped
+    // at the rate at which the ROM's road walks one pixel per frame at 60 Hz, so
+    // a two-pixel dash is never asked to skip six pixels in one frame.
+    int previous = drive.cameraXQ8();
+    int fastest = 0;
+    for (int frame = 0; frame < 90; ++frame) {
         drive.step(pad, 33, kLong);
+        const int delta = drive.cameraXQ8() - previous;
+        const int size = delta < 0 ? -delta : delta;
+        if (size > fastest) {
+            fastest = size;
+        }
+        previous = drive.cameraXQ8();
     }
+    // 154 units a second at 33 ms is five units a frame; one of slack for the
+    // integer division.
+    TEST_ASSERT_TRUE(fastest <= 6);
+
+    // Held for three seconds it has caught up: the sweep is intact, only its
+    // speed is the original's.
     const int settled = drive.carXQ8 * road::kEyeFollowPercent / 100;
     const int error = drive.cameraXQ8() - settled;
     TEST_ASSERT_TRUE(error <= 4 && error >= -4);

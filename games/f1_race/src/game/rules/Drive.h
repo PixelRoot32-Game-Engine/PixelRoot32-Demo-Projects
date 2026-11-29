@@ -104,6 +104,22 @@ struct Drive {
      */
     static constexpr std::int32_t kEyeLagMs = 160;
 
+    /**
+     * @brief The fastest the eye may slide, in Q8 car units per second.
+     *
+     * The original's band moves one pixel per frame at 60 Hz while a direction is
+     * held: the right edge of the tarmac walks one pixel every frame, measured
+     * frame by frame on the rig (eighteen pixels in forty frames). At the demo's
+     * bottom scale, a hundred pixels of half width for 256 units, that is 154
+     * units a second. Copying the lateral position faster than this is what made
+     * the dashes and the rivals strobe: a two-pixel dash moving six pixels a
+     * frame never reads as motion. The cap keeps the amplitude -- the band still
+     * follows 88 % of the car -- and gives it the original's speed, so a hard
+     * correction spends itself in the car's sprite and only the sustained part of
+     * a corner slides the world.
+     */
+    static constexpr std::int32_t kEyeMaxRateQ8 = 154 * 256;
+
     /// @brief A standing start in LOW, clock full, car on the centreline, lights on.
     /// @param endless True for a level's fifth circuit (see `Race::start`).
     void start(const Circuit& circuit, bool endless = false) {
@@ -289,7 +305,14 @@ private:
      */
     void followEye(std::int32_t dtMs) {
         const std::int32_t targetQ8 = eyeTargetQ8();
-        eyeQ8 += (targetQ8 - eyeQ8) * dtMs / (kEyeLagMs + dtMs);
+        std::int32_t step = (targetQ8 - eyeQ8) * dtMs / (kEyeLagMs + dtMs);
+        const std::int32_t limit = kEyeMaxRateQ8 * dtMs / 1000;
+        if (step > limit) {
+            step = limit;
+        } else if (step < -limit) {
+            step = -limit;
+        }
+        eyeQ8 += step;
     }
 
     [[nodiscard]] std::int32_t eyeTargetQ8() const {
