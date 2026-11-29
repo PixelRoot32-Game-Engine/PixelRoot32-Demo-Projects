@@ -13,15 +13,22 @@
 #include <graphics/Renderer.h>
 
 #include "game/rules/Gears.h"
+#include "game/rules/Minimap.h"
 #include "game/rules/Race.h"
 
 namespace f1 {
 
 class Hud {
 public:
-    /// @brief Draws the whole band at the top of a frame `width` px wide.
+    /**
+     * @brief Draws the whole band at the top of a frame `width` px wide.
+     *
+     * `map` is the circuit's outline, built once per circuit by the scene, and
+     * `dot` the outline point the car is at -- so the band never walks the
+     * curvature table itself.
+     */
     void draw(pixelroot32::graphics::Renderer& renderer, int width, const Race& race,
-              const GearBox& gears);
+              const GearBox& gears, const minimap::Shape& map, int dot);
 };
 
 } // namespace f1

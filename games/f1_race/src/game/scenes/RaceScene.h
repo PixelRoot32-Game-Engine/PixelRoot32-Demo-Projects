@@ -26,6 +26,7 @@
 #include "game/render/RoadRenderer.h"
 #include "game/rules/Circuit.h"
 #include "game/rules/Drive.h"
+#include "game/rules/Minimap.h"
 #include "game/rules/RoadMath.h"
 
 namespace f1 {
@@ -82,6 +83,9 @@ private:
     /// The gearbox, the clock and the car's place on the lap and across it.
     Drive drive_;
     Hud hud_;
+
+    /// The circuit as the band draws it: built once per circuit, not per frame.
+    minimap::Shape map_{};
 
     bool probe_ = false;
     bool selectHeld_ = false;

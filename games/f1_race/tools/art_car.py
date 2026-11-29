@@ -21,53 +21,69 @@ from __future__ import annotations
 import pathlib
 import sys
 
-WIDTH = 24
-HEIGHT = 16
+WIDTH = 32
+HEIGHT = 22
 
 # Palette slots, matching assets/Car.h. '.' is transparent (index 0), which the
 # engine's 4bpp blitter skips.
-PALETTE = {".": 0, "B": 1, "W": 2, "K": 3, "G": 4}
+PALETTE = {".": 0, "B": 1, "W": 2, "K": 3, "D": 4, "G": 5}
 
-# From behind: rear wing on top, airbox and engine cover in the middle, two big
-# rear tyres at the bottom and the cockpit between them.
+# From behind, in the order the eye reads it: the rear wing across the top with
+# its endplates, the black intake and the engine cover under it, the rear
+# suspension arms, and the two big tyres with grey rims at the bottom, with the
+# diffuser between them. Sixteen pixels tall read as a car; twenty-two read as
+# *this* car, which is what the reference screenshot has room for.
 CENTRE = [
-    "........WWWWWWWW........",
-    "......W.WWWWWWWW.W......",
-    "......W...BBBB...W......",
-    ".........BBBBBB.........",
-    "........BBBBBBBB........",
-    ".......BBBBBBBBBB.......",
-    "..GG...BBBBBBBBBB...GG..",
-    ".GGGG..BBBKKKKBBB..GGGG.",
-    ".GGGG..BBKKKKKKBB..GGGG.",
-    ".GGGG..BBKKKKKKBB..GGGG.",
-    ".GGGG..BBBKKKKBBB..GGGG.",
-    ".GGGG..BBBBBBBBBB..GGGG.",
-    ".GGGG..BBBBBBBBBB..GGGG.",
-    "..GG...BBBBBBBBBB...GG..",
-    ".......BBBBBBBBBB.......",
-    "......BBBBBBBBBBBB......",
+    "........WWWWWWWWWWWWWWWW........",
+    "......KKWWWWWWWWWWWWWWWWKK......",
+    "......KKWWGGWWWWWWWWGGWWKK......",
+    "......KKDDDDDDDDDDDDDDDDKK......",
+    ".......K..KKKKKKKKKKKK..K.......",
+    "........BBBBKKKKKKKKBBBB........",
+    "........BBBKKKKKKKKKKBBB........",
+    "........BBBBKKKKKKKKBBBB........",
+    "........BBBBBBBBBBBBBBBB........",
+    ".......DBBBBBBBBBBBBBBBBD.......",
+    ".......DBBBBBBBBBBBBBBBBD.......",
+    ".....GGGBBBBBBBBBBBBBBBBGGG.....",
+    "....KKKKKKBBBBBBBBBBBBKKKKKK....",
+    "....KKGGKKBBBBBBBBBBBBKKGGKK....",
+    "....KKGGKKBBBBBBBBBBBBKKGGKK....",
+    "....KKGGKKDBBBBBBBBBBDKKGGKK....",
+    "....KKGGKKDBBBBBBBBBBDKKGGKK....",
+    "....KKGGKKBBBBBBBBBBBBKKGGKK....",
+    "....KKKKKKBBBBBBBBBBBBKKKKKK....",
+    "....KKKKKK.DDDDDDDDDD.KKKKKK....",
+    ".....KKKKKBBBBBBBBBBBBKKKKK.....",
+    "......KKKKKBBBBBBBBBBKKKKK......",
 ]
 
-# Turning left: the body leans left and the left tyre sits further out. The
-# right frame is this one mirrored.
+# Turning left: the whole car moves two pixels left and the wing loses its right
+# tip, so the lean is the silhouette and not just a colour. The right frame is
+# this one mirrored.
 LEFT = [
-    "......WWWWWWWW..........",
-    "....W.WWWWWWWW.W........",
-    "....W...BBBB...W........",
-    ".......BBBBBB...........",
-    "......BBBBBBBB..........",
-    ".....BBBBBBBBBB.........",
-    ".GG....BBBBBBBBBB...GG..",
-    "GGGG...BBBKKKKBBB..GGGG.",
-    "GGGG...BBKKKKKKBB..GGGG.",
-    "GGGG...BBKKKKKKBB..GGGG.",
-    "GGGG...BBBKKKKBBB..GGGG.",
-    "GGGG...BBBBBBBBBB..GGGG.",
-    "GGGG...BBBBBBBBBB..GGGG.",
-    ".GG....BBBBBBBBBB...GG..",
-    ".......BBBBBBBBBB.......",
-    "......BBBBBBBBBBBB......",
+    "......WWWWWWWWWWWWWWWW..........",
+    "....KKWWWWWWWWWWWWWWWWKK........",
+    "....KKWWGGWWWWWWWWGGWWKK........",
+    "....KKDDDDDDDDDDDDDDDDKK........",
+    ".....K..KKKKKKKKKKKK..K.........",
+    "......BBBBKKKKKKKKBBBB..........",
+    "......BBBKKKKKKKKKKBBB..........",
+    "......BBBBKKKKKKKKBBBB..........",
+    "......BBBBBBBBBBBBBBBB..........",
+    ".....DBBBBBBBBBBBBBBBBD.........",
+    ".....DBBBBBBBBBBBBBBBBD.........",
+    "...GGGBBBBBBBBBBBBBBBBGGG.......",
+    "..KKKKKKBBBBBBBBBBBBKKKKKK......",
+    "..KKGGKKBBBBBBBBBBBBKKGGKK......",
+    "..KKGGKKBBBBBBBBBBBBKKGGKK......",
+    "..KKGGKKDBBBBBBBBBBDKKGGKK......",
+    "..KKGGKKDBBBBBBBBBBDKKGGKK......",
+    "..KKGGKKBBBBBBBBBBBBKKGGKK......",
+    "..KKKKKKBBBBBBBBBBBBKKKKKK......",
+    "..KKKKKK.DDDDDDDDDD.KKKKKK......",
+    "...KKKKKBBBBBBBBBBBBKKKKK.......",
+    "....KKKKKBBBBBBBBBBKKKKK........",
 ]
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "car.h"

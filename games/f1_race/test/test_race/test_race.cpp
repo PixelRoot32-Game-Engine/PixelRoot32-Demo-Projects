@@ -21,9 +21,12 @@
 #include "game/rules/Circuit.h"
 #include "game/rules/Gears.h"
 #include "game/rules/Levels.h"
+#include "game/rules/Minimap.h"
 #include "game/rules/Race.h"
+#include "game/rules/RivalTiers.h"
 #include "game/rules/Traffic.h"
 #include "generated/circuits.h"
+#include "generated/rivals.h"
 
 namespace {
 
@@ -371,15 +374,33 @@ struct RecordingTarget {
         int scale;
         hud::Ink ink;
     };
+    struct Line {
+        int x0, y0, x1, y1;
+        hud::Ink ink;
+    };
 
     std::vector<Rect> rects;
     std::vector<Text> texts;
+    std::vector<Line> lines;
 
     void rect(int x, int y, int w, int h, hud::Ink ink) { rects.push_back({x, y, w, h, ink}); }
     void text(const char* value, int x, int y, int scale, hud::Ink ink) {
         texts.push_back({x, y, value, scale, ink});
     }
+    void line(int x0, int y0, int x1, int y1, hud::Ink ink) {
+        lines.push_back({x0, y0, x1, y1, ink});
+    }
 };
+
+/// A real circuit's outline, as the band receives it: built once per circuit by
+/// the scene, and here by the test that checks what the band draws with it.
+/// `gCircuit` is a four-segment stub with no turning, so the map has to come
+/// from the table the game actually runs.
+minimap::Shape mapShape() {
+    minimap::Shape shape{};
+    minimap::build(circuits::kCircuits[0], shape);
+    return shape;
+}
 
 int findText(const RecordingTarget& target, const char* value) {
     for (std::size_t i = 0; i < target.texts.size(); ++i) {
@@ -541,12 +562,101 @@ void test_the_title_marks_the_selected_level_and_prints_its_range(void) {
     TEST_ASSERT_TRUE(cursorX < target.texts[line].x);
 }
 
+// --- The minimap -------------------------------------------------------------
+
+void test_the_minimap_walks_the_circuit_into_a_landscape_box(void) {
+    minimap::Shape shape{};
+    minimap::build(circuits::kCircuits[0], shape);
+
+    int minX = shape.x[0];
+    int maxX = shape.x[0];
+    int minY = shape.y[0];
+    int maxY = shape.y[0];
+    for (int i = 1; i < minimap::kPoints; ++i) {
+        minX = shape.x[i] < minX ? shape.x[i] : minX;
+        maxX = shape.x[i] > maxX ? shape.x[i] : maxX;
+        minY = shape.y[i] < minY ? shape.y[i] : minY;
+        maxY = shape.y[i] > maxY ? shape.y[i] : maxY;
+    }
+
+    // Inside its box on both axes, and filling it on the long one -- a loop
+    // drawn at half the map's size would be a map of nothing.
+    TEST_ASSERT_TRUE(minX <= 0 && maxX >= 0);
+    TEST_ASSERT_TRUE(minY <= 0 && maxY >= 0);
+    TEST_ASSERT_TRUE(maxX - minX <= 2 * minimap::kScale);
+    TEST_ASSERT_TRUE(maxY - minY <= 2 * minimap::kScale);
+    TEST_ASSERT_TRUE(maxX - minX >= minimap::kScale);
+
+    // The circuits are three times longer than they are broad, and the map lies
+    // down so it reads like one.
+    TEST_ASSERT_TRUE(maxX - minX > maxY - minY);
+}
+
+void test_the_minimap_outline_is_a_closed_walk_that_the_car_follows(void) {
+    minimap::Shape shape{};
+    minimap::build(circuits::kCircuits[0], shape);
+
+    // Consecutive points are one sampling step apart, so the outline is a walk
+    // and not a cloud: no sample jumps further than a corner can, which a
+    // shuffled table would fail on every other pair.
+    for (int i = 0; i < minimap::kPoints; ++i) {
+        const int next = (i + 1) % minimap::kPoints;
+        const int dx = shape.x[next] - shape.x[i];
+        const int dy = shape.y[next] - shape.y[i];
+        TEST_ASSERT_TRUE(dx * dx + dy * dy <= 11 * 11);
+    }
+
+    // The dot starts on the start line and walks the loop as the lap does.
+    const Circuit& circuit = circuits::kCircuits[0];
+    TEST_ASSERT_EQUAL_INT(0, minimap::indexAt(circuit, 0));
+    TEST_ASSERT_EQUAL_INT(minimap::kPoints - 1,
+                          minimap::indexAt(circuit, (circuit.count - 1) << 8));
+    TEST_ASSERT_EQUAL_INT(minimap::kPoints / 2,
+                          minimap::indexAt(circuit, (circuit.count / 2) << 8));
+    // A position past the line clamps instead of walking off the array.
+    TEST_ASSERT_EQUAL_INT(minimap::kPoints - 1, minimap::indexAt(circuit, 99999 << 8));
+}
+
+// --- The rivals' sizes -------------------------------------------------------
+
+void test_the_rival_tiers_are_five_and_shrink_in_order(void) {
+    TEST_ASSERT_EQUAL_INT(rival::kTierCount, generated::kRivalTiers);
+    TEST_ASSERT_EQUAL_INT(5, rival::kTierCount);
+
+    for (int tier = 0; tier < rival::kTierCount; ++tier) {
+        // The art in `tools/art_rivals.py` is the tier's size: a tier cannot
+        // shrink without its picture.
+        TEST_ASSERT_EQUAL_INT(rival::kSizes[tier].width, generated::kRivalWidth[tier]);
+        TEST_ASSERT_EQUAL_INT(rival::kSizes[tier].height, generated::kRivalHeight[tier]);
+        if (tier > 0) {
+            TEST_ASSERT_TRUE(generated::kRivalWidth[tier] < generated::kRivalWidth[tier - 1]);
+            TEST_ASSERT_TRUE(generated::kRivalHeight[tier] < generated::kRivalHeight[tier - 1]);
+        }
+    }
+
+    // A full-width row gets the nearest tier, a sliver the farthest, and the
+    // choice never goes back up as the road narrows.
+    TEST_ASSERT_EQUAL_INT(0, rival::tierFor(100));
+    TEST_ASSERT_EQUAL_INT(rival::kTierCount - 1, rival::tierFor(0));
+    int previous = -1;
+    for (int percent = 100; percent >= 0; --percent) {
+        const int tier = rival::tierFor(percent);
+        TEST_ASSERT_TRUE(tier >= previous);
+        previous = tier;
+    }
+}
+
 // --- The HUD's geometry ------------------------------------------------------
 
 void test_hud_columns_fit_the_narrowest_canvas(void) {
-    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth - hud::kMargin, hud::kScoreX + hud::kScoreWidth);
-    TEST_ASSERT_TRUE(hud::kTimeX + hud::kTimeWidth < hud::kScoreX);
-    TEST_ASSERT_TRUE(hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1) < hud::kTimeX);
+    TEST_ASSERT_EQUAL_INT(hud::mapX(hud::kNarrowestWidth) - hud::kMapGap,
+                          hud::scoreX(hud::kNarrowestWidth) + hud::kScoreWidth);
+    TEST_ASSERT_TRUE(hud::timeX(hud::kNarrowestWidth) + hud::kTimeWidth <
+                     hud::scoreX(hud::kNarrowestWidth));
+    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth - hud::kMargin,
+                          hud::mapX(hud::kNarrowestWidth) + hud::kMapWidth);
+    TEST_ASSERT_TRUE(hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1) <
+                     hud::timeX(hud::kNarrowestWidth));
     TEST_ASSERT_TRUE(hud::kTachX + hud::kTachWidth <= hud::kGearX);
 }
 
@@ -588,7 +698,7 @@ void test_hud_paints_the_band_and_eight_tach_bars(void) {
     GearBox box;
 
     RecordingTarget target;
-    hud::paint(target, 240, race, box);
+    hud::paint(target, 240, race, box, mapShape(), 0);
 
     // The band comes first, across the whole width, and it is opaque black.
     TEST_ASSERT_TRUE(target.rects.size() >= static_cast<std::size_t>(1 + hud::kTachBars));
@@ -629,7 +739,7 @@ void test_hud_tachometer_and_gear_follow_the_box(void) {
     const GearBox box = gearedToTop();
 
     RecordingTarget target;
-    hud::paint(target, 240, race, box);
+    hud::paint(target, 240, race, box, mapShape(), 0);
 
     int filled = 0;
     for (int bar = 0; bar < hud::kTachBars; ++bar) {
@@ -650,14 +760,14 @@ void test_hud_says_when_the_race_is_over(void) {
 
     race.state = RaceState::TimedOut;
     RecordingTarget timedOut;
-    hud::paint(timedOut, 240, race, box);
+    hud::paint(timedOut, 240, race, box, mapShape(), 0);
     const int timeUp = findText(timedOut, "TIME UP");
     TEST_ASSERT_TRUE(timeUp >= 0);
     TEST_ASSERT_EQUAL_INT(hud::kStateY, timedOut.texts[timeUp].y);
 
     race.state = RaceState::Finished;
     RecordingTarget finished;
-    hud::paint(finished, 240, race, box);
+    hud::paint(finished, 240, race, box, mapShape(), 0);
     TEST_ASSERT_TRUE(findText(finished, "FINISH") >= 0);
     TEST_ASSERT_EQUAL_INT(-1, findText(finished, "TIME UP"));
 }
@@ -669,15 +779,15 @@ void test_hud_score_sits_at_the_frames_right_margin(void) {
 
     RecordingTarget narrow;
     RecordingTarget wide;
-    hud::paint(narrow, 240, race, box);
-    hud::paint(wide, 320, race, box);
+    hud::paint(narrow, 240, race, box, mapShape(), 0);
+    hud::paint(wide, 320, race, box, mapShape(), 0);
 
     const int narrowScore = findText(narrow, "SCORE");
     const int wideScore = findText(wide, "SCORE");
     TEST_ASSERT_TRUE(narrowScore >= 0);
     TEST_ASSERT_TRUE(wideScore >= 0);
-    TEST_ASSERT_EQUAL_INT(240 - hud::kMargin - hud::kScoreWidth, narrow.texts[narrowScore].x);
-    TEST_ASSERT_EQUAL_INT(320 - hud::kMargin - hud::kScoreWidth, wide.texts[wideScore].x);
+    TEST_ASSERT_EQUAL_INT(hud::scoreX(240), narrow.texts[narrowScore].x);
+    TEST_ASSERT_EQUAL_INT(hud::scoreX(320), wide.texts[wideScore].x);
 }
 
 } // namespace
@@ -714,6 +824,9 @@ int main(int, char**) {
     RUN_TEST(test_the_clock_and_the_traffic_tighten_with_the_circuit_index);
     RUN_TEST(test_the_title_names_the_three_levels_and_fits_the_narrow_frame);
     RUN_TEST(test_the_title_marks_the_selected_level_and_prints_its_range);
+    RUN_TEST(test_the_minimap_walks_the_circuit_into_a_landscape_box);
+    RUN_TEST(test_the_minimap_outline_is_a_closed_walk_that_the_car_follows);
+    RUN_TEST(test_the_rival_tiers_are_five_and_shrink_in_order);
 
     RUN_TEST(test_hud_columns_fit_the_narrowest_canvas);
     RUN_TEST(test_hud_band_stays_above_the_road);

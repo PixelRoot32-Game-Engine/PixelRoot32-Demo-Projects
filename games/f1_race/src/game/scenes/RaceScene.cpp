@@ -6,6 +6,7 @@
 #include <graphics/Color.h>
 
 #include "game/assets/Car.h"
+#include "game/assets/Rival.h"
 #include "game/rules/Controls.h"
 #include "game/rules/Levels.h"
 #include "game/rules/Palette.h"
@@ -66,6 +67,7 @@ void RaceScene::init() {
     // two circuits because that is what the manual describes.
     circuitIndex_ = levels::kLevels[level_].first;
     circuit_ = &circuits::kCircuits[circuitIndex_];
+    minimap::build(*circuit_, map_);
     drive_.start(*circuit_);
 }
 
@@ -122,6 +124,7 @@ void RaceScene::nextCircuit() {
 
     circuitIndex_ = levels::circuitIndex(window, static_cast<std::uint8_t>(slot + 1));
     circuit_ = &circuits::kCircuits[circuitIndex_];
+    minimap::build(*circuit_, map_);
     drive_.start(*circuit_);
 }
 
@@ -144,9 +147,16 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     const road::Camera camera{drive_.zQ8};
     road_.draw(*circuit_, camera);
 
-    // Traffic goes on the road it belongs to -- same painter, same rows, same
-    // bend -- and under the car, which is drawn through the renderer afterwards.
-    road::paintRivals(road_.surface(), road_.projection(), *circuit_, camera, drive_.traffic);
+    // Traffic goes on the road it belongs to -- same walk, same rows, same bend
+    // -- and under the car, which is drawn afterwards. The plan is far to near,
+    // so drawing it in order is the depth buffer.
+    road::RivalPlan plan;
+    road::planRivals(plan, road_.projection(), *circuit_, camera, drive_.traffic);
+    for (int i = 0; i < plan.count; ++i) {
+        const road::PlacedRival& placed = plan.items[i];
+        renderer.drawSprite(assets::rivalSprite(placed.rival->palette, placed.tier), placed.x,
+                            placed.y);
+    }
 
 #if defined(PLATFORM_NATIVE)
     drawMsAccum_ +=
@@ -167,7 +177,8 @@ void RaceScene::draw(gfx::Renderer& renderer) {
 #endif
 
     drawCar(renderer);
-    hud_.draw(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears);
+    hud_.draw(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears, map_,
+              minimap::indexAt(*circuit_, drive_.zQ8));
 
     Scene::draw(renderer);
 
