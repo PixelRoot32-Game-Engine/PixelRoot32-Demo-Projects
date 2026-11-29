@@ -14,18 +14,22 @@
 > experimental, or deliberately simplified to keep one idea in focus.
 
 **A rear-view Formula 1 arcade racer on a 240×240 panel, where the circuit is a
-table of curvatures rather than a map.** The same segment vector will draw the
-asphalt in perspective, place the traffic, decide the collisions and plot the
-minimap: ten circuits of two bytes per segment, no tilemap, no texture, no
+table of curvatures rather than a map.** The same segment vector draws the
+asphalt in perspective, and will place the traffic, decide the collisions and
+plot the minimap: circuits of two bytes per segment, no tilemap, no texture, no
 asset file.
 
-**This repository state is phase F1.** The road renderer is not here yet. What
-is here is the skeleton — three build environments plus a host suite — and a
-**colour probe** that proves the contract the road will depend on: raw spans
-written straight into the driver's framebuffer and the engine's own primitives
-land in the same buffer, in the same colour space, on both backends. The probe
-draws each palette role twice and reads the raw ones back; the on-screen
-`PASS n/n` is the result of that read-back, not a decoration.
+**This repository state is phase F2.** The road is here: three circuits, a
+projection built one screen row at a time, and tarmac written as raw spans,
+driven by the keyboard with no car on it yet. What the screen shows is the
+whole idea of the demo before any of its decoration — a curvature table turned
+into asphalt, kerbs and dashes by integer maths, where the bend of the road
+comes out of the same bytes that will later place the traffic.
+
+Select on a board still opens the **colour probe** from phase F1: it draws each
+palette role twice, reads the raw ones back and reports `PASS n/n`. That is the
+contract the road renderer depends on, and it is worth re-checking on real
+hardware rather than trusting a simulator.
 
 Language: C++17  
 Engine: `gperez88/PixelRoot32-Game-Engine@^1.15.0`  
@@ -66,11 +70,14 @@ left/right to steer, up/down to shift, A to accelerate, B to brake.
 
 | Action | Native | ESP32 |
 |--------|--------|-------|
-| Steer | Left / Right arrows | D-pad left / right |
-| Shift LOW / HI | Up / Down arrows | D-pad up / down |
-| Accelerate | Space (A) | A |
-| Brake | S (B) | B |
-| Swap the probe's swatch order (F1 only) | Space (A) | A |
+| Steer the camera across the road | Left / Right arrows | D-pad left / right |
+| Throttle | Space (A) or Up | A or D-pad up |
+| Brake | S (B) or Down | B or D-pad down |
+| Next circuit | Escape (Start) | Start |
+| Colour probe | — (no Select pin) | Select |
+
+Gears, laps and the timer are phase F3; this phase is the road itself. The
+"speed" on screen is only a readout of how fast the camera runs along the lap.
 
 ## What it demonstrates (so far)
 
@@ -85,6 +92,22 @@ left/right to steer, up/down to shift, A to accelerate, B to brake.
   narrowing is lossless, and both writers then agree without a LUT. The host
   suite asserts that property for every role, and reproduces the engine's
   three-shift packing to check the two paths compute the same byte.
+- **A circuit is a curvature table.** 1 KB per circuit: two bytes per segment,
+  one of signed curvature and one reserved for hills. There is no map,
+  no tile and no coordinate — the camera's position is one scalar along the lap
+  plus a lateral offset, so a lap is a sum, the table wraps with a mask instead
+  of a modulo, and the traffic of F4 will be placed by the same index.
+- **A projection you can test.** `road::walk` turns a row's distance into a
+  road centre, a width, a kerb and a dash, and it is engine-free integer maths,
+  so the suite checks the properties that matter without a display: every row
+  stays in its band, the bend has the sign of the curve, it grows with distance,
+  the road at the camera stays centred, and a lateral offset moves the road by
+  exactly the half width at the edge. The painter writes through a two-method
+  `Target`, so the same code renders into the framebuffer and into a test that
+  asserts no row escapes the frame.
+- **The bushes are not an asset.** The ridge on the horizon is a triangle wave
+  evaluated per column, shifted by a fraction of the road's bend so the
+  landscape lags the tarmac. It costs four constants and no data.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
@@ -95,12 +118,21 @@ left/right to steer, up/down to shift, A to accelerate, B to brake.
 src/
 ├── main.cpp                  platform selector
 ├── platforms/                backend wiring per target
+├── generated/circuits.h      curvature tables, emitted by tools/
 ├── game/
-│   ├── rules/                engine-free: the palette and its contract
-│   ├── render/               DirectSurface, the only writer of raw pixels
-│   └── scenes/               RaceScene — the colour probe
+│   ├── rules/                engine-free: everything the host suite can reach
+│   │   ├── Palette.h         the roles, all on the RGB332 grid
+│   │   ├── Circuit.h         segments, lap length, mask wrap
+│   │   ├── RoadMath.h        per-row projection and the curvature walk
+│   │   └── RoadView.h        sky, ridges, tarmac, kerbs, dashes
+│   ├── render/               DirectSurface and RoadRenderer: the raw-pixel path
+│   └── scenes/               RaceScene — the road, and the probe on Select
+tools/
+├── generate_circuits.py      emits generated/circuits.h; refuses a lap that does not close
+└── preview_road.cpp          renders one frame to a BMP with the demo's own code
 test/
-└── test_palette/             host suite: RGB332 exactness and packing
+├── test_palette/             RGB332 exactness and packing
+└── test_road/                closure, projection, bend, player offset, frame coverage
 ```
 
 ## Build
@@ -117,6 +149,39 @@ pio test -e host_test
 The `native` environment links SDL2; the ESP32 ones do not, and the host suite
 links neither.
 
+## Preview without a board
+
+`tools/preview_road.cpp` paints a frame with the same `Projection`, the same
+curvature table and the same `road::paint` the demo runs — only the sink
+changes — and writes a BMP:
+
+```bash
+c++ -std=c++17 -O2 -I src tools/preview_road.cpp -o /tmp/preview_road
+/tmp/preview_road --circuit 0 --z 200 -o /tmp/road.bmp
+```
+
+`--z` is the position on the lap in segments, `--x` the lateral offset
+(-256..256) and `--size WxH` the canvas. It prints the far bend, which is the
+number that says whether the projection is doing anything at all.
+
+## Profiling (native)
+
+The native build times its own road draw with `std::chrono` and prints, every
+120 frames, the draw cost, the frame period and the share of the frame the road
+takes:
+
+```text
+f1 profile: road draw 0.03 ms, frame 8.33 ms (120.0 fps), road is 0.3% of the frame
+```
+
+That sample is a 320x240 SDL2 window on a 120 Hz panel: the frame is pinned by
+vsync, and the road costs 0.02-0.03 ms of it, so drawing is nowhere near the
+budget. On the panel the constraint is the bus time, not this loop -- which is
+F7's measurement, not F2's.
+
+The profiler is compiled only into `native`: the engine's
+`PIXELROOT32_PROFILE_*` macros are no-ops in 1.16.0 unless physics is built.
+
 ## Upload (ESP32)
 
 ```bash
@@ -130,8 +195,9 @@ Source code: [MIT](../../LICENSE).
 
 | Asset | Source | License |
 |-------|--------|---------|
-| Palette and `DirectSurface` | This repository | MIT — original code, no third-party data |
-| Cars, roadside props, circuits | Not present yet (F4/F5) | Will be CC0 1.0, generated by `tools/` scripts committed here |
+| Palette, `DirectSurface` and the projection | This repository | MIT — original code, no third-party data |
+| Circuit curvature tables (`src/generated/circuits.h`) | `tools/generate_circuits.py` | CC0 1.0 — layouts generated here, nothing taken from the original |
+| Cars, roadside props | Not present yet (F4) | Will be CC0 1.0, generated by `tools/` scripts committed here |
 
 No image, sprite sheet, note or circuit from the original game is included or
 derived from. The palette is an original set of flat colours chosen for a

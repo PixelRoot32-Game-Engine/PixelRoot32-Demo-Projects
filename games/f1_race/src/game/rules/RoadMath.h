@@ -1,0 +1,215 @@
+/**
+ * @file RoadMath.h
+ * @brief Projection of a curvature table onto screen rows, in integers.
+ *
+ * The classic pseudo-3D road, reduced to what this demo needs. Two observations
+ * make it cheap enough for an ESP32:
+ *
+ *   - **Scale is linear in the row.** A pinhole projection puts a point at
+ *     distance `d` on the row `horizon + cameraDepth * cameraHeight / d`, so
+ *     the road's half width at a row is `halfBottom * (y - horizon) / rows`.
+ *     No division is needed per frame, only a multiply of a table entry.
+ *   - **Distance per row is not.** `d(y) = nearest * rows / (y - horizon)`, and
+ *     that one division happens once, at build time, into a table.
+ *
+ * The bend is the lateral deviation of the centreline, integrated outward from
+ * the camera: every row's distance from the road centre is `(lateral / d)`
+ * pixels, where `lateral` is the double integral of curvature over distance.
+ * Integrating from near to far is what makes the road leave the frame at the
+ * horizon and stay centred at the bottom -- the signature of the genre -- and
+ * it costs two adds and a multiply per row.
+ *
+ * Everything here is engine-free integer arithmetic, so the host suite can
+ * check the geometry without a display: monotonicity, the sign of a bend, and
+ * that no row escapes its band.
+ */
+#pragma once
+
+#include <cstdint>
+
+#include "game/rules/Circuit.h"
+
+namespace f1::road {
+
+/// Rows a projection can hold. A 320x240 canvas needs fewer than 240.
+constexpr int kMaxRows = 240;
+
+/// The horizon sits at this share of the frame's height.
+constexpr int kHorizonPercent = 35;
+
+/// Road half width at the bottom row, as a share of the frame's width.
+///
+/// More than half, so the tarmac runs off both sides of the nearest rows and
+/// the grass only appears as the road narrows -- which is what the cabinet did
+/// and what makes the near half of the frame read as speed rather than scenery.
+constexpr int kRoadHalfPercent = 55;
+
+/// Distance of the bottom row from the camera, in world units.
+constexpr int kNearestDistance = 400;
+
+/**
+ * @brief Screen pixels of bend per (turn unit x segment) per segment.
+ *
+ * The physical value is `turnRadians x cameraDepth / segmentLength`; this is
+ * that number, rounded, and it is the one knob to turn if the road reads as
+ * too flat or too wild. The host suite pins the sign and the growth, not this
+ * magnitude, because the magnitude is taste.
+ */
+constexpr std::int32_t kBendGain = 2;
+
+/// Clamp, without <algorithm>, for code that runs on a microcontroller.
+constexpr int clampInt(int value, int low, int high) {
+    return value < low ? low : (value > high ? high : value);
+}
+
+/**
+ * @brief Per-row geometry that does not change while the car drives.
+ *
+ * Built once per resolution. The tables are the whole cost: 4 bytes per row,
+ * about 1 KB on a 240-row canvas.
+ */
+struct Projection {
+    int horizon = 0;                  ///< First row of the road band.
+    int rows = 0;                     ///< Rows in the band, `height - horizon`.
+    int centreX = 0;                  ///< Screen column of the camera axis.
+    std::uint16_t distanceQ6[kMaxRows] = {};    ///< Row distance, segments x 64.
+    std::uint16_t halfWidthQ4[kMaxRows] = {};   ///< Road half width, pixels x 16.
+
+    /**
+     * @brief Fill the tables for a frame of `width` x `height`.
+     *
+     * Cheap enough to call on every resolution change and never per frame.
+     */
+    void build(int width, int height) {
+        horizon = height * kHorizonPercent / 100;
+        rows = height - horizon;
+        if (rows > kMaxRows) {
+            rows = kMaxRows;
+        }
+        centreX = width / 2;
+
+        const int halfBottom = width * kRoadHalfPercent / 100;
+        const std::uint32_t nearestQ6 =
+            static_cast<std::uint32_t>(kNearestDistance) * 64u /
+            static_cast<std::uint32_t>(kSegmentLength);
+
+        for (int i = 0; i < rows; ++i) {
+            // Row i is `i + 1` steps below the horizon: the first row is one
+            // step away so that nothing here divides by zero.
+            const std::uint32_t below = static_cast<std::uint32_t>(i + 1);
+            distanceQ6[i] = static_cast<std::uint16_t>(nearestQ6 * static_cast<std::uint32_t>(rows) / below);
+            halfWidthQ4[i] = static_cast<std::uint16_t>(static_cast<std::uint32_t>(halfBottom) * 16u *
+                                                       below / static_cast<std::uint32_t>(rows));
+        }
+    }
+
+    /// @brief Road half width at a table row, rounded to whole pixels.
+    [[nodiscard]] int halfWidth(int index) const {
+        return (halfWidthQ4[index] + 8) >> 4;
+    }
+};
+
+/// Where the car is: a scalar along the lap and a lateral offset.
+struct Camera {
+    std::uint32_t zQ8 = 0;    ///< Lap position in Q8 segments.
+    std::int32_t xQ8 = 0;     ///< -256 (left edge) .. 256 (right edge).
+};
+
+/// Everything one screen row of road needs, already in pixels.
+struct Row {
+    int y = 0;
+    int centre = 0;
+    int halfWidth = 0;
+    int kerb = 0;         ///< Width of the striped edge, at least 1 px.
+    int dash = 0;         ///< Width of the centre line, 0 between dashes.
+    std::uint16_t segment = 0;   ///< Index in the circuit table.
+    bool stripe = false;  ///< Odd segment: the kerb is painted white instead of blue.
+
+    [[nodiscard]] int left() const { return centre - halfWidth; }
+    [[nodiscard]] int right() const { return centre + halfWidth; }
+};
+
+/// What a walk reports back about the whole frame.
+struct WalkResult {
+    int farBend = 0;   ///< Bend of the farthest row, in pixels; drives the parallax.
+};
+
+/**
+ * @brief Walk the road band from the nearest row to the farthest, calling `fn`.
+ *
+ * Rows are visited near-first, which is the order the accumulation needs: the
+ * road under the camera is centred and the bend builds up with distance.
+ * Painting order is irrelevant because rows never overlap.
+ */
+template <typename Fn>
+WalkResult walk(const Projection& projection, const Circuit& circuit, const Camera& camera, Fn&& fn) {
+    WalkResult result;
+    if (projection.rows <= 0) {
+        return result;
+    }
+
+    const std::uint32_t mask = maskOf(circuit);
+
+    std::int32_t slope = 0;     ///< Turn units accumulated so far, in heading terms.
+    std::int32_t lateral = 0;   ///< Turn units x segments: the centreline's deviation.
+
+    // The first row of the walk is the nearest one, and its own distance is the
+    // step from the camera: starting from zero would integrate the curvature
+    // under the car over the whole gap and bend the bottom of the road, which
+    // is the one row that must stay centred.
+    int previousDistance = static_cast<int>(
+        (camera.zQ8 + static_cast<std::uint32_t>(projection.distanceQ6[projection.rows - 1]) * 4u) >> 8);
+
+    for (int i = projection.rows - 1; i >= 0; --i) {
+        // Q6 segments in, Q8 out: one shift, no division, no wrap maths.
+        const std::uint32_t positionQ8 =
+            camera.zQ8 + static_cast<std::uint32_t>(projection.distanceQ6[i]) * 4u;
+        const int distance = static_cast<int>(positionQ8 >> 8);
+
+        Row row;
+        row.y = projection.horizon + i;
+        row.halfWidth = projection.halfWidth(i);
+        row.segment = static_cast<std::uint16_t>((positionQ8 >> 8) & mask);
+        row.stripe = (row.segment & 1) != 0;
+        row.kerb = row.halfWidth / 16 > 0 ? row.halfWidth / 16 : 1;
+
+        // Four segments of paint, four of tarmac: the dashes the original had,
+        // and the only cue that the road is moving when it is dead straight.
+        const int dashWidth = row.halfWidth / 40;
+        row.dash = ((row.segment >> 2) & 1) == 0 ? (dashWidth > 0 ? dashWidth : 1) : 0;
+
+        // Integrate every segment the row spans, not just the one it lands on.
+        // Near the horizon a single row covers a hundred segments, and a
+        // corner that falls between two rows would be erased from the bend
+        // entirely -- the road would look straight through half the lap.
+        const int step = distance - previousDistance;
+        for (int s = 0; s < step; ++s) {
+            // `previousDistance` is already a lap position, camera included.
+            const std::int32_t curve =
+                circuit.segments[(static_cast<std::uint32_t>(previousDistance) +
+                                  static_cast<std::uint32_t>(s)) &
+                                 mask]
+                    .curve;
+            slope += curve;
+            lateral += slope;
+        }
+        previousDistance = distance;
+
+        // `lateral / distance` is the deviation of the road centre at this row;
+        // the shift is symmetric about zero, so the low bits are noise.
+        const int bend = distance > 0
+                             ? ((lateral >> 4) * kBendGain) / distance
+                             : 0;
+        const int playerShift = (camera.xQ8 * row.halfWidth) >> 8;
+        row.centre = projection.centreX + bend - playerShift;
+
+        if (i == 0) {
+            result.farBend = bend;
+        }
+        fn(row);
+    }
+
+    return result;
+}
+
+} // namespace f1::road
