@@ -19,7 +19,7 @@ not shipped. It is what makes the claims below observable rather than remembered
 | `km/h` unit | `HudPainter.h` (`kUnitRows`) | background tiles `$3D $3E` over `$3F $40` | `$2C` cyan | tile bitmaps traced straight out of the pattern table |
 | LOW/HI tower | `HudLayout.h`, `HudPainter.h` | labels `$29 $2A` / `$11 $12`, trapezoids `$4C $4D` / `$4E $4F` | lit gear `$26`, idle `$00` | row widths measured off the frame: 13, 11, 9, 7 |
 | Circuit map | `HudPainter.h` (`paintMinimap`) | the ROM's nine-by-four-tile box at columns 21..29 | loop `$26`, finish `$2C`, car `$30` | the ROM's second marker colour is the cyan tick; the car is the white dot |
-| START banner | `src/game/rules/RoadSigns.h` | ten sprites: `$EF $39 / $F0 $F0 / $E6 $E6 / $F1 $F2 / $F0 $F0` at x=`$1C`/`$24` | `$0F`, `$16`, `$30` | OAM dump; drawn 1:1 because sprites did not scale |
+| START banner | `src/game/rules/RoadSigns.h` | ten sprites: `$EF $39 / $F0 $F0 / $E6 $E6 / $F1 $F2 / $F0 $F0` at x=`$1C`/`$24`, with the right-hand tiles flipped only where the OAM attribute says `$40` | `$0F`, `$16`, `$30` | OAM dump of a lap: the banner's OAM y grows `$99`→`$B3` and its x runs to the frame edge, i.e. it slides with the road. It is drawn in whole divisions (1, 1/2, 1/4) by distance — deviation D4 |
 | Landscape, six variants | `src/game/rules/Palette.h` | PRG prefix table `$C93A-$C969` + shared tail `$C922-$C939` | the ROM's own NES codes, snapped to RGB332 | disassembly of `$C560` and of the selector fold at `$ECE1`; palette RAM read back at run time |
 | Title screen | `src/game/render/TitlePainter.h` | nametable 0 of the title: banner rows 3..6 with the notch, `F-1` at rows 2..6 cols 11..21, `RACE` at rows 9..13 cols 5..27 (background tiles `$2E`, `$2D`, `$FA-$FF`, `$A9`, `$BA`) | menu palette `$EC8F-$ECAE`: `$21` logotype, `$26` level rows, `$38` marker, `$2A` TOP row, `$30` licence | rig capture of the settled title; the two logotype blocks and the banner compare pixel for pixel against the emulator's framebuffer |
 
@@ -35,6 +35,11 @@ not shipped. It is what makes the claims below observable rather than remembered
 - **Map shape per circuit.** The beta's map is a nine-by-four box with a cyan tick and a white
   marker; the loop drawn inside it is the demo's own outline, which is what the retail screen
   shows.
+- **Board scale.** The original's banner is a fixed 16x40 sprite because its
+  roadside scrolls instead of converging; the demo's road is a projection, where
+  a fixed 40-pixel board thirty segments away would stand as tall as the whole
+  band. It is therefore drawn at 1:1, 1/2 or 1/4 by distance, nearest neighbour
+  only, and shows inside 32 segments of the line.
 - **Title inks.** The demo's `hud::Ink` set has no green: the ROM's `$2A` TOP row
   is drawn in cyan and the `$26` vermilion level rows in red. The words use the
   engine's 5x7 face, so `©` is omitted from the licence line; the two logotypes

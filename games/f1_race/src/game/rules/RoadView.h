@@ -29,15 +29,27 @@
 
 namespace f1::road {
 
-/// Narrowest verge that still carries a sign. A 16-px board beside a road that
-/// is 30 px wide would stand taller than the tarmac it marks, so the sign enters
-/// the frame only when the verge can hold it -- which is what a fixed-size sprite
-/// did on the console.
-constexpr int kSignMinHalfWidth = 45;
+/// How far ahead, in segments, a board is worth drawing.
+///
+/// The walk reaches hundreds of segments into the distance, and a board is a
+/// fixed 40-pixel sprite, so without a budget it would appear as a speck at the
+/// horizon half a lap early. The original keeps its banner in view for about
+/// half a second at racing speed; this is the same idea measured in road, not in
+/// frames, so it also works for a car that is crawling.
+constexpr std::uint32_t kBoardMaxDistance = 32;
 
-/// Half width of the row a board stands on: the middle distance, where the verge
-/// is wide enough for a 16-px board and the board still reads at 240 px.
-constexpr int kSignBoardHalfWidth = 65;
+/// @brief True when a board `distance` segments ahead is worth drawing.
+[[nodiscard]] constexpr bool boardVisible(std::uint32_t distance) {
+    return distance <= kBoardMaxDistance;
+}
+
+/// @brief The whole division a board at `distance` is drawn at: 1, 2 or 4.
+///
+/// Three bands, not a continuous scale: the art must stay on whole pixels, so
+/// the board halves and quarters instead of resampling.
+[[nodiscard]] constexpr int boardDivideFor(std::uint32_t distance) {
+    return distance <= 8 ? 1 : (distance <= 22 ? 2 : 4);
+}
 
 /// The far ridge: taller, bluer, and it moves half as much as the near one.
 constexpr int kRidgeFarAmplitude = 30;
@@ -122,7 +134,7 @@ void paintRidge(Target& target, int baseY, int width, int offset, int period, in
  */
 template <typename Target>
 void paintMark(Target& target, const Row& row, roadside::Kind kind, int side,
-               int frameWidth) {
+               int frameWidth, int boardDivide = 1) {
     using palette::Role;
 
     switch (kind) {
@@ -143,17 +155,15 @@ void paintMark(Target& target, const Row& row, roadside::Kind kind, int side,
         case roadside::Kind::Start:
         case roadside::Kind::Goal: {
             // The original's START banner: 16x40 of sprite, white with red
-            // lettering. It is drawn at 1:1 -- sprites did not scale -- and only
-            // once the verge it stands on is wide enough for it to read, which
-            // is the same thing the console did by placing it as a sprite at a
-            // fixed size and letting it enter the frame.
-            if (row.halfWidth < kSignMinHalfWidth) {
-                return;
-            }
-            const int x = side < 0 ? row.left() - roadside::kSignWidth - 1
-                                   : row.right() + 1;
-            roadside::paintStartSign(target, x, row.y + 1 - roadside::kSignHeight,
-                                     frameWidth);
+            // lettering. It stands on its own row and is drawn a whole division
+            // smaller for each band of distance, so a board forty segments away
+            // is a tick at the horizon and the one beside the car is the board
+            // the reference shows.
+            const int width = roadside::kSignWidth / (boardDivide < 1 ? 1 : boardDivide);
+            const int height = roadside::kSignHeight / (boardDivide < 1 ? 1 : boardDivide);
+            const int x = side < 0 ? row.left() - width - 1 : row.right() + 1;
+            roadside::paintStartSign(target, x, row.y + 1 - height, frameWidth,
+                                     boardDivide);
             return;
         }
         case roadside::Kind::Arrow: {
@@ -225,26 +235,54 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         paintMark(target, row, kind, side, width);
     };
 
-    // The boards are the original's fixed-size sprites: they stand at one
-    // distance from the camera, not on whatever row their segment happens to
-    // own, so the walk only has to notice that one is in view and remember the
-    // row whose verge is wide enough to stand it on.
-    Row boardRow{};
-    bool haveBoardRow = false;
-    bool startInView = false;
-    bool goalInView = false;
+    // A board is placed by its DISTANCE from the camera, not by "is its segment
+    // in the walk". The walk reaches hundreds of segments ahead near the
+    // horizon, so testing the segment made the sign appear half a lap early and
+    // come and go as the row/segment quantisation shifted; a distance is
+    // monotonic, so the board slides in from the horizon, down the verge, and
+    // out of the frame after the line, which is what the original's sprites do
+    // (their OAM y grows from $99 to $B3).
+    const std::uint32_t mask = maskOf(circuit);
+    const std::uint32_t cameraSegment = (camera.zQ8 >> 8) & mask;
+    const std::uint32_t startDistance =
+        (static_cast<std::uint32_t>(0) - cameraSegment) & mask;
+    const std::uint32_t goalDistance =
+        ((static_cast<std::uint32_t>(circuit.count) / 2u) - cameraSegment) & mask;
+
+    struct BoardSlot {
+        Row row{};
+        std::uint32_t wanted = 0;
+        bool found = false;   ///< A row at or beyond the distance was seen.
+        Row nearest{};
+        bool hasNearest = false;
+    };
+    BoardSlot start;
+    BoardSlot goal;
+    start.wanted = startDistance;
+    goal.wanted = goalDistance;
+
+    const bool startWanted = boardVisible(start.wanted);
+    const bool goalWanted = boardVisible(goal.wanted);
+
+    auto place = [&](BoardSlot& slot, bool wanted, const Row& row) {
+        if (!wanted) {
+            return;
+        }
+        const std::uint32_t distance =
+            (static_cast<std::uint32_t>(row.segment) - cameraSegment) & mask;
+        slot.nearest = row;
+        slot.hasNearest = true;
+        if (!slot.found && distance >= slot.wanted) {
+            slot.row = row;
+            slot.found = true;
+        }
+    };
 
     const WalkResult result = walk(projection, circuit, camera, [&](const Row& row) {
         paintRow(target, row);
 
-        const roadside::Kind leftKind = roadside::markAt(row.segment, circuit.count, -1);
-        startInView = startInView || leftKind == roadside::Kind::Start;
-        goalInView = goalInView || leftKind == roadside::Kind::Goal;
-        if (row.halfWidth >= kSignMinHalfWidth &&
-            (!haveBoardRow || row.halfWidth <= kSignBoardHalfWidth)) {
-            boardRow = row;
-            haveBoardRow = true;
-        }
+        place(start, startWanted, row);
+        place(goal, goalWanted, row);
 
         auto track = [&](std::uint16_t& last, Row& nearest, bool& pending, int side) {
             if (row.segment != last) {
@@ -267,17 +305,6 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         track(lastLeft, nearestLeft, leftPending, -1);
         track(lastRight, nearestRight, rightPending, 1);
     });
-
-    if (haveBoardRow) {
-        if (startInView) {
-            paintMark(target, boardRow, roadside::Kind::Start, -1, width);
-            paintMark(target, boardRow, roadside::Kind::Start, 1, width);
-        }
-        if (goalInView) {
-            paintMark(target, boardRow, roadside::Kind::Goal, -1, width);
-            paintMark(target, boardRow, roadside::Kind::Goal, 1, width);
-        }
-    }
 
     // The segment the camera is standing on has no successor to flush it.
     if (leftPending && lastLeft != 0xFFFFu) {
@@ -318,6 +345,25 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
                kRidgeFarAmplitude, hill);
     paintRidge(target, projection.horizon, width, parallax, kRidgeNearPeriod,
                kRidgeNearAmplitude, hill);
+
+    // The boards stand in front of everything: they are sprites in the original
+    // and their tops reach into the sky the ridges just painted. A board whose
+    // distance is past every row falls back to the nearest one, so it leaves the
+    // frame with the road instead of blinking out one segment early.
+    auto drawBoard = [&](BoardSlot& slot, roadside::Kind kind) {
+        if (!slot.found && !slot.hasNearest) {
+            return;
+        }
+        const Row& row = slot.found ? slot.row : slot.nearest;
+        // Whole divisions only: full size inside eight segments, half to
+        // twenty-two, a quarter beyond, which is where the band is too narrow
+        // for anything bigger.
+        const int divide = boardDivideFor(slot.wanted);
+        paintMark(target, row, kind, -1, width, divide);
+        paintMark(target, row, kind, 1, width, divide);
+    };
+    drawBoard(start, roadside::Kind::Start);
+    drawBoard(goal, roadside::Kind::Goal);
 
     return result;
 }

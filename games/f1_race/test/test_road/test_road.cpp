@@ -573,6 +573,78 @@ void test_every_mark_is_painted_on_its_verge_and_inside_the_frame(void) {
     }
 }
 
+/// Rows of a board's white field: the banner is the only thing on the verge that
+/// paints a white run wider than a post or a centre-line dash. The clouds share
+/// the ink, so only rows below the horizon count.
+std::vector<int> boardRows(const SpanLog& log, int horizon) {
+    const palette::Rgb white = palette::rgb(palette::Role::CentreLine);
+    std::vector<int> rows;
+    for (const SpanLog::Span& span : log.spans) {
+        if (span.y >= horizon && SpanLog::is(span.colour, white) && span.w >= 10) {
+            rows.push_back(span.y);
+        }
+    }
+    return rows;
+}
+
+/// Paints one frame at `zQ8` and reports the rows the board's field covers.
+std::vector<int> boardRowsAt(const Circuit& circuit, std::uint32_t z) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+    camera.zQ8 = z << 8;
+    SpanLog log;
+    road::paint(log, projection, circuit, camera, kWidth, kHeight);
+    return boardRows(log, projection.horizon);
+}
+
+void test_a_board_is_shown_by_distance_and_never_by_accident(void) {
+    // The board used to be shown whenever its segment fell anywhere in the walk,
+    // and the walk reaches hundreds of segments into the distance: the banner
+    // appeared half a lap early and came and went with the row quantisation.
+    // Distance decides now, and the rule is contiguous -- no gap anywhere inside
+    // the window, which is the flicker the driver sees.
+    int shown = 0;
+    bool gap = false;
+    for (std::uint32_t distance = 0; distance <= road::kBoardMaxDistance + 8; ++distance) {
+        if (road::boardVisible(distance)) {
+            TEST_ASSERT_FALSE_MESSAGE(gap, "a board blinked out inside its window");
+            ++shown;
+        } else {
+            gap = true;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(road::kBoardMaxDistance) + 1, shown);
+    TEST_ASSERT_FALSE(road::boardVisible(road::kBoardMaxDistance + 1));
+}
+
+void test_a_board_shrinks_in_whole_divisions_with_distance(void) {
+    // Whole divisions only: the art is never resampled. The bands step down as
+    // the board recedes and never back up.
+    TEST_ASSERT_EQUAL_INT(1, road::boardDivideFor(0));
+    TEST_ASSERT_EQUAL_INT(1, road::boardDivideFor(8));
+    TEST_ASSERT_EQUAL_INT(2, road::boardDivideFor(9));
+    TEST_ASSERT_EQUAL_INT(2, road::boardDivideFor(22));
+    TEST_ASSERT_EQUAL_INT(4, road::boardDivideFor(23));
+    TEST_ASSERT_EQUAL_INT(4, road::boardDivideFor(road::kBoardMaxDistance));
+
+    int previous = 0;
+    for (std::uint32_t distance = 0; distance <= road::kBoardMaxDistance; ++distance) {
+        const int divide = road::boardDivideFor(distance);
+        TEST_ASSERT_TRUE(divide >= previous);
+        TEST_ASSERT_TRUE(divide == 1 || divide == 2 || divide == 4);
+        previous = divide;
+    }
+}
+
+void test_the_start_board_is_painted_near_the_line_and_not_far_away(void) {
+    // The rule above is only worth anything if the painter honours it.
+    static Segment gLapTable[128] = {};
+    Circuit lap{gLapTable, 128, 30, 0};
+
+    TEST_ASSERT_FALSE(boardRowsAt(lap, 128 - 4).empty());
+    TEST_ASSERT_TRUE(boardRowsAt(lap, 128 - road::kBoardMaxDistance - 4).empty());
+}
+
 void test_the_start_board_arrives_when_the_lap_wraps(void) {
     // The line is not drawn once at boot: it is segment 0 of the table, so it
     // reaches the frame when the camera gets there. Two segments before the
@@ -628,6 +700,9 @@ int main(void) {
     RUN_TEST(test_the_roadside_marks_follow_the_segment_table);
     RUN_TEST(test_every_mark_is_painted_on_its_verge_and_inside_the_frame);
     RUN_TEST(test_the_start_board_arrives_when_the_lap_wraps);
+    RUN_TEST(test_a_board_is_shown_by_distance_and_never_by_accident);
+    RUN_TEST(test_a_board_shrinks_in_whole_divisions_with_distance);
+    RUN_TEST(test_the_start_board_is_painted_near_the_line_and_not_far_away);
 
     return UNITY_END();
 }
