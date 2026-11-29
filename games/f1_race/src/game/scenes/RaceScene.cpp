@@ -78,6 +78,7 @@ void RaceScene::init() {
     buildMap();
     drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
     drive_.race.armCountdown();
+    outro_.clear();
     lastBeepSecond_ = -1;
     goMs_ = 0;
 
@@ -113,7 +114,19 @@ void RaceScene::drive(std::int32_t dt) {
     const std::uint8_t lapBefore = drive_.race.lap;
     const RaceState stateBefore = drive_.race.state;
 
-    drive_.step(pad, dt, *circuit_);
+    if (outro_.active()) {
+        // The circuit is over: nothing drives any more. The frame's time goes to
+        // the sequence instead, which is what freezes the camera on the line
+        // while the car recedes -- the drive's step also owns the clock, the
+        // traffic and the crash timer, and none of those belong to a car that is
+        // no longer racing.
+        outro_.step(dt);
+    } else {
+        drive_.step(pad, dt, *circuit_);
+        if (stateBefore == RaceState::Running && drive_.race.state == RaceState::Finished) {
+            outro_.start();
+        }
+    }
 
     auto& audio = AudioDirector::instance();
     audio.update(dt > 0 ? static_cast<unsigned long>(dt) : 0UL);
@@ -177,23 +190,34 @@ void RaceScene::drive(std::int32_t dt) {
 
     const bool start = input.isButtonPressed(controls::kStart);
     if (start && !startHeld_) {
-        // One button, two meanings, split by whether there is a race to pause:
-        // a finished circuit has nothing to freeze, and F5's "Start moves on"
-        // is the only way out of the results-less end screen.
+        // One button, three meanings, split by what the race is doing: a dead
+        // clock leaves the level, the end-of-circuit sequence skips ahead, and a
+        // race that is still being run is paused.
         if (drive_.race.state == RaceState::TimedOut) {
             // Time up is the end of the level, not a step to the next circuit:
             // the original sends you back to the menu, and the fifth circuit's
             // endless clock only ever ends here.
             drive_.paused = false;
             returnToTitle();
-        } else if (drive_.race.state == RaceState::Finished) {
-            drive_.paused = false;
-            nextCircuit();
+        } else if (outro_.active()) {
+            // One press moves the sequence on, never past it: skipping the drive
+            // still leaves the plaque its reading time.
+            outro_.skip();
         } else {
             drive_.paused = !drive_.paused;
         }
     }
     startHeld_ = start;
+
+    // The plaque has had its time: clear the sequence before the next race, or
+    // the new circuit would open on a phase nobody started. A level with no
+    // circuit after this one leaves as soon as the car has gone: there is
+    // nothing to name, and an empty plaque would be two seconds of nothing.
+    if (outro_.done() ||
+        (outro_.phase == Outro::Phase::Plaque && nextCircuitNumber() <= 0)) {
+        outro_.clear();
+        nextCircuit();
+    }
 }
 
 void RaceScene::nextCircuit() {
@@ -217,10 +241,26 @@ void RaceScene::nextCircuit() {
     buildMap();
     drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
     drive_.race.armCountdown();
+    outro_.clear();
     lastBeepSecond_ = -1;
     goMs_ = 0;
     // A cooldown earned on the last circuit must not silence this one.
     AudioDirector::instance().reset();
+}
+
+int RaceScene::nextCircuitNumber() const {
+    if (circuit_ == nullptr || circuits::kCount <= 0) {
+        return 0;
+    }
+    // The same walk `nextCircuit` makes, asked before it happens: the plaque has
+    // to name the circuit the scene is about to start, and the last circuit of a
+    // level has no name to show.
+    const levels::Level& window = levels::kLevels[level_];
+    const int slot = levels::slotOf(window, static_cast<std::uint8_t>(circuitIndex_));
+    if (slot < 0 || slot + 1 >= window.count) {
+        return 0;
+    }
+    return static_cast<int>(levels::circuitIndex(window, static_cast<std::uint8_t>(slot + 1))) + 1;
 }
 
 bool RaceScene::isLastOfLevel(int circuitIndex) const {
@@ -329,7 +369,20 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     }
 #endif
 
-    drawCar(renderer);
+    if (outro_.active()) {
+        // The car that just crossed the line is not the driver's car any more:
+        // it is a picture on a road that is narrowing under it, so it is placed
+        // with the rivals' own tiers -- palette 0 is the player's red livery --
+        // and simply not drawn once its top row is above the horizon.
+        const road::AheadPlacement receding =
+            road::placeAhead(road_.projection(), *circuit_, camera, outro_.carAheadQ8(),
+                             drive_.carXQ8);
+        if (receding.visible) {
+            renderer.drawSprite(assets::rivalSprite(0, receding.tier), receding.x, receding.y);
+        }
+    } else {
+        drawCar(renderer);
+    }
 
     Scene::draw(renderer);
 
@@ -339,8 +392,12 @@ void RaceScene::draw(gfx::Renderer& renderer) {
         drawGo(renderer);
     } else if (drive_.race.state == RaceState::TimedOut) {
         drawBanner(renderer, "GAME OVER", "PRESS START");
-    } else if (drive_.race.state == RaceState::Finished) {
-        drawBanner(renderer, "COURSE CLEAR", "PRESS START");
+    }
+
+    // The plaque comes after the HUD and after the scene's own entities, because
+    // it is the last thing the frame says: the circuit behind the car is over.
+    if (outro_.phase == Outro::Phase::Plaque) {
+        drawPlaque(renderer);
     }
 
     if (probe_) {
@@ -394,6 +451,11 @@ void RaceScene::drawBanner(gfx::Renderer& renderer, const char* text, const char
     renderer.drawRectangle(x, 100, boxWidth, 30, Color::White);
     renderer.drawText(text, x + 8, 106, Color::White, 1);
     renderer.drawText(hint, x + 8, 116, Color::Yellow, 1);
+}
+
+void RaceScene::drawPlaque(gfx::Renderer& renderer) {
+    hud_.drawPlaque(renderer, renderer.getLogicalWidth(), renderer.getLogicalHeight(),
+                    nextCircuitNumber());
 }
 
 void RaceScene::drawCar(gfx::Renderer& renderer) {

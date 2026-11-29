@@ -23,6 +23,8 @@
 #include "game/rules/Gears.h"
 #include "game/rules/Levels.h"
 #include "game/rules/Minimap.h"
+#include "game/render/CircuitPlaque.h"
+#include "game/rules/Outro.h"
 #include "game/rules/Palette.h"
 #include "game/rules/Race.h"
 #include "game/rules/RivalTiers.h"
@@ -359,6 +361,120 @@ void test_every_generated_circuit_has_a_startable_clock(void) {
     }
 }
 
+// --- The finish between two circuits ----------------------------------------
+//
+// The end of a circuit used to be a banner over a frozen car. It is a sequence
+// instead: the car drives away from the line until the road has swallowed it,
+// and only then does the plaque name the next circuit. Both halves live in
+// `Outro`, which is why they can run here in microseconds.
+
+void test_the_finish_lets_the_car_drive_away_then_shows_the_plaque(void) {
+    Outro outro;
+    TEST_ASSERT_TRUE(outro.phase == Outro::Phase::Idle);
+    TEST_ASSERT_FALSE(outro.active());
+    TEST_ASSERT_FALSE(outro.done());
+
+    outro.start();
+    TEST_ASSERT_TRUE(outro.phase == Outro::Phase::DriveAway);
+    TEST_ASSERT_TRUE(outro.active());
+    TEST_ASSERT_FALSE(outro.done());
+    // The drive starts where the player's own car stands: the nearest road row.
+    TEST_ASSERT_EQUAL_UINT32(static_cast<std::uint32_t>(Outro::kStartSegments) << 8,
+                             outro.carAheadQ8());
+
+    // Every frame of the drive-away puts the car further down the road, and the
+    // only way out of the phase is the end of its own clock.
+    std::uint32_t previous = outro.carAheadQ8();
+    bool monotone = true;
+    int frames = 0;
+    while (outro.phase == Outro::Phase::DriveAway && frames < 1000) {
+        outro.step(kFrameMs);
+        const std::uint32_t ahead = outro.carAheadQ8();
+        if (outro.phase == Outro::Phase::DriveAway && ahead < previous) {
+            monotone = false;
+        }
+        previous = ahead;
+        ++frames;
+    }
+    TEST_ASSERT_TRUE(monotone);
+    TEST_ASSERT_TRUE(outro.phase == Outro::Phase::Plaque);
+    // Gone from the road, not merely small: the plaque must not share the frame
+    // with a car that is still standing on it.
+    TEST_ASSERT_TRUE(outro.carAheadQ8() >=
+                     static_cast<std::uint32_t>(Outro::kEndSegments) << 8);
+
+    // Eased, not linear: a quarter of the clock buys well under a quarter of the
+    // distance, because the projection shrinks a car as 1/distance and a linear
+    // ramp would spend every size step in the first tenth of a second.
+    Outro eased;
+    eased.start();
+    eased.step(Outro::kDriveAwayMs / 4);
+    const int quarter = static_cast<int>(eased.carAheadQ8() >> 8);
+    const int linearQuarter =
+        Outro::kStartSegments + (Outro::kEndSegments - Outro::kStartSegments) / 4;
+    TEST_ASSERT_TRUE(quarter > Outro::kStartSegments);
+    TEST_ASSERT_TRUE(quarter < linearQuarter);
+
+    // The boundaries are exact: one millisecond short is still the previous
+    // phase, and the millisecond that lands on the boundary is the next one.
+    Outro exact;
+    exact.start();
+    exact.step(Outro::kDriveAwayMs - 1);
+    TEST_ASSERT_TRUE(exact.phase == Outro::Phase::DriveAway);
+    TEST_ASSERT_FALSE(exact.done());
+    exact.step(1);
+    TEST_ASSERT_TRUE(exact.phase == Outro::Phase::Plaque);
+    TEST_ASSERT_EQUAL_INT(0, exact.ms);
+
+    // Once the car is off the road its distance stops changing: the plaque is a
+    // still frame, not a second drive.
+    const std::uint32_t parked = exact.carAheadQ8();
+    TEST_ASSERT_EQUAL_UINT32(static_cast<std::uint32_t>(Outro::kEndSegments) << 8, parked);
+    TEST_ASSERT_FALSE(exact.done());
+
+    exact.step(Outro::kPlaqueMs - 1);
+    TEST_ASSERT_FALSE(exact.done());
+    exact.step(1);
+    TEST_ASSERT_TRUE(exact.done());
+    TEST_ASSERT_TRUE(exact.phase == Outro::Phase::Plaque);
+    TEST_ASSERT_EQUAL_UINT32(parked, exact.carAheadQ8());
+
+    // A stepped-past boundary is clamped, so a slow frame cannot wrap the clock.
+    exact.step(Outro::kPlaqueMs * 10);
+    TEST_ASSERT_TRUE(exact.done());
+    TEST_ASSERT_EQUAL_INT(Outro::kPlaqueMs, exact.ms);
+
+    exact.clear();
+    TEST_ASSERT_TRUE(exact.phase == Outro::Phase::Idle);
+    TEST_ASSERT_FALSE(exact.active());
+    TEST_ASSERT_FALSE(exact.done());
+    TEST_ASSERT_EQUAL_INT(0, exact.ms);
+}
+
+void test_start_skips_through_the_finish(void) {
+    Outro outro;
+    outro.skip();
+    TEST_ASSERT_TRUE_MESSAGE(outro.phase == Outro::Phase::Idle,
+                             "an idle outro has nothing to skip");
+
+    outro.start();
+    outro.step(Outro::kDriveAwayMs / 2);
+    outro.skip();
+    // The car is gone at once, and the plaque still gets its whole time: one
+    // press should skip a drive, not the circuit's name.
+    TEST_ASSERT_TRUE(outro.phase == Outro::Phase::Plaque);
+    TEST_ASSERT_FALSE(outro.done());
+    TEST_ASSERT_EQUAL_INT(0, outro.ms);
+    TEST_ASSERT_EQUAL_UINT32(static_cast<std::uint32_t>(Outro::kEndSegments) << 8,
+                             outro.carAheadQ8());
+
+    outro.skip();
+    TEST_ASSERT_TRUE(outro.phase == Outro::Phase::Plaque);
+    TEST_ASSERT_TRUE(outro.done());
+    TEST_ASSERT_EQUAL_UINT32(static_cast<std::uint32_t>(Outro::kEndSegments) << 8,
+                             outro.carAheadQ8());
+}
+
 // --- Recording what a painter draws ------------------------------------------
 //
 // The band and the title screen are both templates over a surface with `rect`
@@ -423,6 +539,46 @@ const RecordingTarget::Rect* findRect(const RecordingTarget& target, int x, int 
         }
     }
     return nullptr;
+}
+
+void test_the_plaque_names_the_next_circuit_in_the_rom_s_field(void) {
+    RecordingTarget target;
+    plaque::paint(target, 240, 240, 3);
+
+    // One field, no border, the ROM's own size and place: 64x32, centred, top at
+    // 27 % of the frame.
+    TEST_ASSERT_EQUAL_INT(1, target.rects.size());
+    const RecordingTarget::Rect& box = target.rects[0];
+    TEST_ASSERT_EQUAL_INT(plaque::kWidth, box.w);
+    TEST_ASSERT_EQUAL_INT(plaque::kHeight, box.h);
+    TEST_ASSERT_EQUAL_INT(240 * plaque::kTopPercent / 100, box.y);
+    TEST_ASSERT_EQUAL_INT((240 - box.w) / 2, box.x);
+    TEST_ASSERT_TRUE(box.ink == hud::Ink::Black);
+
+    // Two lines, centred on the field, eight pixels apart: the circuit's name in
+    // white and its number in the accent yellow.
+    TEST_ASSERT_EQUAL_INT(2, target.texts.size());
+    TEST_ASSERT_EQUAL_STRING("CIRCUIT", target.texts[0].text.c_str());
+    TEST_ASSERT_EQUAL_STRING("No.3", target.texts[1].text.c_str());
+    TEST_ASSERT_EQUAL_INT(box.y + plaque::kFirstLineY, target.texts[0].y);
+    TEST_ASSERT_EQUAL_INT(box.y + plaque::kFirstLineY + plaque::kLineStep, target.texts[1].y);
+    TEST_ASSERT_EQUAL_INT(box.x + (box.w - plaque::lineWidth(7)) / 2, target.texts[0].x);
+    TEST_ASSERT_EQUAL_INT(box.x + (box.w - plaque::lineWidth(4)) / 2, target.texts[1].x);
+    TEST_ASSERT_TRUE(target.texts[0].ink == hud::Ink::White);
+    TEST_ASSERT_TRUE(target.texts[1].ink == hud::Ink::Accent);
+
+    // A circuit with no successor names nothing: the level ends and an empty
+    // field would be two seconds of nothing.
+    RecordingTarget nothing;
+    plaque::paint(nothing, 240, 240, 0);
+    TEST_ASSERT_EQUAL_INT(0, nothing.rects.size());
+    TEST_ASSERT_EQUAL_INT(0, nothing.texts.size());
+
+    // The last circuit of the demo still fits the ROM's field.
+    RecordingTarget last;
+    plaque::paint(last, 240, 240, 10);
+    TEST_ASSERT_EQUAL_INT(plaque::kWidth, last.rects[0].w);
+    TEST_ASSERT_EQUAL_STRING("No.10", last.texts[1].text.c_str());
 }
 
 // --- The levels and the circuits behind them ---------------------------------
@@ -1328,6 +1484,9 @@ int main(int, char**) {
     RUN_TEST(test_timeout_stops_the_race);
     RUN_TEST(test_seconds_left_rounds_up);
     RUN_TEST(test_every_generated_circuit_has_a_startable_clock);
+    RUN_TEST(test_the_finish_lets_the_car_drive_away_then_shows_the_plaque);
+    RUN_TEST(test_start_skips_through_the_finish);
+    RUN_TEST(test_the_plaque_names_the_next_circuit_in_the_rom_s_field);
 
     RUN_TEST(test_the_three_levels_run_five_circuits_each_and_overlap);
     RUN_TEST(test_a_circuit_s_slot_inside_a_level_is_where_the_race_starts_from);

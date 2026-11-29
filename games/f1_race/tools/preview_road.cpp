@@ -37,6 +37,10 @@
  * minimap, so `--z` moves the dot as well as the camera.
  *
  *   --rivals N | --no-rivals   override the circuit's own field
+ *   --ahead N                  draw the car N segments down the road (the
+ *                              finish sequence's receding car) instead of at
+ *                              the bottom
+ *   --plaque N                 paint the "CIRCUIT No.N" field over the frame
  *   --seed N                   lay the field out from another seed
  *   --tone day|sunset|night|forest  repaint this circuit's sky
  *   --title | --level N        draw the title screen instead of the road
@@ -51,6 +55,7 @@
 #include <string>
 #include <vector>
 
+#include "game/render/CircuitPlaque.h"
 #include "game/render/HudPainter.h"
 #include "game/render/TitlePainter.h"
 #include "game/rules/Circuit.h"
@@ -172,6 +177,8 @@ constexpr PreviewGlyph kGlyphs[] = {
     {'A', {".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}},
     {'D', {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."}},
     {'-', {".....", ".....", ".....", "#####", ".....", ".....", "....."}},
+    {'.', {".....", ".....", ".....", ".....", ".....", ".....", "..#.."}},
+    {'o', {".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."}},
     {'/', {"....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."}},
     {'C', {".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."}},
     {'E', {"#####", "#....", "#....", "####.", "#....", "#....", "#####"}},
@@ -340,6 +347,8 @@ int main(int argc, char** argv) {
     int zSegments = 96;
     int lateral = 0;
     int eye = -1000000;                          // unset: follow the car
+    int ahead = -1;                              // unset: car at the bottom
+    int plaqueNumber = 0;                        // 0: no plaque
     int width = 240;
     int height = 240;
     const char* frameName = "centre";
@@ -368,6 +377,10 @@ int main(int argc, char** argv) {
             lateral = std::atoi(argv[++i]);
         } else if (arg == "--eye" && hasNext) {
             eye = std::atoi(argv[++i]);
+        } else if (arg == "--ahead" && hasNext) {
+            ahead = std::atoi(argv[++i]);
+        } else if (arg == "--plaque" && hasNext) {
+            plaqueNumber = std::atoi(argv[++i]);
         } else if (arg == "--frame" && hasNext) {
             frameName = argv[++i];
         } else if (arg == "--kmh" && hasNext) {
@@ -495,11 +508,34 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const int carX = f1::road::carColumn(f1::road::bottomCentre(projection, camera),
-                                        projection.halfWidth(projection.rows - 1),
-                                        f1::generated::kCarWidth / 2, lateral);
-    const int carY = height - f1::generated::kCarHeight - 2;
-    blitCar(canvas, frame, carX, carY);
+    int carX = 0;
+    int carY = 0;
+    if (ahead >= 0) {
+        // The finish sequence's receding car: the same placement the scene uses.
+        const f1::road::AheadPlacement placed = f1::road::placeAhead(
+            projection, circuit, camera, static_cast<std::uint32_t>(ahead) << 8, lateral);
+        if (placed.visible) {
+            const int tier = placed.tier;
+            const std::uint8_t* data = nullptr;
+            switch (tier) {
+                case 0: data = f1::generated::kRival0; break;
+                case 1: data = f1::generated::kRival1; break;
+                case 2: data = f1::generated::kRival2; break;
+                case 3: data = f1::generated::kRival3; break;
+                default: data = f1::generated::kRival4; break;
+            }
+            blitSprite(canvas, data, f1::generated::kRivalWidth[tier],
+                       f1::generated::kRivalHeight[tier], kRivalInks[0], placed.x, placed.y);
+            carX = placed.x;
+            carY = placed.y;
+        }
+    } else {
+        carX = f1::road::carColumn(f1::road::bottomCentre(projection, camera),
+                                   projection.halfWidth(projection.rows - 1),
+                                   f1::generated::kCarWidth / 2, lateral);
+        carY = height - f1::generated::kCarHeight - 2;
+        blitCar(canvas, frame, carX, carY);
+    }
 
     // The band, drawn by the demo's own painter. The box is wound up to the
     // requested speed through the real gear rules, so the tachometer and the
@@ -539,6 +575,11 @@ int main(int argc, char** argv) {
         CanvasTarget target{canvas};
         f1::hud::paint(target, width, race, gears, map,
                        f1::minimap::indexAt(circuit, camera.zQ8));
+    }
+
+    if (plaqueNumber > 0) {
+        CanvasTarget target{canvas};
+        f1::plaque::paint(target, width, height, plaqueNumber);
     }
 
     if (!writeBmp(canvas, out)) {

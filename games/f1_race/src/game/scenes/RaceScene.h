@@ -27,6 +27,7 @@
 #include "game/rules/Circuit.h"
 #include "game/rules/Drive.h"
 #include "game/rules/Minimap.h"
+#include "game/rules/Outro.h"
 #include "game/rules/RoadMath.h"
 
 namespace f1 {
@@ -67,6 +68,17 @@ private:
     /// True when a circuit is the fifth of its level: the endless one.
     [[nodiscard]] bool isLastOfLevel(int circuitIndex) const;
 
+    /**
+     * @brief The 1-based number of the circuit that follows this one.
+     *
+     * The plaque prints it and the scene asks the same question to decide
+     * whether there is a plaque at all: the last circuit of a level has none,
+     * because the race leaves for the title instead. 0 is "no next circuit".
+     *
+     * @return The next circuit's number as the original printed it, or 0.
+     */
+    [[nodiscard]] int nextCircuitNumber() const;
+
     /// Leaves the race for the title, and starts the menu's music.
     void returnToTitle();
 
@@ -76,9 +88,12 @@ private:
     /// The GO flash, for the moment after the lights go out.
     void drawGo(pixelroot32::graphics::Renderer& renderer);
 
-    /// A black bar with a title and a hint: GAME OVER, COURSE CLEAR.
+    /// A black bar with a title and a hint: GAME OVER.
     void drawBanner(pixelroot32::graphics::Renderer& renderer, const char* text,
                     const char* hint);
+
+    /// The plaque between two circuits: "CIRCUIT" over "No.N".
+    void drawPlaque(pixelroot32::graphics::Renderer& renderer);
 
     /// Draws the car at its place across the road, leaning into the steering.
     void drawCar(pixelroot32::graphics::Renderer& renderer);
@@ -101,6 +116,13 @@ private:
 
     /// The gearbox, the clock and the car's place on the lap and across it.
     Drive drive_;
+
+    /// @brief The sequence between two circuits: car away, then the plaque.
+    ///
+    /// The scene holds it and not `Drive`, because the camera has to freeze the
+    /// moment the line is crossed: the drive's own step is what advances it, and
+    /// during the sequence that step does not run.
+    Outro outro_;
     Hud hud_;
 
     /// The circuit as the band draws it: built once per circuit, not per frame.

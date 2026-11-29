@@ -38,6 +38,17 @@ public:
     /// @param paused Draws PAUSE over the map instead of the circuit.
     void drawMinimap(pixelroot32::graphics::Renderer& renderer, int width,
                      const minimap::Shape& map, int dot, bool paused);
+
+    /**
+     * @brief Draws the "CIRCUIT No.N" field that names the next circuit.
+     *
+     * The layout is in `CircuitPlaque.h`, measured off the ROM's screen; this is
+     * only the renderer adapter, so the preview tool paints the same field.
+     *
+     * @param number 1-based circuit number, or 0 for nothing at all.
+     */
+    void drawPlaque(pixelroot32::graphics::Renderer& renderer, int width, int height,
+                    int number);
 };
 
 } // namespace f1

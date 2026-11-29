@@ -63,3 +63,11 @@ not shipped. It is what makes the claims below observable rather than remembered
   (the fold at `$ECE1` feeds the selector in `$2E`), so circuit 1 renders orange-ground in one
   run and green-ground in another. The demo assigns variant `circuit % 6` instead, so a
   circuit always looks like itself and all six landscapes appear.
+- **End of circuit.** Two halves, two different kinds of evidence. The plaque is measured: the
+  ROM shows the same `CIRCUIT No.N` field before every race, and in the framebuffer it is a
+  64x32 black field, centred, its top at 27 % of the height, with "CIRCUIT" in white eight
+  pixels down and "No.N" in light yellow eight pixels below that. The *sequence* that reaches it
+  -- the car receding until it is gone -- could not be sampled with the supplied rig, because it
+  needs two full laps; it is the demo's reconstruction of the user's description. The car recedes
+  through the same five size tiers the ROM's one car already yields for the rivals, and no new
+  asset is stored for either half.

@@ -568,6 +568,46 @@ void test_rivals_are_planned_far_to_near(void) {
     TEST_ASSERT_EQUAL_INT(0, plan.items[1].rival->palette);
 }
 
+void test_a_car_driving_away_shrinks_and_leaves_the_road(void) {
+    // The end-of-circuit sequence reuses the rivals' placement: the car that
+    // drives away is the same picture at the same tiers, only its distance is
+    // the one the outro owns instead of a rival's. What has to be true is that
+    // the distance alone makes it shrink and then vanish behind the horizon.
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    const road::AheadPlacement near =
+        road::placeAhead(projection, gStraightCircuit, camera, 2u << 8, 0);
+    // Two segments ahead is the nearest road row, which is where the player's
+    // own car stands: the largest tier, at the bottom of the frame.
+    TEST_ASSERT_TRUE(near.visible);
+    TEST_ASSERT_EQUAL_INT(0, near.tier);
+    const rival::Size nearSize = rival::kSizes[near.tier];
+    TEST_ASSERT_TRUE(near.y + nearSize.height >= kHeight - 2);
+
+    const road::AheadPlacement farther =
+        road::placeAhead(projection, gStraightCircuit, camera, 20u << 8, 0);
+    TEST_ASSERT_TRUE(farther.visible);
+    TEST_ASSERT_TRUE(farther.tier > near.tier);
+    TEST_ASSERT_TRUE(farther.y < near.y);
+
+    // Sixty segments out the car's top would land above the horizon: it is in
+    // the sky, so it is not drawn at all. That is the car disappearing.
+    const road::AheadPlacement gone =
+        road::placeAhead(projection, gStraightCircuit, camera, 60u << 8, 0);
+    TEST_ASSERT_FALSE(gone.visible);
+
+    // And it never comes back: the tier only falls as the car recedes, so a
+    // drive-away cannot pop a bigger car at the far end.
+    int previous = -1;
+    for (std::uint32_t ahead = 2; ahead <= 60; ++ahead) {
+        const road::AheadPlacement placement =
+            road::placeAhead(projection, gStraightCircuit, camera, ahead << 8, 0);
+        TEST_ASSERT_TRUE(placement.tier >= previous);
+        previous = placement.tier;
+    }
+}
+
 void test_the_landscape_comes_from_the_circuit_s_own_tone(void) {
     // F6's landscape is not a second picture: it is the same walk with the four
     // landscape roles resolved through the circuit's tone. So the only thing to
@@ -788,6 +828,7 @@ int main(void) {
     RUN_TEST(test_a_rival_farther_out_gets_a_smaller_tier);
     RUN_TEST(test_a_rival_beyond_the_projection_is_not_planned);
     RUN_TEST(test_rivals_are_planned_far_to_near);
+    RUN_TEST(test_a_car_driving_away_shrinks_and_leaves_the_road);
     RUN_TEST(test_the_landscape_comes_from_the_circuit_s_own_tone);
     RUN_TEST(test_the_roadside_marks_follow_the_segment_table);
     RUN_TEST(test_every_mark_is_painted_on_its_verge_and_inside_the_frame);
