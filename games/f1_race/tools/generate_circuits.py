@@ -43,12 +43,16 @@ SEGMENT_LENGTH = 200
 # the timer reads in F3, not a measurement.
 NOMINAL_SPEED = 4000
 
-# Slack over the nominal lap. A clock equal to a perfect lap would be a clock
-# nobody can beat -- one corner taken wide and the circuit is over before the
-# second lap -- so the generated time is the nominal lap plus room to drive it.
-# 1.6 leaves a lap at ~60 % of the top gear's pace, which the demo's own test
-# refuses to go below (see test_every_generated_circuit_has_a_startable_clock).
-LAP_TIME_MARGIN = 1.6
+# A clock equal to a perfect lap would be a clock nobody can beat: one corner
+# taken wide and the circuit is over before the second lap. The floor below is
+# the fastest lap anyone could run (512 segments at HI's 20 segments a second,
+# 25.6 s) times this margin, and the table's numbers are all above it. The host
+# suite re-checks the same bound (test_every_generated_circuit_has_a_startable_clock).
+MIN_LAP_TIME_MARGIN = 1.25
+
+# The fastest lap the car can physically run, in milliseconds: every segment at
+# the top gear's ceiling.
+FASTEST_LAP_MS_PER_SEGMENT = 1000 / 20
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "circuits.h"
 
@@ -103,31 +107,46 @@ def walk(curves: list[int]) -> tuple[float, ...]:
     return x, y, heading, min_x, max_x, min_y, max_y
 
 
+# The ten profiles, in the order the demo numbers them.
+#
+# name, corner segments, straight a, straight b, direction, lap seconds, traffic
+#
+# Every one is 4 * corner + 2 * a + 2 * b = 512 segments, and `a + b` must be
+# `256 - 2 * corner` for the pair of opposite straights to cancel and the profile
+# to close. The corner length is what the lap feels like: 10 segments per quarter
+# is 102 turn units a segment (the tightest the int8 table allows), 48 is 21 and
+# reads as a long sweeper. The clock and the traffic tighten with the index, so
+# the later levels are shorter and busier on the same road.
 CIRCUITS = [
-    # name, corner segments, straight a, straight b, direction
-    # 4 * 24 + 2 * 168 + 2 * 40 = 512 segments. Long straights, tight-ish
-    # corners: the shape a lap should teach first.
-    ("kLongStraights", 24, 168, 40, 1),
-    # 4 * 16 + 2 * 192 + 2 * 32 = 512. Shorter corners, longer straights: the
-    # road spends more of the lap pointing straight ahead.
-    ("kSweepers", 16, 192, 32, 1),
-    # 4 * 40 + 2 * 128 + 2 * 48 = 512, and the other way round the map, so the
-    # circuits are not all mirrored copies of one shape.
-    ("kKinetic", 40, 128, 48, -1),
+    ("kLongStraights", 24, 168, 40, 1, 41, 3),
+    ("kSweepers", 16, 192, 32, 1, 41, 3),
+    ("kKinetic", 40, 128, 48, -1, 40, 3),
+    ("kTightEnds", 12, 176, 56, 1, 39, 4),
+    ("kHairpins", 10, 180, 56, -1, 38, 4),
+    ("kFastStretch", 20, 184, 32, 1, 38, 4),
+    ("kSlowCorners", 48, 120, 40, 1, 37, 5),
+    ("kWideSweeps", 28, 152, 48, -1, 36, 5),
+    ("kCornerHeavy", 32, 144, 48, -1, 35, 5),
+    ("kLongRun", 14, 200, 28, 1, 34, 6),
 ]
 
+# Rivals a circuit may put on the road at once; the demo's array is fixed.
+MAX_TRAFFIC = 6
 
-def build() -> list[tuple[str, list[int], int]]:
+
+def build() -> list[tuple[str, list[int], int, int, int]]:
     out = []
-    for name, corner, straight_a, straight_b, sign in CIRCUITS:
+    for name, corner, straight_a, straight_b, sign, seconds, traffic in CIRCUITS:
         curves = flatten(circuit(corner, straight_a, straight_b, sign))
-        out.append((name, curves, corner))
+        out.append((name, curves, corner, seconds, traffic))
     return out
 
 
 def validate(built) -> None:
     names = set()
-    for name, curves, corner in built:
+    previous_seconds = None
+    previous_traffic = -1
+    for name, curves, corner, seconds, traffic in built:
         assert name not in names, f"duplicate circuit name {name}"
         names.add(name)
         assert len(curves) & (len(curves) - 1) == 0, f"{name}: {len(curves)} is not a power of two"
@@ -148,16 +167,31 @@ def validate(built) -> None:
         height = max_y - min_y
         assert width > 4 * SEGMENT_LENGTH, f"{name}: shape is {width:.0f} units wide, too flat"
         assert height > 4 * SEGMENT_LENGTH, f"{name}: shape is {height:.0f} units tall, too flat"
+
+        # The clock has to leave room to drive the lap, and the difficulty has to
+        # rise with the index: a later circuit that is easier is a table mistake.
+        fastest_ms = len(curves) * FASTEST_LAP_MS_PER_SEGMENT
+        assert seconds * 1000 > MIN_LAP_TIME_MARGIN * fastest_ms, (
+            f"{name}: a {seconds} s clock is not above the {fastest_ms / 1000:.1f} s fastest lap"
+        )
+        assert previous_seconds is None or seconds <= previous_seconds, (
+            f"{name}: clock {seconds} s is easier than the circuit before it"
+        )
+        assert 0 <= traffic <= MAX_TRAFFIC, f"{name}: {traffic} rivals do not fit the field"
+        assert traffic >= previous_traffic, f"{name}: traffic gets lighter later in the table"
+        previous_seconds = seconds
+        previous_traffic = traffic
+
         print(
             f"{name:16s} {len(curves):4d} segments  "
-            f"{len(curves) * SEGMENT_LENGTH / 1000.0:6.1f}k units  "
             f"box {width / 1000.0:5.1f}k x {height / 1000.0:5.1f}k  "
-            f"corner {corner:2d} seg  curvature {QUARTER // corner:3d}"
+            f"corner {corner:2d} seg  curvature {QUARTER // corner:3d}  "
+            f"clock {seconds:2d} s  traffic {traffic}"
         )
 
     # Two circuits that differ only in direction are the same layout driven
     # backwards, which is fine; identical tables would not be.
-    tables = [tuple(curves) for _, curves, _ in built]
+    tables = [tuple(curves) for name, curves, corner, seconds, traffic in built]
     assert len(set(tables)) == len(tables), "two circuits share a curvature profile"
 
 
@@ -180,7 +214,7 @@ def emit(built) -> str:
         "",
     ]
 
-    for name, curves, corner in built:
+    for name, curves, corner, seconds, traffic in built:
         lines.append(f"// 4 corners of {corner} segments, {QUARTER // corner} turn units each.")
         lines.append(f"inline constexpr Segment {name}[] = {{")
         for start in range(0, len(curves), 16):
@@ -191,9 +225,8 @@ def emit(built) -> str:
 
     lines.append("/// Indexable by the demo's circuit selector.")
     lines.append("inline constexpr Circuit kCircuits[] = {")
-    for name, curves, _ in built:
-        seconds = round(LAP_TIME_MARGIN * len(curves) * SEGMENT_LENGTH / NOMINAL_SPEED)
-        lines.append(f"    {{{name}, {len(curves)}, {seconds}, 3}},")
+    for name, curves, corner, seconds, traffic in built:
+        lines.append(f"    {{{name}, {len(curves)}, {seconds}, {traffic}}},")
     lines.append("};")
     lines.append("")
     lines.append(f"inline constexpr int kCount = {len(built)};")

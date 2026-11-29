@@ -30,17 +30,34 @@
 
 namespace f1 {
 
+class TitleScene;
+
 class RaceScene : public pixelroot32::core::Scene {
 public:
     void init() override;
     void update(unsigned long deltaTime) override;
     void draw(pixelroot32::graphics::Renderer& renderer) override;
 
+    /**
+     * @brief Which skill level the next race runs, 0-based.
+     *
+     * It only records the choice: the level decides the circuit range in
+     * `init()`, which is what the engine calls right after a scene swap. So the
+     * title can pick a level and hand over in one step, without the race scene
+     * starting a race nobody asked for.
+     */
+    void beginLevel(int level);
+
+    /// @brief Where to go when a level's last circuit is done.
+    void setTitleScene(TitleScene* title) { title_ = title; }
+
 private:
     /// Reads the pad, works the gearbox and moves the car along the lap.
     void drive(std::int32_t deltaTime);
 
-    /// Cycles the generated circuits and starts a fresh race on the new one.
+    ///
+    /// Starts the next circuit of the level, or returns to the title when the
+    /// level's fifth circuit is behind the car.
     void nextCircuit();
 
     /// Draws the car at its place across the road, leaning into the steering.
@@ -55,6 +72,12 @@ private:
     RoadRenderer road_;
     const Circuit* circuit_ = nullptr;
     int circuitIndex_ = 0;
+
+    /// Skill level the race is running, 0-based; see `rules/Levels.h`.
+    int level_ = 0;
+
+    /// The screen a finished level goes back to. Owned by the platform file.
+    TitleScene* title_ = nullptr;
 
     /// The gearbox, the clock and the car's place on the lap and across it.
     Drive drive_;

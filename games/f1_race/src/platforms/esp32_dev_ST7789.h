@@ -10,6 +10,7 @@
 #endif
 
 #include "game/scenes/RaceScene.h"
+#include "game/scenes/TitleScene.h"
 
 namespace pr32 = pixelroot32;
 
@@ -55,10 +56,16 @@ pr32::core::Engine engine(config, inputConfig);
 #endif
 
 f1::RaceScene raceScene;
+f1::TitleScene titleScene;
 
 void setup() {
     engine.init();
-    engine.setScene(&raceScene);
+
+    // The demo opens on the title: three levels, and the race starts on the
+    // first circuit of the one that gets picked.
+    titleScene.setRaceScene(&raceScene);
+    raceScene.setTitleScene(&titleScene);
+    engine.setScene(&titleScene);
 }
 
 void loop() {

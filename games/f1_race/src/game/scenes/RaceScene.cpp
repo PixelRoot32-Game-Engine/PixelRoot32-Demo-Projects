@@ -7,8 +7,10 @@
 
 #include "game/assets/Car.h"
 #include "game/rules/Controls.h"
+#include "game/rules/Levels.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadTraffic.h"
+#include "game/scenes/TitleScene.h"
 #include "generated/circuits.h"
 #include "generated/car.h"
 
@@ -44,11 +46,25 @@ constexpr const char* kRoleNames[palette::kRoleCount] = {
 
 } // namespace
 
+void RaceScene::beginLevel(int level) {
+    if (level < 0) {
+        level = 0;
+    }
+    if (level >= levels::kLevelCount) {
+        level = levels::kLevelCount - 1;
+    }
+    level_ = level;
+}
+
 void RaceScene::init() {
     auto& renderer = engine.getRenderer();
     road_.bind(renderer.getDrawSurface(), renderer.getLogicalWidth(),
                renderer.getLogicalHeight());
-    circuitIndex_ = 0;
+
+    // The level decides where the race starts: level 1 opens on circuit 1,
+    // level 2 on circuit 3 and level 3 on circuit 6, and the ranges overlap by
+    // two circuits because that is what the manual describes.
+    circuitIndex_ = levels::kLevels[level_].first;
     circuit_ = &circuits::kCircuits[circuitIndex_];
     drive_.start(*circuit_);
 }
@@ -90,7 +106,21 @@ void RaceScene::nextCircuit() {
     if (circuits::kCount <= 0) {
         return;
     }
-    circuitIndex_ = (circuitIndex_ + 1) % circuits::kCount;
+
+    const levels::Level& window = levels::kLevels[level_];
+    const int slot = levels::slotOf(window, static_cast<std::uint8_t>(circuitIndex_));
+    if (slot < 0 || slot + 1 >= window.count) {
+        // The level is over -- or the car is on a circuit the level does not
+        // run, which the level table should have made impossible. Either way the
+        // way out is the same: back to the title, where another level is one
+        // press away. There is no results screen yet (F5's remainder).
+        if (title_ != nullptr) {
+            engine.setScene(title_);
+        }
+        return;
+    }
+
+    circuitIndex_ = levels::circuitIndex(window, static_cast<std::uint8_t>(slot + 1));
     circuit_ = &circuits::kCircuits[circuitIndex_];
     drive_.start(*circuit_);
 }

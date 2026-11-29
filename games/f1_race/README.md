@@ -16,18 +16,17 @@
 **A rear-view Formula 1 arcade racer on a 240×240 panel, where the circuit is a
 table of curvatures rather than a map.** The same segment vector draws the
 asphalt in perspective, places the traffic and decides the collisions; the
-minimap will be the same table again. Circuits of two bytes per segment, no
-tilemap, no texture, no asset file.
+minimap will be the same table again. Ten circuits of two bytes per segment,
+three overlapping levels, no tilemap, no texture, no asset file.
 
-**This repository state is phase F4.** There is traffic now: a seeded field of
-six rivals recycled ahead of the camera, collisions that cost the car a second
-and a half and the clock three, a corner that pushes the car towards the outside
-and a verge that takes its speed away. Behind that, F3's two gears, lap clock
-and HUD proved at compile time; behind that, F2's road — three circuits, a
-projection built one screen row at a time, tarmac written as raw spans. The car
-is a 4bpp sprite drawn through the engine's renderer, the rivals are four
-rectangles on the road's own rows, and the frame still has exactly two writers
-which still agree.
+**This repository state is phase F5.** The game has a shape now: ten circuits,
+three overlapping skill levels (1–5, 3–7, 6–10 as the manual lists them) and a
+title screen that chooses between them. F4's traffic, collisions and crash are
+behind it, then F3's two gears, lap clock and HUD proved at compile time, then
+F2's road — a projection built one screen row at a time, tarmac written as raw
+spans. The car is a 4bpp sprite drawn through the engine's renderer, the rivals
+are four rectangles on the road's own rows, the title is rectangles and text,
+and the frame still has exactly two writers which still agree.
 
 Select on a board still opens the **colour probe** from phase F1: it draws each
 palette role twice, reads the raw ones back and reports `PASS n/n`. That is the
@@ -49,7 +48,7 @@ Set in [`lib/platformio.ini`](lib/platformio.ini):
 | `PIXELROOT32_ENABLE_AUDIO` | `0` | No sound in this phase. F6 turns it on with its own measured cost; the platform wiring for I2S and SDL2 audio is already there behind the flag. |
 | `PIXELROOT32_ENABLE_PARTICLES` | `0` | No effects yet. |
 | `PIXELROOT32_ENABLE_UI_SYSTEM` | `0` | The HUD is `Renderer` text and rectangles; a layout tree would be dead weight. |
-| `PIXELROOT32_ENABLE_PHYSICS` | `0` | Collision will be two integers compared in `src/game/rules/` — a `z` window and a lateral overlap — not a collider graph. |
+| `PIXELROOT32_ENABLE_PHYSICS` | `0` | Collision is two integers compared in `src/game/rules/` — a length and a lateral overlap — not a collider graph. |
 | `PIXELROOT32_ENABLE_GAMEPLAY_GRID_SPACE` | `0` | The car moves continuously in `z` and `x`; there is no grid. |
 | `PIXELROOT32_ENABLE_DEPTH_SORT` | `0` | Traffic is painted in `z` order by construction (far to near), so a per-frame sort would only re-derive it. |
 | `PIXELROOT32_ENABLE_DIRTY_REGIONS` | `0` | The scene repaints the whole framebuffer every frame from raw spans. It never calls `Renderer` for the road, so the dirty grid would track cells nothing marks, and `beginFrame()` would clear a surface that is overwritten anyway. |
@@ -93,10 +92,17 @@ The pad indices are the engine's; the demo asks for the held state
 (`isButtonDown`), because `isButtonPressed` is the single frame a button goes
 down and a pedal wired to it produces one frame of thrust and then nothing.
 
-Each circuit is two laps. The clock gives 41 s per lap: the first lap refills
-it, the second clears the circuit, and when it runs out the car stops where it
-is. The score is one point per ten world units covered, so it stops with the
-clock.
+On the title screen Up/Down move the level cursor and A or Start begins; in the
+race the same buttons are the gear lever and “next circuit”, so the pad has one
+meaning per screen and no mode switch.
+
+Each circuit is two laps. The clock is the circuit's own — 41 s for the first,
+34 s for the tenth — and the traffic thickens from three rivals to six on the
+same road, so the ten profiles are also ten difficulties. The first lap refills
+the clock, the second clears the circuit, and when the clock runs out the car
+stops where it is. Start moves on to the next circuit of the level; after the
+level's fifth there is no results screen yet, so it returns to the title. The
+score is one point per ten world units covered, so it stops with the clock.
 
 ## What it demonstrates (so far)
 
@@ -198,6 +204,19 @@ clock.
   tell them apart — so `test_drive` reads the scene's source and fails if a
   driving control is queried with the edge call, or if the pad is read anywhere
   but once. A one-frame pedal is now a red suite, not a car at 0 km/h.
+- **Three levels that are a table, not a mode switch.** `rules/Levels.h` is
+  fifteen bytes: three ranges of five circuits, stored 0-based, two apart. The
+  title prints them, the race starts from one, and the overlap (3–5 and 6–7
+  belong to two levels each) falls out of the numbers instead of being written
+  twice. The host suite checks the ranges against the generated circuit count, so
+  a circuit that no level runs is a red test rather than a screen nobody reaches.
+- **The title screen is a painter too.** `render/TitlePainter.h` is a template
+  over the same two-method surface the HUD uses — `rect` and `text` — so the
+  suite records its commands and asserts the words, the cursor and that nothing
+  leaves a 240-px frame; the layout's heights and widths are `static_assert`ed
+  against the narrowest canvas. The chequered bands are white squares on the
+  black the screen is already painted with: no asset, and the preview can draw
+  the whole screen with `--title`.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
@@ -224,14 +243,17 @@ src/
 │   │   ├── Traffic.h         the rivals: distance, lane, pace, recycling, hits
 │   │   ├── Crash.h           blast, stall and the moment the driver is back
 │   │   ├── Drive.h           the loop: pad levels → gearbox → lap → traffic
+│   │   ├── Levels.h          the three overlapping skill levels
 │   │   └── Controls.h        button indices and the one pad read
 │   ├── render/
 │   │   ├── DirectSurface.h   the raw-pixel sink the road writes into
 │   │   ├── RoadRenderer.*    the road's path to the framebuffer
 │   │   ├── HudLayout.h       the band's geometry, proved by static_assert
 │   │   ├── HudPainter.h      the band's drawing, surface-agnostic
-│   │   └── Hud.*             the engine adapter: Renderer → the band
-│   └── scenes/               RaceScene — reads the pad and draws; the rules are in rules/
+│   │   ├── Hud.*             the engine adapter: Renderer → the band
+│   │   ├── TitlePainter.h    the title screen, same two-method surface
+│   │   └── InkColor.h        the one place an ink becomes an engine Color
+│   └── scenes/               TitleScene picks a level; RaceScene reads the pad and draws
 tools/
 ├── generate_circuits.py      emits generated/circuits.h; refuses a lap that does not close
 ├── art_car.py                emits generated/car.h from the ASCII frames it holds
@@ -239,7 +261,7 @@ tools/
 test/
 ├── test_palette/             RGB332 exactness and packing
 ├── test_road/                closure, projection, bend, frame coverage, car column
-├── test_race/                gearbox, clock and laps, band geometry and commands
+├── test_race/                gears, clock, laps, levels, band and title geometry
 ├── test_traffic/             field spacing, recycling, hits, the crash, the penalty
 └── test_drive/               the driving loop, the pad seam and its guard
 ```
@@ -297,9 +319,20 @@ here first:
 /tmp/preview_road --no-rivals -o /tmp/empty.bmp
 ```
 
-`--rivals N` overrides the circuit's own count (three, for now) and `--seed N`
-lays the field out from another seed; the summary line prints every rival's
-distance and lane.
+`--rivals N` overrides the circuit's own count (three to six, by circuit) and
+`--seed N` lays the field out from another seed; the summary line prints every
+rival's distance and lane. `--circuit N` reaches all ten profiles now, and the
+last three are only in level 3.
+
+The title screen is drawn by `title::paint`, the function the scene calls:
+
+```bash
+/tmp/preview_road --title --level 2 -o /tmp/title.bmp
+/tmp/preview_road --title --level 0 --size 320x240 -o /tmp/title-wide.bmp
+```
+
+`--level N` (0..2) picks which line the cursor is on; the summary prints the
+circuits that level runs.
 The glyphs are a 5x7 face owned by the tool — pulling the engine's font in would
 drag SDL and the Arduino shim behind it — so the letterforms are the tool's,
 while the cells, the advances and every position are the demo's.
