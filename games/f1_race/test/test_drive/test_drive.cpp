@@ -222,6 +222,49 @@ void test_a_dead_clock_stops_the_car_even_with_the_throttle_held(void) {
     TEST_ASSERT_EQUAL_INT(stoppedZ, drive.zQ8);
 }
 
+void test_a_pause_freezes_the_clock_the_car_and_the_traffic(void) {
+    Drive drive;
+    drive.start(kBusy);
+
+    PadState pad;
+    pad.a = true;
+    for (int frame = 0; frame < 30; ++frame) {
+        drive.step(pad, kFrame60, kBusy);
+    }
+
+    const std::uint32_t movingZ = drive.zQ8;
+    const int movingKmh = drive.gears.kmh();
+    const std::int32_t movingClock = drive.race.timeLeftMs;
+    const std::uint32_t moveScore = drive.race.score();
+    TEST_ASSERT_TRUE(movingClock < 41000);
+
+    // A pause is not a slow frame: five seconds of held throttle with the clock
+    // stopped must leave the world exactly where it was, or pausing would be a
+    // way to lose a race slowly.
+    drive.paused = true;
+    for (int frame = 0; frame < 300; ++frame) {
+        drive.step(pad, kFrame60, kBusy);
+    }
+    TEST_ASSERT_EQUAL_UINT32(movingZ, drive.zQ8);
+    TEST_ASSERT_EQUAL_INT(movingKmh, drive.gears.kmh());
+    TEST_ASSERT_EQUAL_INT32(movingClock, drive.race.timeLeftMs);
+    TEST_ASSERT_EQUAL_UINT32(moveScore, drive.race.score());
+
+    // Resuming picks the race up where it was, with the pedal still held.
+    drive.paused = false;
+    for (int frame = 0; frame < 30; ++frame) {
+        drive.step(pad, kFrame60, kBusy);
+    }
+    TEST_ASSERT_TRUE(drive.zQ8 > movingZ);
+    TEST_ASSERT_TRUE(drive.race.timeLeftMs < movingClock);
+
+    // A new race is never born paused: the key that would resume it is the one
+    // the player just pressed to start it.
+    drive.paused = true;
+    drive.start(kBusy);
+    TEST_ASSERT_FALSE(drive.paused);
+}
+
 void test_start_clears_the_last_race(void) {
     Drive drive;
     drive.start(kLong);
@@ -544,6 +587,7 @@ int main(int, char**) {
     RUN_TEST(test_the_blast_shows_its_frames_and_then_the_stall_holds);
     RUN_TEST(test_crossing_the_line_advances_the_lap_and_refills_the_clock);
     RUN_TEST(test_a_dead_clock_stops_the_car_even_with_the_throttle_held);
+    RUN_TEST(test_a_pause_freezes_the_clock_the_car_and_the_traffic);
     RUN_TEST(test_start_clears_the_last_race);
     RUN_TEST(test_read_pad_maps_each_control_to_its_button);
     RUN_TEST(test_the_scene_reads_held_controls_as_held);

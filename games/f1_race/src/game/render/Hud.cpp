@@ -33,9 +33,9 @@ struct RendererTarget {
 } // namespace
 
 void Hud::drawBand(gfx::Renderer& renderer, int width, const Race& race,
-                   const GearBox& gears) {
+                   const GearBox& gears, bool paused) {
     RendererTarget target{renderer};
-    hud::paintBand(target, width, race, gears);
+    hud::paintBand(target, width, race, gears, paused);
 }
 
 void Hud::drawMinimap(gfx::Renderer& renderer, int width, const minimap::Shape& map,

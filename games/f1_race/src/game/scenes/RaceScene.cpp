@@ -8,6 +8,7 @@
 
 #include "game/assets/Car.h"
 #include "game/assets/Rival.h"
+#include "game/audio/AudioDirector.h"
 #include "game/rules/Controls.h"
 #include "game/rules/Levels.h"
 #include "game/rules/Palette.h"
@@ -71,6 +72,12 @@ void RaceScene::init() {
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
     drive_.start(*circuit_);
+
+    // The race has the screen now, so the menu's music stops here rather than in
+    // the title scene: whichever route brought us to this scene, this is the
+    // frame that knows the title is gone.
+    AudioDirector::instance().stopTitle();
+    AudioDirector::instance().reset();
 }
 
 void RaceScene::update(unsigned long deltaTime) {
@@ -90,18 +97,61 @@ void RaceScene::drive(std::int32_t dt) {
         return input.isButtonDown(button);
     });
 
+    // The audio layer needs two edges the rules do not report: `Crash::start()`
+    // returns nothing, and crossing the line is a change of lap counter. Both
+    // are captured before the step and compared after it -- the only way a scene
+    // with no event bus can see them without making the rules grow one.
+    const bool wasCrashing = drive_.crash.active();
+    const std::uint8_t lapBefore = drive_.race.lap;
+    const RaceState stateBefore = drive_.race.state;
+
     drive_.step(pad, dt, *circuit_);
 
-    // Start and Select are toggles, so they are edges on purpose.
+    auto& audio = AudioDirector::instance();
+    audio.update(dt > 0 ? static_cast<unsigned long>(dt) : 0UL);
+    if (!wasCrashing && drive_.crash.active()) {
+        audio.playCue(audio_cues::Cue::Crash);
+    }
+    if (drive_.race.lap != lapBefore) {
+        audio.playCue(audio_cues::Cue::Lap);
+    }
+    if (stateBefore == RaceState::Running && drive_.race.state == RaceState::Finished) {
+        audio.playCue(audio_cues::Cue::Finish);
+    }
+    // The engine note follows the number the tachometer already shows, and stops
+    // the moment the car is not the driver's: a stall, a dead clock and a pause
+    // all take it away, because all three take the car away.
+    audio.driveEngine(
+        drive_.race.state == RaceState::Running && !drive_.crash.active() && !drive_.paused,
+        drive_.gears.percentOfTop());
+
+    // Start and Select are toggles, so they are edges on purpose. Both are read
+    // here, and nowhere else: the source guard in `test_drive` allows an edge
+    // query for these two buttons only, because every other control is a level.
     const bool select = input.isButtonPressed(controls::kSelect);
     if (select && !selectHeld_) {
-        probe_ = !probe_;
+        // While paused, Select is the colour probe: it is the one moment a
+        // player or a reviewer would want to check the panel's colours without
+        // the road moving. While driving, it is the mute.
+        if (drive_.paused) {
+            probe_ = !probe_;
+        } else {
+            audio.setEnabled(!audio.isEnabled());
+        }
     }
     selectHeld_ = select;
 
     const bool start = input.isButtonPressed(controls::kStart);
     if (start && !startHeld_) {
-        nextCircuit();
+        // One button, two meanings, split by whether there is a race to pause:
+        // a finished circuit has nothing to freeze, and F5's "Start moves on"
+        // is the only way out of the results-less end screen.
+        if (drive_.race.state != RaceState::Running) {
+            drive_.paused = false;
+            nextCircuit();
+        } else {
+            drive_.paused = !drive_.paused;
+        }
     }
     startHeld_ = start;
 }
@@ -120,6 +170,10 @@ void RaceScene::nextCircuit() {
         // press away. There is no results screen yet (F5's remainder).
         if (title_ != nullptr) {
             engine.setScene(title_);
+            // The menu's music starts on the frame the menu arrives: the title
+            // scene is a painter and a selector, and giving it the transport
+            // would be a second place that knows what a MusicPlayer is.
+            AudioDirector::instance().playTitle();
         }
         return;
     }
@@ -128,6 +182,8 @@ void RaceScene::nextCircuit() {
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
     drive_.start(*circuit_);
+    // A cooldown earned on the last circuit must not silence this one.
+    AudioDirector::instance().reset();
 }
 
 void RaceScene::buildMap() {
@@ -186,7 +242,8 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     drawMsAccum_ +=
         std::chrono::duration<double, std::milli>(hudStart - frameStart).count();
 #endif
-    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears);
+    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears,
+                  drive_.paused);
 #if defined(PLATFORM_NATIVE)
     const ProfileClock::time_point mapStart = ProfileClock::now();
 #endif

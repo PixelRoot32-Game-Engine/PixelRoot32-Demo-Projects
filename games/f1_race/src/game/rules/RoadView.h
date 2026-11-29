@@ -24,6 +24,7 @@
 #include "game/rules/Circuit.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
+#include "game/rules/Roadside.h"
 
 namespace f1::road {
 
@@ -83,7 +84,7 @@ void paintRow(Target& target, const Row& row) {
  */
 template <typename Target>
 void paintRidge(Target& target, int baseY, int width, int offset, int period, int amplitude,
-                palette::Role colour) {
+                palette::Rgb colour) {
     int runStart = 0;
     int runHeight = -1;
 
@@ -94,11 +95,59 @@ void paintRidge(Target& target, int baseY, int width, int offset, int period, in
             continue;
         }
         if (runHeight > 0) {
-            target.fill(runStart, baseY - runHeight, x - runStart, runHeight,
-                        palette::rgb(colour));
+            target.fill(runStart, baseY - runHeight, x - runStart, runHeight, colour);
         }
         runStart = x;
         runHeight = height;
+    }
+}
+
+/**
+ * @brief Paint one roadside mark, standing on its row's verge.
+ *
+ * The board and the barrier are built from the row's own half width, so they
+ * shrink with distance the way the road does; nothing here is a sprite and
+ * nothing is stored. Only the palette roles the demo already owns are used.
+ */
+template <typename Target>
+void paintMark(Target& target, const Row& row, roadside::Kind kind, int side) {
+    using palette::Role;
+
+    switch (kind) {
+        case roadside::Kind::Post: {
+            const int w = row.halfWidth >= 40 ? 2 : 1;
+            const int h = row.halfWidth / 10 + 1;
+            const int x = clampInt(side < 0 ? row.left() - w : row.right(), 0, 1024);
+            target.fill(x, row.y - h, w, h, palette::rgb(Role::CentreLine));
+            target.fill(x, row.y - h, w, h / 3 > 0 ? h / 3 : 1, palette::rgb(Role::PlayerCar));
+            return;
+        }
+        case roadside::Kind::Barrier: {
+            const int w = row.halfWidth / 6 + 2;
+            const int x = clampInt(side < 0 ? row.left() - w : row.right(), 0, 1024);
+            target.fill(x, row.y - 2, w, 2, palette::rgb(Role::PlayerCar));
+            return;
+        }
+        case roadside::Kind::Start:
+        case roadside::Kind::Goal: {
+            const int w = row.halfWidth / 6 + 3;
+            const int h = row.halfWidth / 12 + 2;
+            const int x = clampInt(side < 0 ? row.left() - w - 1 : row.right() + 1, 0, 1024);
+            const int y = row.y - h;
+            target.fill(x, y, w, h, palette::rgb(Role::CentreLine));
+            if (kind == roadside::Kind::Start) {
+                // One ink band: a board, not a flag.
+                target.fill(x + 1, y + h / 2, w > 2 ? w - 2 : 1, 1, palette::rgb(Role::Ink));
+            } else {
+                // Two squares per row: the checkered line.
+                const int half = w / 2;
+                target.fill(x, y, half, h / 2 > 0 ? h / 2 : 1, palette::rgb(Role::Ink));
+                target.fill(x + half, y + h / 2, half, h - h / 2, palette::rgb(Role::Ink));
+            }
+            return;
+        }
+        default:
+            return;
     }
 }
 
@@ -118,24 +167,47 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
     // taller than `kMaxRows` leaves rows the projection could not hold -- and
     // those must be grass, not whatever the last frame left there.
     target.fill(0, projection.horizon, width, height - projection.horizon,
-                palette::rgb(Role::Grass));
+                palette::rgb(circuit.tone, Role::Grass));
+
+    // The last segment each verge has already shown, so a mark is painted when
+    // the walk reaches its segment and not on every row that shares it.
+    std::uint16_t lastLeft = 0xFFFFu;
+    std::uint16_t lastRight = 0xFFFFu;
 
     const WalkResult result = walk(projection, circuit, camera, [&](const Row& row) {
         paintRow(target, row);
+
+        // The marks are painted per segment, once, on the row that first shows
+        // it: rows near the horizon cover dozens of segments, and a post per row
+        // would be a post per hundred metres.
+        if (row.segment != lastLeft) {
+            lastLeft = row.segment;
+            const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, -1);
+            if (kind != roadside::Kind::None) {
+                paintMark(target, row, kind, -1);
+            }
+        }
+        if (row.segment != lastRight) {
+            lastRight = row.segment;
+            const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, 1);
+            if (kind != roadside::Kind::None) {
+                paintMark(target, row, kind, 1);
+            }
+        }
     });
 
     // The sky and the ridges share a band with nothing else, so painting them
     // after the rows produces the same image as painting them first -- and it
     // saves a second walk just to learn how far the bend reaches.
-    target.fill(0, 0, width, projection.horizon, palette::rgb(Role::Sky));
+    target.fill(0, 0, width, projection.horizon, palette::rgb(circuit.tone, Role::Sky));
 
     // The landscape lags the road: a sixth of the far bend, clamped, so a
     // hairpin swings the hills a little instead of flinging them off-screen.
     const int parallax = clampInt(result.farBend / 6, -40, 40);
     paintRidge(target, projection.horizon, width, parallax / 2, kRidgeFarPeriod,
-               kRidgeFarAmplitude, Role::HillFar);
+               kRidgeFarAmplitude, palette::rgb(circuit.tone, Role::HillFar));
     paintRidge(target, projection.horizon, width, parallax, kRidgeNearPeriod,
-               kRidgeNearAmplitude, Role::HillNear);
+               kRidgeNearAmplitude, palette::rgb(circuit.tone, Role::HillNear));
 
     return result;
 }

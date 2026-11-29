@@ -95,6 +95,9 @@ struct Drive {
         race.start(circuit);
         traffic.start(circuit.traffic, kTrafficSeed ^ static_cast<std::uint32_t>(circuit.count));
         crash.clear();
+        // A new race is never paused: resuming a paused circuit into the next one
+        // would leave the car frozen with no key that says why.
+        paused = false;
         zQ8 = 0;
         carXQ8 = 0;
         steer = 0;
@@ -112,6 +115,13 @@ struct Drive {
      */
     void step(const PadState& pad, std::int32_t dtMs, const Circuit& circuit) {
         if (dtMs <= 0) {
+            return;
+        }
+
+        // A pause is not a slow frame. Nothing below this line may run while it
+        // is set: no clock, no traffic, no crash timer, no pedal -- otherwise
+        // pausing would be a way to lose a race slowly.
+        if (paused) {
             return;
         }
 
@@ -212,6 +222,14 @@ struct Drive {
     Race race;
     Traffic traffic;
     Crash crash;
+    /**
+     * @brief F6's pause: the world holds still, the clock included.
+     *
+     * The flag lives here, not in the scene, because a paused frame must not
+     * tick the clock, the traffic or the crash timer -- and this is the one
+     * place that does all three. The scene owns the edge that toggles it.
+     */
+    bool paused = false;
     std::uint32_t zQ8 = 0;      ///< Position along the lap, Q8 segments.
     std::int32_t carXQ8 = 0;    ///< -256 kerb, 0 centre, 256 kerb, past it to the grass.
     int steer = 0;              ///< -1, 0 or 1: which way the wheel is turned.

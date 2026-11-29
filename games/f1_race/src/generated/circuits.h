@@ -13,7 +13,7 @@
 
 namespace f1::circuits {
 
-// 4 corners of 24 segments, 42 turn units each.
+// 4 corners of 24 segments, 42 turn units each, day sky.
 inline constexpr Segment kLongStraights[] = {
     {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0}, {43, 0},
     {42, 0}, {42, 0}, {42, 0}, {42, 0}, {42, 0}, {42, 0}, {42, 0}, {42, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -49,7 +49,7 @@ inline constexpr Segment kLongStraights[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 16 segments, 64 turn units each.
+// 4 corners of 16 segments, 64 turn units each, day sky.
 inline constexpr Segment kSweepers[] = {
     {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -85,7 +85,7 @@ inline constexpr Segment kSweepers[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 40 segments, 25 turn units each.
+// 4 corners of 40 segments, 25 turn units each, sunset sky.
 inline constexpr Segment kKinetic[] = {
     {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0},
     {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-26, 0}, {-25, 0}, {-25, 0}, {-25, 0}, {-25, 0}, {-25, 0}, {-25, 0}, {-25, 0}, {-25, 0},
@@ -121,7 +121,7 @@ inline constexpr Segment kKinetic[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 12 segments, 85 turn units each.
+// 4 corners of 12 segments, 85 turn units each, sunset sky.
 inline constexpr Segment kTightEnds[] = {
     {86, 0}, {86, 0}, {86, 0}, {86, 0}, {85, 0}, {85, 0}, {85, 0}, {85, 0}, {85, 0}, {85, 0}, {85, 0}, {85, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -157,7 +157,7 @@ inline constexpr Segment kTightEnds[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 10 segments, 102 turn units each.
+// 4 corners of 10 segments, 102 turn units each, night sky.
 inline constexpr Segment kHairpins[] = {
     {-103, 0}, {-103, 0}, {-103, 0}, {-103, 0}, {-102, 0}, {-102, 0}, {-102, 0}, {-102, 0}, {-102, 0}, {-102, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -193,7 +193,7 @@ inline constexpr Segment kHairpins[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 20 segments, 51 turn units each.
+// 4 corners of 20 segments, 51 turn units each, night sky.
 inline constexpr Segment kFastStretch[] = {
     {52, 0}, {52, 0}, {52, 0}, {52, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0}, {51, 0},
     {51, 0}, {51, 0}, {51, 0}, {51, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -229,7 +229,7 @@ inline constexpr Segment kFastStretch[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 48 segments, 21 turn units each.
+// 4 corners of 48 segments, 21 turn units each, forest sky.
 inline constexpr Segment kSlowCorners[] = {
     {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0}, {22, 0},
     {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0}, {21, 0},
@@ -265,7 +265,7 @@ inline constexpr Segment kSlowCorners[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 28 segments, 36 turn units each.
+// 4 corners of 28 segments, 36 turn units each, forest sky.
 inline constexpr Segment kWideSweeps[] = {
     {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0}, {-37, 0},
     {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {-36, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -301,7 +301,7 @@ inline constexpr Segment kWideSweeps[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 32 segments, 32 turn units each.
+// 4 corners of 32 segments, 32 turn units each, night sky.
 inline constexpr Segment kCornerHeavy[] = {
     {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0},
     {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0},
@@ -337,7 +337,7 @@ inline constexpr Segment kCornerHeavy[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
 };
 
-// 4 corners of 14 segments, 73 turn units each.
+// 4 corners of 14 segments, 73 turn units each, sunset sky.
 inline constexpr Segment kLongRun[] = {
     {74, 0}, {74, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {73, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -375,16 +375,16 @@ inline constexpr Segment kLongRun[] = {
 
 /// Indexable by the demo's circuit selector.
 inline constexpr Circuit kCircuits[] = {
-    {kLongStraights, 512, 41, 3},
-    {kSweepers, 512, 41, 3},
-    {kKinetic, 512, 40, 3},
-    {kTightEnds, 512, 39, 4},
-    {kHairpins, 512, 38, 4},
-    {kFastStretch, 512, 38, 4},
-    {kSlowCorners, 512, 37, 5},
-    {kWideSweeps, 512, 36, 5},
-    {kCornerHeavy, 512, 35, 5},
-    {kLongRun, 512, 34, 6},
+    {kLongStraights, 512, 41, 3, palette::Tone::Day},
+    {kSweepers, 512, 41, 3, palette::Tone::Day},
+    {kKinetic, 512, 40, 3, palette::Tone::Sunset},
+    {kTightEnds, 512, 39, 4, palette::Tone::Sunset},
+    {kHairpins, 512, 38, 4, palette::Tone::Night},
+    {kFastStretch, 512, 38, 4, palette::Tone::Night},
+    {kSlowCorners, 512, 37, 5, palette::Tone::Forest},
+    {kWideSweeps, 512, 36, 5, palette::Tone::Forest},
+    {kCornerHeavy, 512, 35, 5, palette::Tone::Night},
+    {kLongRun, 512, 34, 6, palette::Tone::Sunset},
 };
 
 inline constexpr int kCount = 10;

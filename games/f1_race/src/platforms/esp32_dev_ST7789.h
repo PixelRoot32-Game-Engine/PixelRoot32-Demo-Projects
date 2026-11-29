@@ -9,6 +9,7 @@
 #include <drivers/esp32/ESP32_I2S_AudioBackend.h>
 #endif
 
+#include "game/audio/AudioDirector.h"
 #include "game/scenes/RaceScene.h"
 #include "game/scenes/TitleScene.h"
 
@@ -42,7 +43,9 @@ pr32::input::InputConfig inputConfig(BTN_PIN_UP, BTN_PIN_DOWN, BTN_PIN_LEFT,
 
 #if PIXELROOT32_ENABLE_AUDIO
 // I2S to a MAX98357A-class DAC. None of 26/25/22 is used by the SPI or button
-// maps above -- checked against both, not assumed.
+// maps above -- checked against both, not assumed -- and 25/26 doubling as the
+// SoC's internal-DAC pins is harmless here: they are driven as ordinary I2S
+// digital outputs, never through ESP32_DAC_AudioBackend.
 const int I2S_BCLK_PIN = 26;
 const int I2S_LRCK_PIN = 25;
 const int I2S_DOUT_PIN = 22;
@@ -61,11 +64,17 @@ f1::TitleScene titleScene;
 void setup() {
     engine.init();
 
+#if PIXELROOT32_ENABLE_AUDIO
+    f1::AudioDirector::instance().bind(&engine.getAudioEngine(),
+                                       &engine.getMusicPlayer());
+#endif
+
     // The demo opens on the title: three levels, and the race starts on the
     // first circuit of the one that gets picked.
     titleScene.setRaceScene(&raceScene);
     raceScene.setTitleScene(&titleScene);
     engine.setScene(&titleScene);
+    f1::AudioDirector::instance().playTitle();
 }
 
 void loop() {

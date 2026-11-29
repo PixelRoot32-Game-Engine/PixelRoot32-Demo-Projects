@@ -27,6 +27,7 @@
 #include "game/rules/RivalTiers.h"
 #include "game/rules/RoadMath.h"
 #include "game/rules/RoadTraffic.h"
+#include "game/rules/Roadside.h"
 #include "game/rules/RoadView.h"
 #include "game/rules/Traffic.h"
 #include "generated/circuits.h"
@@ -365,6 +366,16 @@ struct SpanLog {
         }
         return -1;
     }
+
+    /// True when this exact colour reached the frame.
+    bool painted(palette::Rgb colour) const {
+        for (const Span& span : spans) {
+            if (is(span.colour, colour)) {
+                return true;
+            }
+        }
+        return false;
+    }
 };
 
 void test_a_rival_is_placed_on_the_road_s_centreline_and_at_its_lane(void) {
@@ -468,6 +479,134 @@ void test_rivals_are_planned_far_to_near(void) {
     TEST_ASSERT_EQUAL_INT(0, plan.items[1].rival->palette);
 }
 
+void test_the_landscape_comes_from_the_circuit_s_own_tone(void) {
+    // F6's landscape is not a second picture: it is the same walk with the four
+    // landscape roles resolved through the circuit's tone. So the only thing to
+    // check is that the tone reaches the frame -- and that a day circuit still
+    // paints the day sky F2 shipped.
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    SpanLog day;
+    road::paint(day, projection, gStraightCircuit, camera, kWidth, kHeight);
+    TEST_ASSERT_TRUE(day.painted(palette::rgb(palette::Tone::Day, palette::Role::Sky)));
+    TEST_ASSERT_TRUE(day.painted(palette::rgb(palette::Tone::Day, palette::Role::Grass)));
+
+    Circuit night = gStraightCircuit;
+    night.tone = palette::Tone::Night;
+    SpanLog dark;
+    road::paint(dark, projection, night, camera, kWidth, kHeight);
+
+    TEST_ASSERT_TRUE(dark.painted(palette::rgb(palette::Tone::Night, palette::Role::Sky)));
+    TEST_ASSERT_TRUE(dark.painted(palette::rgb(palette::Tone::Night, palette::Role::Grass)));
+    // The day colours are gone from the frame, not merely added to it.
+    TEST_ASSERT_FALSE(dark.painted(palette::rgb(palette::Tone::Day, palette::Role::Sky)));
+    TEST_ASSERT_FALSE(dark.painted(palette::rgb(palette::Tone::Day, palette::Role::Grass)));
+}
+
+void test_the_roadside_marks_follow_the_segment_table(void) {
+    // F6's billboards are not stored: a post is a rule over the segment index,
+    // so the same table that draws the road and places the traffic also puts the
+    // furniture on the verge.
+    const std::uint16_t count = 512;
+
+    // The line and the halfway board are the two the player must see, and both
+    // sides get one.
+    for (int side = -1; side <= 1; side += 2) {
+        TEST_ASSERT_TRUE(roadside::markAt(0, count, side) == roadside::Kind::Start);
+        TEST_ASSERT_TRUE(roadside::markAt(0, count, side) == roadside::Kind::Start);
+        TEST_ASSERT_TRUE(roadside::markAt(count / 2, count, side) == roadside::Kind::Goal);
+        TEST_ASSERT_TRUE(roadside::markAt(7, count, side) == roadside::Kind::None);
+    }
+
+    // Posts alternate sides and keep their spacing: every 16 segments one side,
+    // never both, and the sides trade over the lap.
+    int left = 0;
+    int right = 0;
+    for (std::uint16_t segment = 1; segment < count; ++segment) {
+        const roadside::Kind onLeft = roadside::markAt(segment, count, -1);
+        const roadside::Kind onRight = roadside::markAt(segment, count, 1);
+        const bool isPost = onLeft == roadside::Kind::Post || onRight == roadside::Kind::Post;
+        if (segment == count / 2) {
+            continue;   // the goal board owns its segment
+        }
+        TEST_ASSERT_EQUAL_INT(isPost, segment % roadside::kPostSpacing == 0);
+        if (isPost) {
+            TEST_ASSERT_TRUE((onLeft == roadside::Kind::Post) != (onRight == roadside::Kind::Post));
+            left += onLeft == roadside::Kind::Post ? 1 : 0;
+            right += onRight == roadside::Kind::Post ? 1 : 0;
+        }
+    }
+    TEST_ASSERT_TRUE(left > 0);
+    // The two boards each swallow the post that would have fallen on them, and
+    // both of those are right-side posts in this table: a spread of two is the
+    // rule being right, not a miscount.
+    TEST_ASSERT_INT_WITHIN(2, left, right);
+}
+
+void test_every_mark_is_painted_on_its_verge_and_inside_the_frame(void) {
+    // The painter is a function of one row, so the frame bounds and the verge
+    // are checked with no walk in the way.
+    const road::Row row{100, 120, 100, 6, 0, 0, false};
+
+    for (int side = -1; side <= 1; side += 2) {
+        const roadside::Kind kinds[] = {roadside::Kind::Post,
+                                              roadside::Kind::Barrier,
+                                              roadside::Kind::Start,
+                                              roadside::Kind::Goal};
+        for (roadside::Kind kind : kinds) {
+            SpanLog log;
+            road::paintMark(log, row, kind, side);
+            TEST_ASSERT_TRUE(log.spans.size() > 0);
+            for (const SpanLog::Span& span : log.spans) {
+                TEST_ASSERT_TRUE(span.x >= 0);
+                TEST_ASSERT_TRUE(span.x + span.w <= kWidth);
+                TEST_ASSERT_TRUE(span.y >= 0);
+                TEST_ASSERT_TRUE(span.y < kHeight);
+                if (side < 0) {
+                    TEST_ASSERT_TRUE(span.x + span.w <= row.left());
+                } else {
+                    TEST_ASSERT_TRUE(span.x >= row.right());
+                }
+            }
+        }
+    }
+}
+
+void test_the_start_board_arrives_when_the_lap_wraps(void) {
+    // The line is not drawn once at boot: it is segment 0 of the table, so it
+    // reaches the frame when the camera gets there. Two segments before the
+    // wrap, the board must be at the bottom of the frame.
+    static Segment gLapTable[128] = {};
+    Circuit lap{gLapTable, 128, 30, 0};
+
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+    camera.zQ8 = static_cast<std::uint32_t>(126) << 8;
+
+    SpanLog log;
+    road::paint(log, projection, lap, camera, kWidth, kHeight);
+
+    const palette::Rgb board = palette::rgb(palette::Role::CentreLine);
+    int boards = 0;
+    for (const SpanLog::Span& span : log.spans) {
+        if (!SpanLog::is(span.colour, board)) {
+            continue;
+        }
+        // A board is wider than a post and sits outside the tarmac.
+        const int rowIndex = span.y - projection.horizon;
+        if (rowIndex <= 0 || rowIndex >= projection.rows || span.w < 4) {
+            continue;
+        }
+        const int roadLeft = projection.centreX - projection.halfWidth(rowIndex);
+        const int roadRight = projection.centreX + projection.halfWidth(rowIndex);
+        if (span.x + span.w <= roadLeft || span.x >= roadRight) {
+            ++boards;
+        }
+    }
+    TEST_ASSERT_TRUE(boards > 0);
+}
+
 int main(void) {
     UNITY_BEGIN();
 
@@ -485,6 +624,10 @@ int main(void) {
     RUN_TEST(test_a_rival_farther_out_gets_a_smaller_tier);
     RUN_TEST(test_a_rival_beyond_the_projection_is_not_planned);
     RUN_TEST(test_rivals_are_planned_far_to_near);
+    RUN_TEST(test_the_landscape_comes_from_the_circuit_s_own_tone);
+    RUN_TEST(test_the_roadside_marks_follow_the_segment_table);
+    RUN_TEST(test_every_mark_is_painted_on_its_verge_and_inside_the_frame);
+    RUN_TEST(test_the_start_board_arrives_when_the_lap_wraps);
 
     return UNITY_END();
 }

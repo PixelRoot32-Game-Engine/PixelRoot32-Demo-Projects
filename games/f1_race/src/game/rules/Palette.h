@@ -55,6 +55,36 @@ enum class Role : std::uint8_t {
 inline constexpr int kRoleCount = static_cast<int>(Role::Count);
 
 /**
+ * @brief A circuit's sky: the four landscape roles, resolved together.
+ *
+ * F6's landscape is not a second picture and not a second table of 256 entries
+ * (§12.2.1 of the plan has why): it is the same walk with these four roles
+ * painted from a different column. Keeping them one struct rather than four
+ * loose colours is what makes "the sunset circuit" a value instead of four
+ * places that can disagree.
+ *
+ * Day is the table F2 shipped, so the default tone cannot change an old frame.
+ */
+enum class Tone : std::uint8_t { Day, Sunset, Night, Forest, Count };
+
+inline constexpr int kToneCount = static_cast<int>(Tone::Count);
+
+/// The four roles a tone owns. Everything else is the road's and never changes.
+struct Landscape {
+    Rgb sky;      ///< Above the horizon.
+    Rgb grass;    ///< The verge either side of the tarmac.
+    Rgb hillFar;  ///< Distant ridge, hazier than the grass.
+    Rgb hillNear; ///< Nearer ridge, drawn over the foot of the far one.
+};
+
+inline constexpr Landscape kTones[kToneCount] = {
+    /* Day     */ {{73, 146, 255}, {73, 182, 0}, {36, 73, 85}, {36, 109, 85}},
+    /* Sunset  */ {{255, 146, 85}, {73, 109, 0}, {109, 36, 85}, {146, 73, 85}},
+    /* Night   */ {{0, 36, 85}, {0, 73, 0}, {0, 36, 0}, {0, 73, 85}},
+    /* Forest  */ {{146, 182, 255}, {36, 146, 0}, {0, 109, 85}, {0, 146, 85}},
+};
+
+/**
  * @brief Every role, indexable by `Role`.
  *
  * The values sit exactly on the RGB332 grid: R and G on multiples of 255/7,
@@ -78,6 +108,54 @@ inline constexpr Rgb kRoles[kRoleCount] = {
 /// @brief The colour of a role.
 [[nodiscard]] constexpr Rgb rgb(Role role) {
     return kRoles[static_cast<int>(role)];
+}
+
+/// @brief The colour of a role inside a circuit's tone.
+///
+/// The landscape roles come from the tone; the road, the kerbs, the cars and the
+/// ink stay in the base table, because a night circuit is a night sky and the
+/// same tarmac.
+[[nodiscard]] constexpr Rgb rgb(Tone tone, Role role) {
+    const Landscape& landscape = kTones[static_cast<int>(tone)];
+    switch (role) {
+        case Role::Sky:      return landscape.sky;
+        case Role::Grass:    return landscape.grass;
+        case Role::HillFar:  return landscape.hillFar;
+        case Role::HillNear: return landscape.hillNear;
+        default:             return rgb(role);
+    }
+}
+
+/// @brief Lower-case name, as `tools/preview_road.cpp --tone` takes it.
+[[nodiscard]] constexpr const char* toneName(Tone tone) {
+    switch (tone) {
+        case Tone::Day:     return "day";
+        case Tone::Sunset:  return "sunset";
+        case Tone::Night:   return "night";
+        case Tone::Forest:  return "forest";
+        default:            return "day";
+    }
+}
+
+/// @brief The tone a name stands for, or false when the name is not a tone.
+[[nodiscard]] constexpr bool toneFromName(const char* name, Tone& out) {
+    if (name == nullptr) {
+        return false;
+    }
+    for (int i = 0; i < kToneCount; ++i) {
+        const char* candidate = toneName(static_cast<Tone>(i));
+        const char* a = name;
+        const char* b = candidate;
+        while (*a != '\0' && *a == *b) {
+            ++a;
+            ++b;
+        }
+        if (*a == '\0' && *b == '\0') {
+            out = static_cast<Tone>(i);
+            return true;
+        }
+    }
+    return false;
 }
 
 /// @brief RGB565, the engine's and the native driver's format (R5 G6 B5).
@@ -138,5 +216,39 @@ constexpr bool allRolesAreRgb332Exact() {
 }
 static_assert(allRolesAreRgb332Exact(),
               "every palette role must survive RGB332 unchanged");
+
+/// Every landscape colour of every tone is on the same grid as the base table.
+constexpr bool allTonesAreRgb332Exact() {
+    for (int tone = 0; tone < kToneCount; ++tone) {
+        const Landscape& landscape = kTones[tone];
+        const Rgb colours[4] = {landscape.sky, landscape.grass, landscape.hillFar,
+                                landscape.hillNear};
+        for (const Rgb& colour : colours) {
+            if (!isRgb332Exact(colour)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+static_assert(allTonesAreRgb332Exact(),
+              "every landscape tone must survive RGB332 unchanged");
+
+/// Day is the table F2 shipped: a default-tone circuit paints the old frame.
+constexpr bool dayIsTheBaseTable() {
+    return rgb(Tone::Day, Role::Sky).r == rgb(Role::Sky).r &&
+           rgb(Tone::Day, Role::Sky).g == rgb(Role::Sky).g &&
+           rgb(Tone::Day, Role::Sky).b == rgb(Role::Sky).b &&
+           rgb(Tone::Day, Role::Grass).r == rgb(Role::Grass).r &&
+           rgb(Tone::Day, Role::Grass).g == rgb(Role::Grass).g &&
+           rgb(Tone::Day, Role::Grass).b == rgb(Role::Grass).b &&
+           rgb(Tone::Day, Role::HillFar).r == rgb(Role::HillFar).r &&
+           rgb(Tone::Day, Role::HillFar).g == rgb(Role::HillFar).g &&
+           rgb(Tone::Day, Role::HillFar).b == rgb(Role::HillFar).b &&
+           rgb(Tone::Day, Role::HillNear).r == rgb(Role::HillNear).r &&
+           rgb(Tone::Day, Role::HillNear).g == rgb(Role::HillNear).g &&
+           rgb(Tone::Day, Role::HillNear).b == rgb(Role::HillNear).b;
+}
+static_assert(dayIsTheBaseTable(), "the day tone must be the base table");
 
 } // namespace f1::palette

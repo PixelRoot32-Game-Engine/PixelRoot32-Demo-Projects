@@ -18,6 +18,8 @@
 
 #include <cstdint>
 
+#include "game/rules/Palette.h"
+
 namespace f1 {
 
 /// One segment of road. Signed curvature, and a hill height the MVP leaves at 0.
@@ -38,6 +40,14 @@ struct Circuit {
     std::uint16_t count;       ///< Power of two; the lap length in segments.
     std::uint16_t lapTime;     ///< Seconds on the clock (read from F3).
     std::uint8_t traffic;      ///< Rivals on the road at once (read from F4).
+    /**
+     * @brief The circuit's sky (F6).
+     *
+     * Last, and without a default member initializer, so the tables written
+     * before this field existed still initialise as a plain aggregate and a
+     * circuit without a tone is a day circuit.
+     */
+    palette::Tone tone;
 };
 
 /// World units covered by one segment. Fixed: curvature is per segment.

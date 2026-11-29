@@ -47,7 +47,8 @@ inline constexpr int kMaxSecondsShown = 99;
  * with two errors in it. Every caller other than the profiler wants `paint`.
  */
 template <class Target>
-void paintBand(Target& target, int width, const Race& race, const GearBox& gears) {
+void paintBand(Target& target, int width, const Race& race, const GearBox& gears,
+               bool paused = false) {
     target.rect(0, 0, width, kBandHeight, Ink::Black);
 
     // Tachometer: filled from the left as a share of HI's top, so the bar means
@@ -84,7 +85,10 @@ void paintBand(Target& target, int width, const Race& race, const GearBox& gears
     target.text("SCORE", scoreLeft, kLabelY, 1, Ink::Gray);
     target.text(buffer, scoreLeft, kValueY, kValueScale, Ink::White);
 
-    if (race.state != RaceState::Running) {
+    if (paused) {
+        // The pause speaks in the slot the endings use: one word, one place.
+        target.text("PAUSE", (width - cellWidth(5, 1)) / 2, kStateY, 1, Ink::White);
+    } else if (race.state != RaceState::Running) {
         const bool finished = race.state == RaceState::Finished;
         const char* text = finished ? "FINISH" : "TIME UP";
         target.text(text, (width - cellWidth(finished ? 6 : 7, 1)) / 2, kStateY, 1, Ink::White);
