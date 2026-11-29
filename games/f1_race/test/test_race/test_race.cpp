@@ -10,6 +10,7 @@
  * output rather than only in a build log.
  */
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -507,74 +508,230 @@ void test_the_clock_and_the_traffic_tighten_with_the_circuit_index(void) {
 }
 
 // --- The title screen --------------------------------------------------------
+//
+// The layout is the ROM's own nametable (`03_tools/rig.py dump --nt 0`), so these
+// tests are written in its coordinates: nametable rows 2..6 carry the F-1
+// logotype over the chequered banner, 9..13 the RACE logotype, 16/18/20 the level
+// lines, 23 the TOP line and 26 the licence.
 
-void test_the_title_names_the_three_levels_and_fits_the_narrow_frame(void) {
-    RecordingTarget target;
-    const levels::Level& chosen = levels::kLevels[0];
-    title::paint(target, hud::kNarrowestWidth, 240, 0, chosen.first, levels::last(chosen));
+/// The extent of the rectangles of one ink whose top edge falls in [y0, y1).
+struct InkBox {
+    bool empty = true;
+    int minX = 0;
+    int maxX = 0;
+    int minY = 0;
+    int maxY = 0;
+};
 
-    TEST_ASSERT_TRUE(findText(target, "F-1") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "RACE") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "SKILL LEVEL") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "LEVEL 1") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "LEVEL 2") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "LEVEL 3") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "CIRCUITS 1-5") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "A START") >= 0);
-
-    // Nothing may leave a 240x240 frame, and the screen has to be cleared first
-    // or the title would be drawn over whatever was last on the panel.
-    TEST_ASSERT_TRUE(!target.rects.empty());
-    TEST_ASSERT_EQUAL_INT(0, target.rects[0].x);
-    TEST_ASSERT_EQUAL_INT(0, target.rects[0].y);
-    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth, target.rects[0].w);
-    TEST_ASSERT_EQUAL_INT(240, target.rects[0].h);
-
+InkBox inkBox(const RecordingTarget& target, hud::Ink ink, int y0, int y1) {
+    InkBox box;
     for (const RecordingTarget::Rect& rect : target.rects) {
-        TEST_ASSERT_TRUE(rect.x >= 0);
-        TEST_ASSERT_TRUE(rect.y >= 0);
-        TEST_ASSERT_TRUE(rect.x + rect.w <= hud::kNarrowestWidth);
-        TEST_ASSERT_TRUE(rect.y + rect.h <= 240);
+        if (rect.ink != ink || rect.y < y0 || rect.y >= y1) {
+            continue;
+        }
+        if (box.empty) {
+            box = InkBox{false, rect.x, rect.x + rect.w, rect.y, rect.y + rect.h};
+            continue;
+        }
+        box.minX = rect.x < box.minX ? rect.x : box.minX;
+        box.maxX = rect.x + rect.w > box.maxX ? rect.x + rect.w : box.maxX;
+        box.minY = rect.y < box.minY ? rect.y : box.minY;
+        box.maxY = rect.y + rect.h > box.maxY ? rect.y + rect.h : box.maxY;
     }
-    for (const RecordingTarget::Text& text : target.texts) {
-        const int cells = static_cast<int>(text.text.size());
-        TEST_ASSERT_TRUE(text.x >= 0);
-        TEST_ASSERT_TRUE(text.x + hud::fontWidth(cells, text.scale) <= hud::kNarrowestWidth);
-        TEST_ASSERT_TRUE(text.y + hud::kGlyphHeight * text.scale <= 240);
+    return box;
+}
+
+/// True when `x` is inside the notch the ROM cuts into the banner on `row`: the
+/// flag opens one cell wider on each side per row below the top.
+bool inNotch(int width, int row, int x) {
+    const int half = title::kNotchHalfTop + row * title::kNotchTaper;
+    const int centre = width / 2 + title::kBlockOffset;
+    return x > centre - half && x < centre + half;
+}
+
+void test_the_title_clears_the_frame_and_stays_inside_it(void) {
+    for (int level = 0; level < levels::kLevelCount; ++level) {
+        RecordingTarget target;
+        title::paint(target, hud::kNarrowestWidth, hud::kNarrowestHeight, level);
+
+        // The screen has to be cleared first, or the title would be drawn over
+        // whatever was last on the panel.
+        TEST_ASSERT_TRUE(!target.rects.empty());
+        TEST_ASSERT_EQUAL_INT(0, target.rects[0].x);
+        TEST_ASSERT_EQUAL_INT(0, target.rects[0].y);
+        TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth, target.rects[0].w);
+        TEST_ASSERT_EQUAL_INT(hud::kNarrowestHeight, target.rects[0].h);
+        TEST_ASSERT_TRUE(target.rects[0].ink == hud::Ink::Black);
+
+        for (const RecordingTarget::Rect& rect : target.rects) {
+            TEST_ASSERT_TRUE(rect.x >= 0);
+            TEST_ASSERT_TRUE(rect.y >= 0);
+            TEST_ASSERT_TRUE(rect.x + rect.w <= hud::kNarrowestWidth);
+            TEST_ASSERT_TRUE(rect.y + rect.h <= hud::kNarrowestHeight);
+        }
+        for (const RecordingTarget::Text& text : target.texts) {
+            const int cells = static_cast<int>(text.text.size());
+            TEST_ASSERT_TRUE(text.x >= 0);
+            TEST_ASSERT_TRUE(text.x + hud::fontWidth(cells, text.scale) <=
+                              hud::kNarrowestWidth);
+            TEST_ASSERT_TRUE(text.y + hud::kGlyphHeight * text.scale <=
+                              hud::kNarrowestHeight);
+        }
     }
 }
 
-void test_the_title_marks_the_selected_level_and_prints_its_range(void) {
+void test_the_title_draws_the_rom_banner_with_its_notch(void) {
     RecordingTarget target;
-    const levels::Level& chosen = levels::kLevels[2];
-    title::paint(target, 320, 240, 2, chosen.first, levels::last(chosen));
+    title::paint(target, hud::kNarrowestWidth, hud::kNarrowestHeight, 0);
 
-    TEST_ASSERT_TRUE(findText(target, "CIRCUITS 6-10") >= 0);
-
-    // One accent among the level lines -- the selected one -- and the other two
-    // are grey. The count is over the level lines only: the TOP line is a
-    // session readout in the same accent, and it is not a level.
-    int accents = 0;
-    for (const RecordingTarget::Text& text : target.texts) {
-        if (text.ink == hud::Ink::Accent && text.text.rfind("LEVEL ", 0) == 0) {
-            ++accents;
+    // Four rows of 8-px squares at the ROM's rows 3..6, white on the black the
+    // screen is already painted with.
+    const int top = title::kBannerY;
+    const int bottom = title::kBannerY + title::kBannerHeight;
+    int squares = 0;
+    for (int row = 0; row < title::kBannerRows; ++row) {
+        const int y = top + row * title::kTile;
+        int leftCells = 0;
+        int rightCells = 0;
+        for (const RecordingTarget::Rect& rect : target.rects) {
+            if (rect.ink != hud::Ink::White || rect.y != y) {
+                continue;
+            }
+            TEST_ASSERT_EQUAL_INT(title::kTile, rect.h);
+            // A chequered flag is a checkerboard: squares in a row sit on one
+            // parity of cell, and the next row sits on the other one.
+            TEST_ASSERT_EQUAL_INT(0, (rect.x / title::kTile + row) % 2);
+            // And the notch stays clear, widening row by row.
+            TEST_ASSERT_TRUE(!inNotch(hud::kNarrowestWidth, row, rect.x));
+            TEST_ASSERT_TRUE(!inNotch(hud::kNarrowestWidth, row, rect.x + rect.w - 1));
+            if (rect.x + rect.w <= hud::kNarrowestWidth / 2) {
+                ++leftCells;
+            } else if (rect.x >= hud::kNarrowestWidth / 2) {
+                ++rightCells;
+            }
+            ++squares;
         }
+        // The flag survives on both sides of the notch on the narrowest canvas:
+        // the logotype opens it but never eats a whole half.
+        TEST_ASSERT_TRUE(leftCells >= 1);
+        TEST_ASSERT_TRUE(rightCells >= 1);
     }
-    TEST_ASSERT_EQUAL_INT(1, accents);
-
-    const int line = findText(target, "LEVEL 3");
-    TEST_ASSERT_TRUE(line >= 0);
-    TEST_ASSERT_TRUE(target.texts[line].ink == hud::Ink::Accent);
-
-    // The cursor is a square to the left of that line, not a glyph.
-    int cursorX = -1;
     for (const RecordingTarget::Rect& rect : target.rects) {
-        if (rect.ink == hud::Ink::Accent && rect.w == title::kCursor) {
-            cursorX = rect.x;
+        if (rect.ink == hud::Ink::White) {
+            TEST_ASSERT_TRUE(rect.y >= top && rect.y + rect.h <= bottom);
         }
     }
-    TEST_ASSERT_TRUE(cursorX >= 0);
-    TEST_ASSERT_TRUE(cursorX < target.texts[line].x);
+    TEST_ASSERT_TRUE(squares > 0);
+}
+
+void test_the_title_logotypes_are_the_roms_tiles_not_text(void) {
+    RecordingTarget target;
+    title::paint(target, hud::kNarrowestWidth, hud::kNarrowestHeight, 0);
+
+    // The two logotypes are block art, so neither word is ever printed.
+    TEST_ASSERT_EQUAL_INT(-1, findText(target, "F-1"));
+    TEST_ASSERT_EQUAL_INT(-1, findText(target, "RACE"));
+    TEST_ASSERT_EQUAL_INT(-1, findText(target, "SKILL LEVEL"));
+
+    // "F-1": nametable rows 2..6, eleven cells wide, centred on the frame.
+    const InkBox f1 = inkBox(target, hud::Ink::Cyan, title::kF1Y,
+                             title::kF1Y + title::kF1Rows * title::kTile);
+    TEST_ASSERT_TRUE(!f1.empty);
+    TEST_ASSERT_EQUAL_INT(title::artX(title::kF1Cells, hud::kNarrowestWidth), f1.minX);
+    TEST_ASSERT_EQUAL_INT(
+        title::artX(title::kF1Cells, hud::kNarrowestWidth) + title::kF1Cells * title::kTile,
+        f1.maxX);
+    TEST_ASSERT_EQUAL_INT(title::kF1Y, f1.minY);
+    TEST_ASSERT_EQUAL_INT(title::kF1Y + title::kF1Rows * title::kTile, f1.maxY);
+
+    // "RACE": nametable rows 9..13, twenty-three cells wide.
+    const InkBox race = inkBox(target, hud::Ink::Cyan, title::kRaceY,
+                               title::kRaceY + title::kRaceRows * title::kTile);
+    TEST_ASSERT_TRUE(!race.empty);
+    TEST_ASSERT_EQUAL_INT(title::artX(title::kRaceCells, hud::kNarrowestWidth), race.minX);
+    TEST_ASSERT_EQUAL_INT(title::artX(title::kRaceCells, hud::kNarrowestWidth) +
+                              title::kRaceCells * title::kTile,
+                          race.maxX);
+    TEST_ASSERT_EQUAL_INT(title::kRaceY, race.minY);
+    TEST_ASSERT_EQUAL_INT(title::kRaceY + title::kRaceRows * title::kTile, race.maxY);
+
+    // Nothing between the two blocks: the ROM leaves two tile rows of black.
+    TEST_ASSERT_TRUE(inkBox(target, hud::Ink::Cyan,
+                            title::kF1Y + title::kF1Rows * title::kTile, title::kRaceY)
+                         .empty);
+}
+
+void test_the_title_prints_three_skill_levels_and_marks_the_chosen(void) {
+    RecordingTarget target;
+    title::paint(target, hud::kNarrowestWidth, hud::kNarrowestHeight, 1);
+
+    const int textX = title::centredInBlock(title::kLevelCells, 1, hud::kNarrowestWidth);
+    for (int i = 0; i < levels::kLevelCount; ++i) {
+        char label[20];
+        std::snprintf(label, sizeof(label), "SKILL LEVEL %d", i + 1);
+        const int line = findText(target, label);
+        TEST_ASSERT_TRUE(line >= 0);
+        TEST_ASSERT_EQUAL_INT(textX, target.texts[line].x);
+        TEST_ASSERT_EQUAL_INT(title::kLevelY + i * title::kLevelStep, target.texts[line].y);
+        TEST_ASSERT_EQUAL_INT(1, target.texts[line].scale);
+        // One ink per line, as the ROM paints the whole block in $26.
+        TEST_ASSERT_TRUE(target.texts[line].ink == hud::Ink::Red);
+    }
+
+    // The selector is the ROM's 8x8 star, one cell left of the line it marks,
+    // and it appears once -- beside the chosen line, not beside the others.
+    const int chosenY = title::kLevelY + title::kLevelStep + title::kCursorDrop;
+    const InkBox star = inkBox(target, hud::Ink::Accent, 0, hud::kNarrowestHeight);
+    TEST_ASSERT_TRUE(!star.empty);
+    TEST_ASSERT_EQUAL_INT(textX - title::kCursorGap, star.minX);
+    TEST_ASSERT_EQUAL_INT(textX - title::kCursorGap + title::kCursor - 1, star.maxX);
+    TEST_ASSERT_EQUAL_INT(chosenY, star.minY);
+    TEST_ASSERT_EQUAL_INT(chosenY + title::kCursor - 1, star.maxY);
+
+    // Moving the cursor moves the star and nothing else.
+    RecordingTarget second;
+    title::paint(second, hud::kNarrowestWidth, hud::kNarrowestHeight, 2);
+    const InkBox moved = inkBox(second, hud::Ink::Accent, 0, hud::kNarrowestHeight);
+    TEST_ASSERT_TRUE(!moved.empty);
+    TEST_ASSERT_EQUAL_INT(star.minX, moved.minX);
+    TEST_ASSERT_EQUAL_INT(chosenY + title::kLevelStep, moved.minY);
+}
+
+void test_the_title_prints_the_session_top_and_the_licence(void) {
+    session::forgetTopScore();
+
+    RecordingTarget target;
+    title::paint(target, hud::kNarrowestWidth, hud::kNarrowestHeight, 0);
+
+    const int textX = title::centredInBlock(title::kLevelCells, 1, hud::kNarrowestWidth);
+    const int label = findText(target, "TOP-");
+    TEST_ASSERT_TRUE(label >= 0);
+    TEST_ASSERT_EQUAL_INT(textX + title::kLabelInset, target.texts[label].x);
+    TEST_ASSERT_EQUAL_INT(title::kTopY, target.texts[label].y);
+
+    // The score starts where the ROM writes its first digit, five cells past the
+    // label, and it is the session's own value.
+    const int zero = findText(target, "0");
+    TEST_ASSERT_TRUE(zero >= 0);
+    TEST_ASSERT_EQUAL_INT(textX + title::kScoreInset, target.texts[zero].x);
+    TEST_ASSERT_EQUAL_INT(title::kTopY, target.texts[zero].y);
+
+    session::recordScore(12345);
+    RecordingTarget scored;
+    title::paint(scored, hud::kNarrowestWidth, hud::kNarrowestHeight, 0);
+    const int value = findText(scored, "12345");
+    TEST_ASSERT_TRUE(value >= 0);
+    TEST_ASSERT_EQUAL_INT(textX + title::kScoreInset, scored.texts[value].x);
+
+    // The licence keeps the ROM's row and its white.
+    const int licence = findText(target, "1984 NINTENDO");
+    TEST_ASSERT_TRUE(licence >= 0);
+    TEST_ASSERT_EQUAL_INT(title::kCopyrightY, target.texts[licence].y);
+    TEST_ASSERT_TRUE(target.texts[licence].ink == hud::Ink::White);
+    TEST_ASSERT_EQUAL_INT(title::centred(title::kCopyrightCells, 1, hud::kNarrowestWidth),
+                          target.texts[licence].x);
+
+    session::forgetTopScore();
 }
 
 // --- The minimap -------------------------------------------------------------
@@ -1164,8 +1321,11 @@ int main(int, char**) {
     RUN_TEST(test_a_circuit_s_slot_inside_a_level_is_where_the_race_starts_from);
     RUN_TEST(test_the_ten_circuits_are_ten_different_roads);
     RUN_TEST(test_the_clock_and_the_traffic_tighten_with_the_circuit_index);
-    RUN_TEST(test_the_title_names_the_three_levels_and_fits_the_narrow_frame);
-    RUN_TEST(test_the_title_marks_the_selected_level_and_prints_its_range);
+    RUN_TEST(test_the_title_clears_the_frame_and_stays_inside_it);
+    RUN_TEST(test_the_title_draws_the_rom_banner_with_its_notch);
+    RUN_TEST(test_the_title_logotypes_are_the_roms_tiles_not_text);
+    RUN_TEST(test_the_title_prints_three_skill_levels_and_marks_the_chosen);
+    RUN_TEST(test_the_title_prints_the_session_top_and_the_licence);
     RUN_TEST(test_the_minimap_walks_the_circuit_into_a_landscape_box);
     RUN_TEST(test_the_minimap_outline_is_a_closed_walk_that_the_car_follows);
     RUN_TEST(test_every_tone_is_on_the_rgb332_grid_and_day_is_the_base);

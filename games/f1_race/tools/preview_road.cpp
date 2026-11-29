@@ -425,15 +425,13 @@ int main(int argc, char** argv) {
                          f1::levels::kLevelCount - 1);
             return 2;
         }
-        const f1::levels::Level& chosen = f1::levels::kLevels[level];
         Canvas canvas(width, height);
         CanvasTarget target{canvas};
-        f1::title::paint(target, width, height, level, chosen.first, f1::levels::last(chosen));
+        f1::title::paint(target, width, height, level);
         if (!writeBmp(canvas, out)) {
             return 1;
         }
-        std::printf("title %d x %d, level %d runs circuits %d-%d\n", width, height, level + 1,
-                    chosen.first + 1, f1::levels::last(chosen) + 1);
+        std::printf("title %d x %d, level %d selected\n", width, height, level + 1);
         std::printf("wrote %s\n", out);
         return 0;
     }

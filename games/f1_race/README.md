@@ -233,13 +233,16 @@ once per circuit, not once per frame, and drawn with the engine's `drawLine`.
   belong to two levels each) falls out of the numbers instead of being written
   twice. The host suite checks the ranges against the generated circuit count, so
   a circuit that no level runs is a red test rather than a screen nobody reaches.
-- **The title screen is a painter too.** `render/TitlePainter.h` is a template
-  over the same two-method surface the HUD uses — `rect` and `text` — so the
-  suite records its commands and asserts the words, the cursor and that nothing
-  leaves a 240-px frame; the layout's heights and widths are `static_assert`ed
-  against the narrowest canvas. The chequered bands are white squares on the
-  black the screen is already painted with: no asset, and the preview can draw
-  the whole screen with `--title`.
+- **The title screen is a painter too, and it is the ROM's screen.**
+  `render/TitlePainter.h` is a template over the same surface the HUD uses —
+  `rect`, `text` — so the suite records its commands and asserts the rows, the
+  cursor and that nothing leaves a 240-px frame. The layout is transcribed from
+  the original's nametable (banner rows 3–6, `F-1` inside the banner's notch,
+  `RACE` at rows 9–13, three `SKILL LEVEL` rows, `TOP-`, the licence line), and
+  the two logotypes are traced from the background tiles the ROM composes them
+  from (`$2E`, `$2D`, `$FA-$FF`, `$A9`, `$BA`). The chequered bands are white
+  squares on the black the screen is already painted with; the preview draws the
+  whole screen with `--title`.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
