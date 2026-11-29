@@ -5,7 +5,9 @@
  * Two adapters draw with these inks now -- the band and the title -- and each
  * used to carry its own switch. One switch means a surface cannot disagree with
  * another about what "grey" is, which is the same reason the band's painter takes
- * the ink by name in the first place.
+ * the ink by name in the first place. The gauge's cyan, the redline's orange and
+ * the speed's red all arrive here too, so the preview and the panel cannot pick
+ * two different shades of the same named ink.
  */
 #pragma once
 
@@ -23,8 +25,12 @@ inline pixelroot32::graphics::Color colorOf(hud::Ink ink) {
             return Color::White;
         case hud::Ink::Gray:
             return Color::Gray;
+        case hud::Ink::Cyan:
+            return Color::Cyan;
         case hud::Ink::Red:
             return Color::Red;
+        case hud::Ink::Orange:
+            return Color::Orange;
         case hud::Ink::Accent:
             return Color::Yellow;
         case hud::Ink::Black:

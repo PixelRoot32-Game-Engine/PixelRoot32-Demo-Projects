@@ -25,9 +25,8 @@ namespace f1 {
 class Hud {
 public:
     /// @brief Draws the band's readouts, at the top of a frame `width` px wide.
-    /// @param paused F6's pause: the state slot says so instead of the endings.
     void drawBand(pixelroot32::graphics::Renderer& renderer, int width, const Race& race,
-                  const GearBox& gears, bool paused);
+                  const GearBox& gears);
 
     /**
      * @brief Draws the circuit's outline and the car's place on it.
@@ -36,8 +35,9 @@ public:
      * point the car is at -- so the band never walks the curvature table itself.
      * Separate from `drawBand` because the native profile times it on its own.
      */
+    /// @param paused Draws PAUSE over the map instead of the circuit.
     void drawMinimap(pixelroot32::graphics::Renderer& renderer, int width,
-                     const minimap::Shape& map, int dot);
+                     const minimap::Shape& map, int dot, bool paused);
 };
 
 } // namespace f1

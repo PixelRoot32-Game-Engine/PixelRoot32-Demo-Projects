@@ -16,9 +16,11 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 #include "game/render/HudLayout.h"
 #include "game/rules/Levels.h"
+#include "game/rules/Session.h"
 
 namespace f1::title {
 
@@ -42,6 +44,7 @@ inline constexpr int kLevelScale = 2;
 inline constexpr int kRangeY = 178;
 inline constexpr int kStartY = 192;
 inline constexpr int kSelectY = 204;
+inline constexpr int kTopY = 212;
 inline constexpr int kFooterY = 220;
 
 /// Width of the cursor square, and the gap between it and the level's name.
@@ -65,6 +68,7 @@ inline constexpr int kRangeCells = 12;        ///< "CIRCUITS 1-5".
 inline constexpr int kStartCells = 7;         ///< "A START".
 inline constexpr int kSelectCells = 14;       ///< "UP/DOWN SELECT".
 inline constexpr int kFooterCells = 16;       ///< "UNOFFICIAL CLONE".
+inline constexpr int kTopCells = 11;          ///< "TOP 4294967295".
 inline constexpr int kTitleCells = 3;         ///< "F-1".
 inline constexpr int kSubtitleCells = 4;      ///< "RACE".
 
@@ -75,6 +79,8 @@ static_assert(hud::cellWidth(kFooterCells, 1) <= hud::kNarrowestWidth,
               "the licence line has to fit the narrowest frame");
 static_assert(hud::cellWidth(kSelectCells, 1) <= hud::kNarrowestWidth,
               "the controls hint has to fit the narrowest frame");
+static_assert(kTopY + hud::kGlyphHeight <= kFooterY,
+              "the TOP line must not run into the licence line");
 static_assert(hud::cellWidth(kLevelCells, kLevelScale) + 2 * (kCursor + kCursorGap) <=
                   hud::kNarrowestWidth,
               "a level line and its cursor have to fit the narrowest frame");
@@ -148,6 +154,12 @@ void paint(Target& target, int width, int height, int selected, int firstCircuit
 
     target.text("A START", centred(kStartCells, 1, width), kStartY, 1, Ink::White);
     target.text("UP/DOWN SELECT", centred(kSelectCells, 1, width), kSelectY, 1, Ink::Gray);
+
+    // The TOP is this session's, not a save: the demo still persists nothing.
+    char top[20];
+    std::snprintf(top, sizeof(top), "TOP %u", static_cast<unsigned>(session::topScore));
+    const int topCells = static_cast<int>(std::strlen(top));
+    target.text(top, centred(topCells, 1, width), kTopY, 1, Ink::Accent);
     target.text("UNOFFICIAL CLONE", centred(kFooterCells, 1, width), kFooterY, 1, Ink::Gray);
 }
 

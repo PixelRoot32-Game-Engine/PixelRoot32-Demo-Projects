@@ -1,6 +1,7 @@
 #include "game/scenes/RaceScene.h"
 
 #include <cstdio>
+#include <cstring>
 
 #include <core/Engine.h>
 #include <core/Log.h>
@@ -13,6 +14,7 @@
 #include "game/rules/Levels.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadTraffic.h"
+#include "game/rules/Session.h"
 #include "game/scenes/TitleScene.h"
 #include "generated/circuits.h"
 #include "generated/car.h"
@@ -38,6 +40,9 @@ constexpr int kCarFootingPx = 2;
 /// average and short enough to see a change while tuning.
 constexpr int kProfileFrames = 120;
 #endif
+
+/// How long GO stays on screen after the lights go out, in ms.
+constexpr std::int32_t kGoMs = 600;
 
 constexpr int kSwatchSize = 20;
 constexpr int kSwatchGap = 4;
@@ -71,7 +76,10 @@ void RaceScene::init() {
     circuitIndex_ = levels::kLevels[level_].first;
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
-    drive_.start(*circuit_);
+    drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
+    drive_.race.armCountdown();
+    lastBeepSecond_ = -1;
+    goMs_ = 0;
 
     // The race has the screen now, so the menu's music stops here rather than in
     // the title scene: whichever route brought us to this scene, this is the
@@ -121,9 +129,35 @@ void RaceScene::drive(std::int32_t dt) {
     // The engine note follows the number the tachometer already shows, and stops
     // the moment the car is not the driver's: a stall, a dead clock and a pause
     // all take it away, because all three take the car away.
-    audio.driveEngine(
-        drive_.race.state == RaceState::Running && !drive_.crash.active() && !drive_.paused,
-        drive_.gears.percentOfTop());
+    audio.driveEngine(drive_.race.state == RaceState::Running && !drive_.crash.active() &&
+                          !drive_.paused && drive_.race.countdownMs == 0,
+                      drive_.gears.percentOfTop());
+
+    // The start lights are heard, not just seen: one beep per second, and the
+    // same beep on GO, which also starts the flash. The edge is the second the
+    // clock would print, so the sound and the digits cannot drift.
+    const int beepSecond = drive_.race.countdownSeconds();
+    if (beepSecond != lastBeepSecond_) {
+        if (beepSecond > 0) {
+            audio.playCue(audio_cues::Cue::Beep);
+        } else if (lastBeepSecond_ > 0) {
+            audio.playCue(audio_cues::Cue::Beep);
+            goMs_ = kGoMs;
+        }
+        lastBeepSecond_ = beepSecond;
+    }
+    if (goMs_ > 0 && !drive_.paused && dt > 0) {
+        goMs_ -= dt;
+        if (goMs_ < 0) {
+            goMs_ = 0;
+        }
+    }
+
+    // The score that survives the race is the one the title shows back: a TOP
+    // held in memory, because the demo still persists nothing.
+    if (stateBefore == RaceState::Running && drive_.race.state != RaceState::Running) {
+        session::recordScore(drive_.race.score());
+    }
 
     // Start and Select are toggles, so they are edges on purpose. Both are read
     // here, and nowhere else: the source guard in `test_drive` allows an edge
@@ -146,7 +180,13 @@ void RaceScene::drive(std::int32_t dt) {
         // One button, two meanings, split by whether there is a race to pause:
         // a finished circuit has nothing to freeze, and F5's "Start moves on"
         // is the only way out of the results-less end screen.
-        if (drive_.race.state != RaceState::Running) {
+        if (drive_.race.state == RaceState::TimedOut) {
+            // Time up is the end of the level, not a step to the next circuit:
+            // the original sends you back to the menu, and the fifth circuit's
+            // endless clock only ever ends here.
+            drive_.paused = false;
+            returnToTitle();
+        } else if (drive_.race.state == RaceState::Finished) {
             drive_.paused = false;
             nextCircuit();
         } else {
@@ -168,22 +208,36 @@ void RaceScene::nextCircuit() {
         // run, which the level table should have made impossible. Either way the
         // way out is the same: back to the title, where another level is one
         // press away. There is no results screen yet (F5's remainder).
-        if (title_ != nullptr) {
-            engine.setScene(title_);
-            // The menu's music starts on the frame the menu arrives: the title
-            // scene is a painter and a selector, and giving it the transport
-            // would be a second place that knows what a MusicPlayer is.
-            AudioDirector::instance().playTitle();
-        }
+        returnToTitle();
         return;
     }
 
     circuitIndex_ = levels::circuitIndex(window, static_cast<std::uint8_t>(slot + 1));
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
-    drive_.start(*circuit_);
+    drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
+    drive_.race.armCountdown();
+    lastBeepSecond_ = -1;
+    goMs_ = 0;
     // A cooldown earned on the last circuit must not silence this one.
     AudioDirector::instance().reset();
+}
+
+bool RaceScene::isLastOfLevel(int circuitIndex) const {
+    const levels::Level& window = levels::kLevels[level_];
+    const int slot = levels::slotOf(window, static_cast<std::uint8_t>(circuitIndex));
+    return slot >= 0 && slot + 1 == window.count;
+}
+
+void RaceScene::returnToTitle() {
+    if (title_ == nullptr) {
+        return;
+    }
+    engine.setScene(title_);
+    // The menu's music starts on the frame the menu arrives: the title scene is
+    // a painter and a selector, and giving it the transport would be a second
+    // place that knows what a MusicPlayer is.
+    AudioDirector::instance().playTitle();
 }
 
 void RaceScene::buildMap() {
@@ -242,12 +296,11 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     drawMsAccum_ +=
         std::chrono::duration<double, std::milli>(hudStart - frameStart).count();
 #endif
-    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears,
-                  drive_.paused);
+    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears);
 #if defined(PLATFORM_NATIVE)
     const ProfileClock::time_point mapStart = ProfileClock::now();
 #endif
-    hud_.drawMinimap(renderer, renderer.getLogicalWidth(), map_, dot);
+    hud_.drawMinimap(renderer, renderer.getLogicalWidth(), map_, dot, drive_.paused);
 #if defined(PLATFORM_NATIVE)
     const ProfileClock::time_point hudEnd = ProfileClock::now();
     mapUsAccum_ += std::chrono::duration<double, std::micro>(hudEnd - mapStart).count();
@@ -278,9 +331,67 @@ void RaceScene::draw(gfx::Renderer& renderer) {
 
     Scene::draw(renderer);
 
+    if (drive_.race.countdownMs > 0) {
+        drawStartLights(renderer);
+    } else if (goMs_ > 0) {
+        drawGo(renderer);
+    } else if (drive_.race.state == RaceState::TimedOut) {
+        drawBanner(renderer, "GAME OVER", "PRESS START");
+    } else if (drive_.race.state == RaceState::Finished) {
+        drawBanner(renderer, "COURSE CLEAR", "PRESS START");
+    }
+
     if (probe_) {
         drawProbe(renderer);
     }
+}
+
+void RaceScene::drawStartLights(gfx::Renderer& renderer) {
+    const int width = renderer.getLogicalWidth();
+    const int cx = width / 2;
+    const int top = 92;
+
+    renderer.drawFilledRectangle(cx - 42, top, 84, 44, Color::Black);
+    renderer.drawRectangle(cx - 42, top, 84, 44, Color::White);
+
+    // Three lamps fill as the seconds pass; the digits are the same number the
+    // beep is cut on.
+    const int lit = 3 - drive_.race.countdownSeconds();
+    for (int lamp = 0; lamp < 3; ++lamp) {
+        const int x = cx - 30 + lamp * 22;
+        renderer.drawRectangle(x, top + 6, 12, 12, Color::White);
+        if (lamp < lit) {
+            renderer.drawFilledRectangle(x + 2, top + 8, 8, 8, Color::Red);
+        }
+    }
+
+    // One digit by construction, so the buffer is one digit: a snprintf here
+    // would make the panel's narrowing checker argue about a number this rule
+    // cannot produce.
+    const int seconds = drive_.race.countdownSeconds();
+    const char digit[2] = {static_cast<char>('0' + (seconds < 0 ? 0 : (seconds > 9 ? 9 : seconds))),
+                           '\0'};
+    renderer.drawText(digit, cx - 8, top + 24, Color::White, 2);
+}
+
+void RaceScene::drawGo(gfx::Renderer& renderer) {
+    const int width = renderer.getLogicalWidth();
+    const int cx = width / 2;
+    renderer.drawFilledRectangle(cx - 26, 96, 52, 30, Color::Black);
+    renderer.drawRectangle(cx - 26, 96, 52, 30, Color::White);
+    renderer.drawText("GO", cx - 17, 104, Color::Green, 2);
+}
+
+void RaceScene::drawBanner(gfx::Renderer& renderer, const char* text, const char* hint) {
+    const int width = renderer.getLogicalWidth();
+    const int cells = static_cast<int>(std::strlen(text));
+    const int boxWidth = cells * 6 + 16;
+    const int x = (width - boxWidth) / 2;
+
+    renderer.drawFilledRectangle(x, 100, boxWidth, 30, Color::Black);
+    renderer.drawRectangle(x, 100, boxWidth, 30, Color::White);
+    renderer.drawText(text, x + 8, 106, Color::White, 1);
+    renderer.drawText(hint, x + 8, 116, Color::Yellow, 1);
 }
 
 void RaceScene::drawCar(gfx::Renderer& renderer) {

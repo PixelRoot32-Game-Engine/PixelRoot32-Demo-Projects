@@ -8,6 +8,13 @@
  * drawing under another one on the square panel and looking fine on the wide
  * one.
  *
+ * F7's polish moved the band to the reference's composition: the tachometer is
+ * a staircase of thin bars in the left corner, the speed sits under it, the
+ * LOW/HI tower stands between the speed column and the right-hand cluster, and
+ * TIME and SCORE keep the columns they proved in F3. The band is still 44 px:
+ * the horizon has not moved, so the taller reading is bought with narrower
+ * columns rather than with road.
+ *
  * The font metrics are constants rather than a call to `FontManager::textWidth`
  * because that function is evaluated at run time and these checks are not. They
  * are the metrics of the engine's default face (5x7, 1 px of spacing), and the
@@ -56,72 +63,138 @@ inline constexpr int kBandHeight = 44;
 /// Frame margin, used on both ends of the band.
 inline constexpr int kMargin = 4;
 
-/// Top of the small labels (TIME, SCORE, KMH).
+/// Top of the small labels (TIME, SCORE).
 inline constexpr int kLabelY = 4;
 
-/// Top of the big numbers.
+/// Top of the big numbers of the right-hand cluster.
 inline constexpr int kValueY = 14;
 
 /// Text size of the numbers: 2 makes the clock readable at arm's length.
 inline constexpr int kValueScale = 2;
 
-/// Top of the state word drawn when the race is over (TIME UP / FINISH).
-inline constexpr int kStateY = 34;
+/// The band no longer carries a state word: the reference does not, and TIME and
+/// SCORE stack in one column to give the map its width. The endings are the
+/// scene's banners and PAUSE is drawn over the map (see `paintMinimap`).
 
 // --- Tachometer --------------------------------------------------------------
+// The reference gauge is a rising staircase of thin bars: cyan where the engine
+// is, grey where it is not, and a warmer zone in the last bars of the sweep. The
+// staircase is what makes the row read as a gauge rather than a progress bar,
+// and thin bars are what let fifteen of them fit in the corner the six wide
+// ones used to take.
 
-/// Bars in the tachometer. Six, because the minimap wants thirty pixels and the
-/// band has to hold both at 240; eight bars and a map do not fit.
-inline constexpr int kTachBars = 6;
-inline constexpr int kTachBarWidth = 5;
-inline constexpr int kTachBarGap = 2;
-inline constexpr int kTachBarHeight = 8;
+/// Bars in the tachometer. Fifteen 2-px bars at a 3-px pitch is the reference's
+/// density; the count also decides how many distinct rev steps the gauge shows.
+inline constexpr int kTachBars = 15;
+inline constexpr int kTachBarWidth = 2;
+inline constexpr int kTachBarGap = 1;
+inline constexpr int kTachBarHeight = 4;
+
+/// The reference's gauge is not one slope: it climbs diagonally for the first
+/// bars and then runs flat, which is what makes it read as a gauge face rather
+/// than as a ramp. The flat part is the top of the range.
+inline constexpr int kTachDiagonalBars = 7;
+inline constexpr int kTachRise = 2;
+inline constexpr int kTachFlatY = 6;
+
+/// Bars the 0..100% sweep can light. The rest of the row is the over-rev zone
+/// the reference leaves dark even at full speed.
+inline constexpr int kTachScaleBars = 12;
+
 inline constexpr int kTachX = kMargin;
-inline constexpr int kTachY = 6;
 inline constexpr int kTachWidth =
     kTachBars * kTachBarWidth + (kTachBars - 1) * kTachBarGap;
 
-// --- Gear and speed ----------------------------------------------------------
+/// The last bar of the scale lights in the warmer ink: that is the shift point,
+/// and one bar is what the reference paints.
+inline constexpr int kTachWarmBars = 1;
 
-/// Left edge of the second column, one margin right of the tachometer.
-inline constexpr int kGearX = kTachX + kTachWidth + kMargin;
+/// @brief Top of bar `bar`, counted from the left: diagonal, then flat.
+[[nodiscard]] constexpr int tachBarY(int bar) {
+    if (bar >= kTachDiagonalBars) {
+        return kTachFlatY;
+    }
+    return kTachFlatY + (kTachDiagonalBars - 1 - bar) * kTachRise;
+}
 
-/// Top of the gear word. Above the speed, so the column reads down: LOW, 135.
-inline constexpr int kGearY = 3;
+// --- Speed -------------------------------------------------------------------
 
-/// Character cells in the gear word: "LOW" is the widest, "HI" fits the same
-/// column so the speed below does not jump sideways when the gear changes.
-inline constexpr int kGearCells = 3;
-
-inline constexpr int kSpeedX = kGearX;
-inline constexpr int kSpeedY = kValueY;
+/// The speed is the big number under the tachometer, as in the reference: it
+/// shares the left corner with the gauge instead of taking a column of its own.
+inline constexpr int kSpeedX = kTachX;
+inline constexpr int kSpeedY = 27;
 inline constexpr int kSpeedCells = 3;   ///< Up to 300 km/h.
 inline constexpr int kSpeedWidth = cellWidth(kSpeedCells, kValueScale);
 
+/**
+ * @brief One pixel of drop shadow, drawn behind and below the digits.
+ *
+ * The band is black, so the shadow cannot be a darker black: it is the offset
+ * that gives the number its weight, and the ink named here (`Ink::Black`) is
+ * what keeps a light-backed surface honest if one ever draws the band.
+ */
+inline constexpr int kSpeedShadow = 1;
+
 /// The unit label sits after the number and a little lower, so the two read as
 /// one line without the unit competing with the digits.
-inline constexpr int kUnitX = kSpeedX + kSpeedWidth + 4;
-inline constexpr int kUnitY = kValueY + 4;
-inline constexpr int kUnitCells = 3;    ///< "KMH".
+inline constexpr int kUnitX = kSpeedX + kSpeedWidth + 2;
+inline constexpr int kUnitY = kSpeedY + 4;
+inline constexpr int kUnitCells = 4;    ///< "KM/H": the font has no lower case.
+
+// --- The LOW/HI tower --------------------------------------------------------
+// Two stacked blocks, one per gear, with the label above and below them: the
+// reference's two triangles, drawn as rectangular blocks because the band has
+// no triangle primitive and a block reads the same at this size. The active
+// block is lit; the other is dim, so the current gear is a filled shape and not
+// a word to be read.
+
+/// Left edge of the tower, one margin past the speed's unit label.
+inline constexpr int kGearX = kUnitX + cellWidth(kUnitCells, 1) + kMargin;
+
+/// Character cells in a gear word: "LOW" is the widest, "HI" is centred in the
+/// same column so the tower does not move when the gear changes.
+inline constexpr int kGearCells = 3;
+
+/// Width of a gear word, and of a block: the tower is as wide as its label.
+inline constexpr int kGearWidth = cellWidth(kGearCells, 1);
+
+/// Top of the "LOW" label.
+inline constexpr int kGearY = 3;
+
+/// Height of one trapezoid: four two-pixel rows, so the slope reads at this size.
+inline constexpr int kGearBlockHeight = 8;
+inline constexpr int kGearTrapezoidRows = 4;
+
+/// Top of the upper block (LOW's) and of the lower one (HI's). The one-pixel
+/// gap is the seam the eye reads the two halves by.
+inline constexpr int kGearLowBlockY = kGearY + kGlyphHeight + 1;
+inline constexpr int kGearHighBlockY = kGearLowBlockY + kGearBlockHeight + 1;
+
+/// Top of the "HI" label, under the lower block.
+inline constexpr int kGearHighLabelY = kGearHighBlockY + kGearBlockHeight + 1;
 
 // --- Right cluster: the minimap, then TIME and SCORE -------------------------
 // These three are positioned from the frame's right edge at draw time, so a wider
 // canvas gives the space to the gap rather than to the numbers. The map takes the
 // corner; the clock and the score stand to its left.
 
-/// The minimap's box. Square, because a circuit drawn to fill a rectangle is a
-/// different circuit: `Minimap.h` normalises the loop to a square and the band
-/// scales both axes by the same share.
-inline constexpr int kMapWidth = 30;
-inline constexpr int kMapHeight = 30;
-inline constexpr int kMapX = kNarrowestWidth - kMargin - kMapWidth;
-inline constexpr int kMapY = 6;
+/// The minimap's box: a WIDE box, as the reference draws it. The circuit is
+/// normalised to a square first (`Minimap.h`), then each axis is scaled to its
+/// own radius -- a track drawn to fill a wide box is the reference's own
+/// distortion, and a 30-px square map was the first version's apology for it.
+inline constexpr int kMapWidth = 78;
+inline constexpr int kMapHeight = 28;
 
-/// Pixels from the map's centre to the loop's edge: the drawing area, not the
-/// box, so a one-pixel line never runs into the frame.
-inline constexpr int kMapRadius = kMapHeight / 2 - 2;
+/// The widest the map grows on a wide canvas: past this the loop is a ribbon and
+/// the band is mostly empty frame.
+inline constexpr int kMapMaxWidth = 110;
+inline constexpr int kMapY = 8;
 
-/// Gap between the score column and the map.
+/// Pixels from the map's centre to the loop's edge, one per axis: the drawing
+/// area, not the box, so the line never touches the frame.
+inline constexpr int kMapRadiusY = kMapHeight / 2 - 2;
+
+/// Gap between the info column and the map.
 inline constexpr int kMapGap = 4;
 
 inline constexpr int kScoreCells = 5;   ///< Up to 99999 points.
@@ -129,64 +202,103 @@ inline constexpr int kScoreWidth = cellWidth(kScoreCells, kValueScale);
 inline constexpr int kTimeCells = 2;    ///< Up to 99 s.
 inline constexpr int kTimeWidth = cellWidth(kTimeCells, kValueScale);
 
-/// Gap between the clock column and the score column.
-inline constexpr int kColumnGap = 10;
+/// TIME above SCORE in ONE column, as the reference stacks them: that column is
+/// as wide as the score's five digits, which is what lets the map be wide.
+inline constexpr int kInfoX = 96;
+inline constexpr int kTimeLabelY = 1;
+inline constexpr int kTimeValueY = 8;
+inline constexpr int kScoreLabelY = 22;
+inline constexpr int kScoreValueY = 29;
+
+/// @brief The minimap's width on a canvas `width` px wide.
+///
+/// The map is the one element that grows with the frame: the info column is
+/// fixed and the extra pixels become map, up to a cap. That is what keeps a
+/// 320-px window from being a 240-px band with a hole in the middle.
+[[nodiscard]] constexpr int mapWidth(int width) {
+    const int room = width - kMargin - (kInfoX + kScoreWidth) - kMapGap;
+    const int capped = room > kMapMaxWidth ? kMapMaxWidth : room;
+    return capped < kMapWidth ? kMapWidth : capped;
+}
 
 /// @brief Left edge of the minimap's box on a canvas `width` px wide.
 [[nodiscard]] constexpr int mapX(int width) {
-    return width - kMargin - kMapWidth;
+    return width - kMargin - mapWidth(width);
 }
 
-/// @brief Left edge of the score column on a canvas `width` px wide.
-[[nodiscard]] constexpr int scoreX(int width) {
-    return mapX(width) - kMapGap - kScoreWidth;
-}
-
-/// @brief Left edge of the clock column on a canvas `width` px wide.
-[[nodiscard]] constexpr int timeX(int width) {
-    return scoreX(width) - kColumnGap - kTimeWidth;
+/// @brief Half the drawing area of the map, horizontally, on `width` px.
+[[nodiscard]] constexpr int mapRadiusX(int width) {
+    return mapWidth(width) / 2 - 2;
 }
 
 // --- Contract checks ---------------------------------------------------------
 // Every check below runs against the 240-px canvas. A tighter canvas is not
 // built, and every wider one only gains room, so one compilation proves both.
 
-// Horizontal: the two columns on the left (tach, then gear over speed) must
-// finish before the clock column starts; the clock before the score; the score
-// before the map; and the map must end at the frame margin.
-static_assert(kTachX + kTachWidth + kMargin == kGearX,
-              "HudLayout: the gear column must start one margin after the tachometer");
-static_assert(kGearX + cellWidth(kGearCells, 1) < timeX(kNarrowestWidth),
-              "HudLayout: the gear word must not reach the clock column");
-static_assert(kUnitX + cellWidth(kUnitCells, 1) < timeX(kNarrowestWidth),
-              "HudLayout: the speed and its unit must not reach the clock column");
-static_assert(timeX(kNarrowestWidth) + kTimeWidth <= scoreX(kNarrowestWidth) - 1,
-              "HudLayout: the clock column must end before the score column starts");
-static_assert(scoreX(kNarrowestWidth) + kScoreWidth <= mapX(kNarrowestWidth) - 1,
-              "HudLayout: the score column must end before the minimap starts");
-static_assert(mapX(kNarrowestWidth) + kMapWidth == kNarrowestWidth - kMargin,
-              "HudLayout: the minimap must end at the frame margin");
+static_assert(kTachX == kMargin,
+              "HudLayout: the tachometer must start at the frame margin");
 
-// Vertical: labels, then numbers, then the state word, all inside the band, and
-// the map inside it too without touching the frame's top edge.
-static_assert(kLabelY + kGlyphHeight <= kValueY,
-              "HudLayout: the labels must clear the numbers");
-static_assert(kGearY + kGlyphHeight <= kValueY,
-              "HudLayout: the gear word must clear the speed digits");
-static_assert(kValueY + kGlyphHeight * kValueScale <= kStateY,
-              "HudLayout: the numbers must clear the state word");
-static_assert(kStateY + kGlyphHeight <= kBandHeight,
-              "HudLayout: the state word must stay inside the band");
-static_assert(kTachY + kTachBarHeight <= kBandHeight,
-              "HudLayout: the tachometer must stay inside the band");
+// The staircase must climb without leaving the band, and its lowest bar must
+// clear the speed's shadow.
+static_assert(tachBarY(0) >= kTachFlatY,
+              "HudLayout: the diagonal bars must climb towards the flat top");
+static_assert(tachBarY(0) + kTachBarHeight <= kSpeedY,
+              "HudLayout: the tachometer must clear the speed's shadow");
+static_assert(kTachScaleBars <= kTachBars,
+              "HudLayout: the lit scale cannot be longer than the row");
+
+// Speed, shadow and unit must all end before the tower starts.
+static_assert(kSpeedX + kSpeedWidth + kSpeedShadow <= kGearX,
+              "HudLayout: the speed's shadow must not reach the gear tower");
+static_assert(kUnitX == kSpeedX + kSpeedWidth + 2,
+              "HudLayout: the unit label must follow the speed after a two-pixel gap");
+static_assert(kTachX + kTachWidth + kMargin <= kGearX,
+              "HudLayout: the tachometer must not reach the gear tower");
+static_assert(kUnitX + cellWidth(kUnitCells, 1) < kGearX,
+              "HudLayout: the unit label must not reach the gear tower");
+static_assert(kSpeedY + kGlyphHeight * kValueScale <= kBandHeight,
+              "HudLayout: the speed must stay inside the band");
+
+// The tower: label, block, block, label, inside the band and inside its column.
+static_assert(kGearY + kGlyphHeight <= kGearLowBlockY,
+              "HudLayout: the LOW label must clear the upper block");
+static_assert(kGearLowBlockY + kGearBlockHeight < kGearHighBlockY,
+              "HudLayout: the two blocks need a seam between them");
+static_assert(kGearHighBlockY + kGearBlockHeight <= kGearHighLabelY,
+              "HudLayout: the lower block must clear the HI label");
+static_assert(kGearHighLabelY + kGlyphHeight <= kBandHeight,
+              "HudLayout: the HI label must stay inside the band");
+static_assert(kGearX + kGearWidth < kInfoX,
+              "HudLayout: the gear tower must not reach the info column");
+
+// The info column fits between the tower and the map, and the map ends at the
+// frame margin.
+static_assert(kInfoX + kScoreWidth <= mapX(kNarrowestWidth) - 1,
+              "HudLayout: the info column must end before the minimap starts");
+static_assert(kInfoX + kTimeWidth <= mapX(kNarrowestWidth) - 1,
+              "HudLayout: the clock must fit the info column");
+static_assert(mapX(kNarrowestWidth) + mapWidth(kNarrowestWidth) ==
+                  kNarrowestWidth - kMargin,
+              "HudLayout: the minimap must end at the frame margin");
+static_assert(mapWidth(kNarrowestWidth) >= kMapWidth,
+              "HudLayout: the narrowest canvas still gets the full map");
+static_assert(mapWidth(320) <= kMapMaxWidth,
+              "HudLayout: the map stops growing at its cap");
+
+// Vertical: the two label/value pairs stack inside the band, and the map inside
+// it too without touching the frame's top edge.
+static_assert(kTimeLabelY + kGlyphHeight <= kTimeValueY,
+              "HudLayout: the TIME label must clear its number");
+static_assert(kTimeValueY + kGlyphHeight * kValueScale <= kScoreLabelY,
+              "HudLayout: the clock must clear the SCORE label");
+static_assert(kScoreLabelY + kGlyphHeight <= kScoreValueY,
+              "HudLayout: the SCORE label must clear its number");
+static_assert(kScoreValueY + kGlyphHeight * kValueScale <= kBandHeight,
+              "HudLayout: the score must stay inside the band");
 static_assert(kMapY >= 1 && kMapY + kMapHeight <= kBandHeight,
               "HudLayout: the minimap must stay inside the band");
-static_assert(kMapRadius >= 3, "HudLayout: the minimap needs room to be a shape");
-
-// The state word is centred across the whole frame, so it has to finish before
-// the map starts; otherwise "TIME UP" would be painted under the circuit.
-static_assert((kNarrowestWidth + cellWidth(7, 1)) / 2 < mapX(kNarrowestWidth),
-              "HudLayout: the state word must not reach the minimap");
+static_assert(mapRadiusX(kNarrowestWidth) >= 3 && kMapRadiusY >= 3,
+              "HudLayout: the minimap needs room to be a shape");
 
 // The band against the road: it may not reach the horizon. The share comes from
 // the projection itself rather than a copy of its number, so a road that moves

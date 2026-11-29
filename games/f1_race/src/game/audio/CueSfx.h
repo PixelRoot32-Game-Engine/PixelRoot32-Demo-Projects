@@ -70,6 +70,12 @@ inline constexpr AudioEvent kFinishLead{
 inline constexpr AudioEvent kFinishBody{
     WaveType::TRIANGLE, 131.0f, 0.42f, 0.50f, 0.0f, 0, nullptr, 98.0f, 0.42f};
 
+/// One second of the start lights: a single high pulse, short enough that three
+/// of them read as a count and not as an alarm.
+inline constexpr AudioEvent kBeep{
+    WaveType::PULSE, 880.0f, 0.10f, 0.45f, 0.50f, 0, nullptr,
+    0.0f, 0.0f, false, SweepCurve::Linear};
+
 /**
  * @brief The engine's next note, pitched by the driver's speed.
  * @param percentOfTop `GearBox::percentOfTop()`: the same number the tachometer

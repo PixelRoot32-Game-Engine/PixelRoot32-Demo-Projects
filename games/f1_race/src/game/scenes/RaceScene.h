@@ -64,6 +64,22 @@ private:
     /// Walks the circuit's table into the band's map, once per circuit.
     void buildMap();
 
+    /// True when a circuit is the fifth of its level: the endless one.
+    [[nodiscard]] bool isLastOfLevel(int circuitIndex) const;
+
+    /// Leaves the race for the title, and starts the menu's music.
+    void returnToTitle();
+
+    /// The start lights: three lamps and the digit the beep follows.
+    void drawStartLights(pixelroot32::graphics::Renderer& renderer);
+
+    /// The GO flash, for the moment after the lights go out.
+    void drawGo(pixelroot32::graphics::Renderer& renderer);
+
+    /// A black bar with a title and a hint: GAME OVER, COURSE CLEAR.
+    void drawBanner(pixelroot32::graphics::Renderer& renderer, const char* text,
+                    const char* hint);
+
     /// Draws the car at its place across the road, leaning into the steering.
     void drawCar(pixelroot32::graphics::Renderer& renderer);
 
@@ -93,6 +109,12 @@ private:
     bool probe_ = false;
     bool selectHeld_ = false;
     bool startHeld_ = false;
+
+    /// The second the start lights were last heard on; -1 before the first.
+    int lastBeepSecond_ = -1;
+
+    /// Remaining GO flash, in ms.
+    std::int32_t goMs_ = 0;
 
 #if defined(PLATFORM_NATIVE)
     /// @brief Native-only instrumentation: what this demo's draw actually costs.

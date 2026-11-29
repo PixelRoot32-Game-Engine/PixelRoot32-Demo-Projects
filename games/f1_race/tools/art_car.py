@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Emit src/generated/car.h -- the player's car as 4bpp frames.
 
-The car is drawn here, not taken from anywhere: two ASCII frames in this file
-are the source of truth, and the tool packs them into the engine's 4bpp sprite
-format (two pixels per byte, low nibble first, index 0 transparent). The third
-frame is the left one mirrored, so the car is symmetric by construction instead
-of by two hand-maintained copies.
+The car is drawn here, not taken from anywhere: one ASCII frame in this file is
+the source of truth, and the tool packs it into the engine's 4bpp sprite format
+(two pixels per byte, low nibble first, index 0 transparent). The straight frame
+is built from its left half so the car is symmetric by construction; the turning
+frame is the straight one slid two pixels toward the inside of the corner, which
+keeps the lean a silhouette change instead of a colour change, and the third
+frame is the turning one mirrored.
 
 Keeping the art as text rather than as a wall of hex means a reviewer can see
 the shape, and means a stray row cannot silently shift every pixel after it:
 every frame is validated to be exactly `WIDTH` x `HEIGHT`.
+
+The look follows the reference screenshot: a white rear wing over black
+endplates, the black air intake and cockpit under it, a red engine cover with a
+white stripe down the middle, and two big black tyres with grey rim stripes.
 
 Usage:
     python3 tools/art_car.py            # write src/generated/car.h
@@ -28,65 +34,56 @@ HEIGHT = 22
 # engine's 4bpp blitter skips.
 PALETTE = {".": 0, "B": 1, "W": 2, "K": 3, "D": 4, "G": 5}
 
-# From behind, in the order the eye reads it: the rear wing across the top with
-# its endplates, the black intake and the engine cover under it, the rear
-# suspension arms, and the two big tyres with grey rims at the bottom, with the
-# diffuser between them. Sixteen pixels tall read as a car; twenty-two read as
-# *this* car, which is what the reference screenshot has room for.
-CENTRE = [
-    "........WWWWWWWWWWWWWWWW........",
-    "......KKWWWWWWWWWWWWWWWWKK......",
-    "......KKWWGGWWWWWWWWGGWWKK......",
-    "......KKDDDDDDDDDDDDDDDDKK......",
-    ".......K..KKKKKKKKKKKK..K.......",
-    "........BBBBKKKKKKKKBBBB........",
-    "........BBBKKKKKKKKKKBBB........",
-    "........BBBBKKKKKKKKBBBB........",
-    "........BBBBBBBBBBBBBBBB........",
-    ".......DBBBBBBBBBBBBBBBBD.......",
-    ".......DBBBBBBBBBBBBBBBBD.......",
-    ".....GGGBBBBBBBBBBBBBBBBGGG.....",
-    "....KKKKKKBBBBBBBBBBBBKKKKKK....",
-    "....KKGGKKBBBBBBBBBBBBKKGGKK....",
-    "....KKGGKKBBBBBBBBBBBBKKGGKK....",
-    "....KKGGKKDBBBBBBBBBBDKKGGKK....",
-    "....KKGGKKDBBBBBBBBBBDKKGGKK....",
-    "....KKGGKKBBBBBBBBBBBBKKGGKK....",
-    "....KKKKKKBBBBBBBBBBBBKKKKKK....",
-    "....KKKKKK.DDDDDDDDDD.KKKKKK....",
-    ".....KKKKKBBBBBBBBBBBBKKKKK.....",
-    "......KKKKKBBBBBBBBBBKKKKK......",
+# The straight car, from behind, as its left half: the tool mirrors it, so the
+# sixteen columns below are the whole description of a symmetric sprite. Read
+# top to bottom: the wing plane with its endplates, the shadow under the wing,
+# the black intake, the engine cover with its white stripe, the suspension arms
+# and the two tyres with grey rims.
+CENTRE_HALF = [
+    "........WWWWWWWW",
+    "......KKWWWWWWWW",
+    "......KKWWWWWWWW",
+    "......KKDDDDDDDD",
+    ".......K.KKKKKKK",
+    "...KKK.BBBKKKKKK",
+    "...KKK.BBBKKKKKK",
+    "...KKK.BBBBBBBBB",
+    "...KKK.DBBBBBBBW",
+    ".......DBBBBBBBW",
+    "......DBBBBBBBBW",
+    ".....DBBBBBBBBBW",
+    ".KKKKKKKBBBBBBBW",
+    ".KKGGKKKBBBBBBBW",
+    ".KKGGKKKBBBBBBBW",
+    ".KKGGKKKBBBBBBBW",
+    ".KKGGKKKBBBBBBBW",
+    ".KKKKKKKBBBBBBBW",
+    ".KKKKKKK.DDDDDDD",
+    "..KKKKKKBBBBBBBB",
+    "..KKKKKKBBBBBBBB",
+    "...KKKKKBBBBBBBB",
 ]
 
-# Turning left: the whole car moves two pixels left and the wing loses its right
-# tip, so the lean is the silhouette and not just a colour. The right frame is
-# this one mirrored.
-LEFT = [
-    "......WWWWWWWWWWWWWWWW..........",
-    "....KKWWWWWWWWWWWWWWWWKK........",
-    "....KKWWGGWWWWWWWWGGWWKK........",
-    "....KKDDDDDDDDDDDDDDDDKK........",
-    ".....K..KKKKKKKKKKKK..K.........",
-    "......BBBBKKKKKKKKBBBB..........",
-    "......BBBKKKKKKKKKKBBB..........",
-    "......BBBBKKKKKKKKBBBB..........",
-    "......BBBBBBBBBBBBBBBB..........",
-    ".....DBBBBBBBBBBBBBBBBD.........",
-    ".....DBBBBBBBBBBBBBBBBD.........",
-    "...GGGBBBBBBBBBBBBBBBBGGG.......",
-    "..KKKKKKBBBBBBBBBBBBKKKKKK......",
-    "..KKGGKKBBBBBBBBBBBBKKGGKK......",
-    "..KKGGKKBBBBBBBBBBBBKKGGKK......",
-    "..KKGGKKDBBBBBBBBBBDKKGGKK......",
-    "..KKGGKKDBBBBBBBBBBDKKGGKK......",
-    "..KKGGKKBBBBBBBBBBBBKKGGKK......",
-    "..KKKKKKBBBBBBBBBBBBKKKKKK......",
-    "..KKKKKK.DDDDDDDDDD.KKKKKK......",
-    "...KKKKKBBBBBBBBBBBBKKKKK.......",
-    "....KKKKKBBBBBBBBBBKKKKK........",
-]
+# How far the turning frame slides toward the inside of the corner. Two pixels
+# is enough to read as a lean at 32 px wide and small enough that the wing stays
+# inside the sprite.
+LEAN = 2
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "car.h"
+
+
+def build_centre() -> list[str]:
+    """The full frame: the left half and its mirror."""
+    frame = [half + half[::-1] for half in CENTRE_HALF]
+    assert len(frame) == HEIGHT, f"centre: {len(frame)} rows, expected {HEIGHT}"
+    for row in frame:
+        assert len(row) == WIDTH, f"centre: row of {len(row)}, expected {WIDTH}"
+    return frame
+
+
+def turn(frame: list[str], lean: int) -> list[str]:
+    """Slides every row `lean` pixels left, padding with transparency."""
+    return [(row[lean:] + "." * lean) for row in frame]
 
 
 def mirror(frame: list[str]) -> list[str]:
@@ -136,16 +133,21 @@ def emit(frames: list[tuple[str, list[int]]]) -> str:
 
 
 def main(argv: list[str]) -> int:
+    centre = build_centre()
+    left = turn(centre, LEAN)
+
     # A turning frame has to look different from the straight one, or the car
     # would never appear to lean; and mirroring has to be its own inverse, or the
     # right frame would not be the left one's reflection.
-    assert mirror(LEFT) != CENTRE, "the turning frame must differ from the straight one"
-    assert mirror(mirror(LEFT)) == LEFT, "mirroring must be its own inverse"
+    assert left != centre, "the turning frame must differ from the straight one"
+    assert mirror(mirror(left)) == left, "mirroring must be its own inverse"
+    # The lean must not push the car out of its own sprite.
+    assert len(left) == HEIGHT and all(len(row) == WIDTH for row in left)
 
     frames = [
-        ("kCarCentre", pack(CENTRE, "centre")),
-        ("kCarLeft", pack(LEFT, "left")),
-        ("kCarRight", pack(mirror(LEFT), "right")),
+        ("kCarCentre", pack(centre, "centre")),
+        ("kCarLeft", pack(left, "left")),
+        ("kCarRight", pack(mirror(left), "right")),
     ]
     assert len(frames[0][1]) == WIDTH * HEIGHT // 2
 

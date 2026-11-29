@@ -556,7 +556,7 @@ void test_every_mark_is_painted_on_its_verge_and_inside_the_frame(void) {
                                               roadside::Kind::Goal};
         for (roadside::Kind kind : kinds) {
             SpanLog log;
-            road::paintMark(log, row, kind, side);
+            road::paintMark(log, row, kind, side, kWidth);
             TEST_ASSERT_TRUE(log.spans.size() > 0);
             for (const SpanLog::Span& span : log.spans) {
                 TEST_ASSERT_TRUE(span.x >= 0);
