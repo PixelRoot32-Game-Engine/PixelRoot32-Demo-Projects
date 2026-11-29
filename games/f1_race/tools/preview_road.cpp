@@ -40,7 +40,8 @@
  *   --ahead N                  draw the car N segments down the road (the
  *                              finish sequence's receding car) instead of at
  *                              the bottom
- *   --plaque N                 paint the "CIRCUIT No.N" field over the frame
+ *   --screen N                 draw the full-screen circuit presentation for
+ *                              circuit N instead of the road
  *   --seed N                   lay the field out from another seed
  *   --tone day|sunset|night|forest  repaint this circuit's sky
  *   --title | --level N        draw the title screen instead of the road
@@ -55,7 +56,7 @@
 #include <string>
 #include <vector>
 
-#include "game/render/CircuitPlaque.h"
+#include "game/render/CircuitScreen.h"
 #include "game/render/HudPainter.h"
 #include "game/render/TitlePainter.h"
 #include "game/rules/Circuit.h"
@@ -223,6 +224,8 @@ f1::palette::Rgb inkColor(f1::hud::Ink ink) {
             return {255, 159, 28};    // Color::Orange, PR32 0xFCE3
         case f1::hud::Ink::Accent:
             return {255, 213, 0};     // Color::Yellow, PR32 0xFEA0
+        case f1::hud::Ink::Green:
+            return {0, 228, 54};      // Color::Green, PR32 0x0707
         case f1::hud::Ink::Black:
         default:
             return {0, 0, 0};
@@ -348,7 +351,7 @@ int main(int argc, char** argv) {
     int lateral = 0;
     int eye = -1000000;                          // unset: follow the car
     int ahead = -1;                              // unset: car at the bottom
-    int plaqueNumber = 0;                        // 0: no plaque
+    int screenNumber = 0;                        // 0: no presentation
     int width = 240;
     int height = 240;
     const char* frameName = "centre";
@@ -379,8 +382,8 @@ int main(int argc, char** argv) {
             eye = std::atoi(argv[++i]);
         } else if (arg == "--ahead" && hasNext) {
             ahead = std::atoi(argv[++i]);
-        } else if (arg == "--plaque" && hasNext) {
-            plaqueNumber = std::atoi(argv[++i]);
+        } else if (arg == "--screen" && hasNext) {
+            screenNumber = std::atoi(argv[++i]);
         } else if (arg == "--frame" && hasNext) {
             frameName = argv[++i];
         } else if (arg == "--kmh" && hasNext) {
@@ -449,6 +452,21 @@ int main(int argc, char** argv) {
             return 1;
         }
         std::printf("title %d x %d, level %d selected\n", width, height, level + 1);
+        std::printf("wrote %s\n", out);
+        return 0;
+    }
+
+    if (screenNumber > 0) {
+        Canvas canvas(width, height);
+        CanvasTarget target{canvas};
+        f1::minimap::Shape map{};
+        f1::minimap::build(f1::circuits::kCircuits[(screenNumber - 1) % f1::circuits::kCount],
+                           map);
+        f1::screen::paint(target, width, height, map, screenNumber);
+        if (!writeBmp(canvas, out)) {
+            return 1;
+        }
+        std::printf("circuit screen No.%d, %d x %d\n", screenNumber, width, height);
         std::printf("wrote %s\n", out);
         return 0;
     }
@@ -577,10 +595,7 @@ int main(int argc, char** argv) {
                        f1::minimap::indexAt(circuit, camera.zQ8));
     }
 
-    if (plaqueNumber > 0) {
-        CanvasTarget target{canvas};
-        f1::plaque::paint(target, width, height, plaqueNumber);
-    }
+
 
     if (!writeBmp(canvas, out)) {
         return 1;

@@ -77,8 +77,10 @@ void RaceScene::init() {
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
     drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
-    drive_.race.armCountdown();
+    // The circuit introduces itself before the lights: the race clock and the
+    // countdown are both held until the presentation ends.
     outro_.clear();
+    intro_.start();
     lastBeepSecond_ = -1;
     goMs_ = 0;
 
@@ -96,6 +98,27 @@ void RaceScene::update(unsigned long deltaTime) {
 
 void RaceScene::drive(std::int32_t dt) {
     auto& input = engine.getInputManager();
+
+    // START is an edge, and it is read once here so the presentation, the
+    // departure and the pause cannot disagree about what it meant this frame.
+    const bool start = input.isButtonPressed(controls::kStart);
+    const bool startEdge = start && !startHeld_;
+    startHeld_ = start;
+
+    if (intro_.active()) {
+        // The presentation owns the screen: no clock, no car, no pedals. START
+        // says "seen it", and the frame the hold ends is the frame the lights arm
+        // on, so the countdown is never spent behind the map.
+        if (startEdge) {
+            intro_.skip();
+        }
+        intro_.step(dt);
+        if (!intro_.active()) {
+            drive_.race.armCountdown();
+        }
+        AudioDirector::instance().update(dt > 0 ? static_cast<unsigned long>(dt) : 0UL);
+        return;
+    }
 
     // One line decides how a button is read, and it reads a *held* state. This
     // is the seam that bit once: with `isButtonPressed` here, held A produced a
@@ -188,10 +211,9 @@ void RaceScene::drive(std::int32_t dt) {
     }
     selectHeld_ = select;
 
-    const bool start = input.isButtonPressed(controls::kStart);
-    if (start && !startHeld_) {
+    if (startEdge) {
         // One button, three meanings, split by what the race is doing: a dead
-        // clock leaves the level, the end-of-circuit sequence skips ahead, and a
+        // clock leaves the level, the end-of-circuit departure skips ahead, and a
         // race that is still being run is paused.
         if (drive_.race.state == RaceState::TimedOut) {
             // Time up is the end of the level, not a step to the next circuit:
@@ -200,21 +222,16 @@ void RaceScene::drive(std::int32_t dt) {
             drive_.paused = false;
             returnToTitle();
         } else if (outro_.active()) {
-            // One press moves the sequence on, never past it: skipping the drive
-            // still leaves the plaque its reading time.
+            // One press moves the departure on; the next circuit's screen still
+            // gets its time, because it is the circuit naming itself.
             outro_.skip();
         } else {
             drive_.paused = !drive_.paused;
         }
     }
-    startHeld_ = start;
 
-    // The plaque has had its time: clear the sequence before the next race, or
-    // the new circuit would open on a phase nobody started. A level with no
-    // circuit after this one leaves as soon as the car has gone: there is
-    // nothing to name, and an empty plaque would be two seconds of nothing.
-    if (outro_.done() ||
-        (outro_.phase == Outro::Phase::Plaque && nextCircuitNumber() <= 0)) {
+    // The car is past the horizon: the next circuit opens on its own screen.
+    if (outro_.done()) {
         outro_.clear();
         nextCircuit();
     }
@@ -240,27 +257,14 @@ void RaceScene::nextCircuit() {
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
     drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
-    drive_.race.armCountdown();
+    // The circuit introduces itself before the lights: the race clock and the
+    // countdown are both held until the presentation ends.
     outro_.clear();
+    intro_.start();
     lastBeepSecond_ = -1;
     goMs_ = 0;
     // A cooldown earned on the last circuit must not silence this one.
     AudioDirector::instance().reset();
-}
-
-int RaceScene::nextCircuitNumber() const {
-    if (circuit_ == nullptr || circuits::kCount <= 0) {
-        return 0;
-    }
-    // The same walk `nextCircuit` makes, asked before it happens: the plaque has
-    // to name the circuit the scene is about to start, and the last circuit of a
-    // level has no name to show.
-    const levels::Level& window = levels::kLevels[level_];
-    const int slot = levels::slotOf(window, static_cast<std::uint8_t>(circuitIndex_));
-    if (slot < 0 || slot + 1 >= window.count) {
-        return 0;
-    }
-    return static_cast<int>(levels::circuitIndex(window, static_cast<std::uint8_t>(slot + 1))) + 1;
 }
 
 bool RaceScene::isLastOfLevel(int circuitIndex) const {
@@ -301,6 +305,15 @@ void RaceScene::buildMap() {
 
 void RaceScene::draw(gfx::Renderer& renderer) {
     if (circuit_ == nullptr) {
+        return;
+    }
+
+    if (intro_.active()) {
+        // The circuit's own screen, before anything else exists: no road, no
+        // band, no car. It is what the driver is looking at while the countdown
+        // has not been armed yet.
+        hud_.drawCircuitScreen(renderer, renderer.getLogicalWidth(),
+                               renderer.getLogicalHeight(), map_, circuitIndex_ + 1);
         return;
     }
 
@@ -394,12 +407,6 @@ void RaceScene::draw(gfx::Renderer& renderer) {
         drawBanner(renderer, "GAME OVER", "PRESS START");
     }
 
-    // The plaque comes after the HUD and after the scene's own entities, because
-    // it is the last thing the frame says: the circuit behind the car is over.
-    if (outro_.phase == Outro::Phase::Plaque) {
-        drawPlaque(renderer);
-    }
-
     if (probe_) {
         drawProbe(renderer);
     }
@@ -451,11 +458,6 @@ void RaceScene::drawBanner(gfx::Renderer& renderer, const char* text, const char
     renderer.drawRectangle(x, 100, boxWidth, 30, Color::White);
     renderer.drawText(text, x + 8, 106, Color::White, 1);
     renderer.drawText(hint, x + 8, 116, Color::Yellow, 1);
-}
-
-void RaceScene::drawPlaque(gfx::Renderer& renderer) {
-    hud_.drawPlaque(renderer, renderer.getLogicalWidth(), renderer.getLogicalHeight(),
-                    nextCircuitNumber());
 }
 
 void RaceScene::drawCar(gfx::Renderer& renderer) {

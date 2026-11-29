@@ -40,15 +40,16 @@ public:
                      const minimap::Shape& map, int dot, bool paused);
 
     /**
-     * @brief Draws the "CIRCUIT No.N" field that names the next circuit.
+     * @brief Draws the full-screen circuit presentation.
      *
-     * The layout is in `CircuitPlaque.h`, measured off the ROM's screen; this is
-     * only the renderer adapter, so the preview tool paints the same field.
+     * The layout is in `CircuitScreen.h`, reconstructed from the retail capture;
+     * this is only the renderer adapter, so the preview paints the same screen.
      *
-     * @param number 1-based circuit number, or 0 for nothing at all.
+     * @param map The circuit's outline, built once per circuit by the scene.
+     * @param number 1-based circuit number.
      */
-    void drawPlaque(pixelroot32::graphics::Renderer& renderer, int width, int height,
-                    int number);
+    void drawCircuitScreen(pixelroot32::graphics::Renderer& renderer, int width, int height,
+                           const minimap::Shape& map, int number);
 };
 
 } // namespace f1

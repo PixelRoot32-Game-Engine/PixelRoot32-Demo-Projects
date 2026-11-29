@@ -2,7 +2,7 @@
 
 #include <graphics/Color.h>
 
-#include "game/render/CircuitPlaque.h"
+#include "game/render/CircuitScreen.h"
 #include "game/render/HudPainter.h"
 #include "game/render/InkColor.h"
 
@@ -45,9 +45,10 @@ void Hud::drawMinimap(gfx::Renderer& renderer, int width, const minimap::Shape& 
     hud::paintMinimap(target, width, map, dot, paused);
 }
 
-void Hud::drawPlaque(gfx::Renderer& renderer, int width, int height, int number) {
+void Hud::drawCircuitScreen(gfx::Renderer& renderer, int width, int height,
+                           const minimap::Shape& map, int number) {
     RendererTarget target{renderer};
-    plaque::paint(target, width, height, number);
+    screen::paint(target, width, height, map, number);
 }
 
 } // namespace f1

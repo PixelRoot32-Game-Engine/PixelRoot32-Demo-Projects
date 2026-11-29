@@ -27,7 +27,7 @@ namespace f1::hud {
 /// values, a test to strings. The band's own colours are the ROM's: cyan for the
 /// lit gauge and the unit, salmon for the lit gear and the map, white for text,
 /// grey for what is dim, and the accent for a reading the driver acts on.
-enum class Ink : std::uint8_t { Black, White, Gray, Cyan, Red, Orange, Accent };
+enum class Ink : std::uint8_t { Black, White, Gray, Cyan, Red, Orange, Accent, Green };
 
 /// Score wider than its column would run under the frame edge, so the display
 /// saturates instead: a number that stops climbing is honest, a clipped one is

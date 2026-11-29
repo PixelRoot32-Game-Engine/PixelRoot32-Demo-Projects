@@ -33,6 +33,8 @@ inline pixelroot32::graphics::Color colorOf(hud::Ink ink) {
             return Color::Orange;
         case hud::Ink::Accent:
             return Color::Yellow;
+        case hud::Ink::Green:
+            return Color::Green;
         case hud::Ink::Black:
         default:
             return Color::Black;
