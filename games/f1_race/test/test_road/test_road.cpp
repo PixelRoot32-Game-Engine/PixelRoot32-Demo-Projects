@@ -283,7 +283,7 @@ void test_paint_covers_the_frame_and_never_escapes_it(void) {
         camera.zQ8 = 40u << 8;
         camera.xQ8 = 96;
 
-        road::paint(recorder, projection, circuits::kCircuits[c], camera, kWidth);
+        road::paint(recorder, projection, circuits::kCircuits[c], camera, kWidth, kHeight);
 
         // Four spans per row at most, and every row is painted at least once.
         TEST_ASSERT_TRUE(recorder.spans >= projection.rows);

@@ -92,8 +92,8 @@ Gears, laps and the timer are phase F3; this phase is the road itself. The
   narrowing is lossless, and both writers then agree without a LUT. The host
   suite asserts that property for every role, and reproduces the engine's
   three-shift packing to check the two paths compute the same byte.
-- **A circuit is a curvature table.** 512 bytes per circuit: one signed byte of
-  curvature per segment, and a second byte reserved for hills. There is no map,
+- **A circuit is a curvature table.** 1 KB per circuit: two bytes per segment,
+  one of signed curvature and one reserved for hills. There is no map,
   no tile and no coordinate — the camera's position is one scalar along the lap
   plus a lateral offset, so a lap is a sum, the table wraps with a mask instead
   of a modulo, and the traffic of F4 will be placed by the same index.
@@ -107,7 +107,7 @@ Gears, laps and the timer are phase F3; this phase is the road itself. The
   asserts no row escapes the frame.
 - **The bushes are not an asset.** The ridge on the horizon is a triangle wave
   evaluated per column, shifted by a fraction of the road's bend so the
-  landscape lags the tarmac. It costs three constants and no data.
+  landscape lags the tarmac. It costs four constants and no data.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
@@ -163,6 +163,24 @@ c++ -std=c++17 -O2 -I src tools/preview_road.cpp -o /tmp/preview_road
 `--z` is the position on the lap in segments, `--x` the lateral offset
 (-256..256) and `--size WxH` the canvas. It prints the far bend, which is the
 number that says whether the projection is doing anything at all.
+
+## Profiling (native)
+
+The native build times its own road draw with `std::chrono` and prints, every
+120 frames, the draw cost, the frame period and the share of the frame the road
+takes:
+
+```text
+f1 profile: road draw 0.03 ms, frame 8.33 ms (120.0 fps), road is 0.3% of the frame
+```
+
+That sample is a 320x240 SDL2 window on a 120 Hz panel: the frame is pinned by
+vsync, and the road costs 0.02-0.03 ms of it, so drawing is nowhere near the
+budget. On the panel the constraint is the bus time, not this loop -- which is
+F7's measurement, not F2's.
+
+The profiler is compiled only into `native`: the engine's
+`PIXELROOT32_PROFILE_*` macros are no-ops in 1.16.0 unless physics is built.
 
 ## Upload (ESP32)
 

@@ -11,6 +11,10 @@
 
 #include <cstdint>
 
+#if defined(PLATFORM_NATIVE)
+#include <chrono>
+#endif
+
 #include <core/Scene.h>
 #include <graphics/Renderer.h>
 
@@ -28,7 +32,7 @@ public:
 
 private:
     /// Reads the pad and moves the camera: this is the whole of F2's input.
-    void drive(unsigned long deltaTime);
+    void drive(std::int32_t deltaTime);
 
     /// Cycles the generated circuits, so all of them can be reviewed on screen.
     void nextCircuit();
@@ -44,6 +48,20 @@ private:
     bool probe_ = false;
     bool selectHeld_ = false;
     bool startHeld_ = false;
+
+#if defined(PLATFORM_NATIVE)
+    /// @brief Native-only instrumentation: what this demo's draw actually costs.
+    ///
+    /// Compiled out everywhere else. The engine's `PIXELROOT32_PROFILE_*` macros
+    /// are no-ops in 1.16.0 unless the physics system is built, and on the panel
+    /// the figure that matters is the bus time rather than a stopwatch -- so
+    /// this measures the one environment where draw and frame are both visible.
+    using ProfileClock = std::chrono::steady_clock;
+    ProfileClock::time_point lastFrame_{};
+    double drawMsAccum_ = 0.0;
+    double frameMsAccum_ = 0.0;
+    int profileFrames_ = 0;
+#endif
 };
 
 } // namespace f1

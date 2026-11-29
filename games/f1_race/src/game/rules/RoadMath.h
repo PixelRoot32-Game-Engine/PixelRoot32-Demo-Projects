@@ -123,7 +123,7 @@ struct Row {
     int kerb = 0;         ///< Width of the striped edge, at least 1 px.
     int dash = 0;         ///< Width of the centre line, 0 between dashes.
     std::uint16_t segment = 0;   ///< Index in the circuit table.
-    bool lit = false;     ///< The darker half of the asphalt's distance banding.
+    bool stripe = false;  ///< Odd segment: the kerb is painted white instead of blue.
 
     [[nodiscard]] int left() const { return centre - halfWidth; }
     [[nodiscard]] int right() const { return centre + halfWidth; }
@@ -143,8 +143,12 @@ struct WalkResult {
  */
 template <typename Fn>
 WalkResult walk(const Projection& projection, const Circuit& circuit, const Camera& camera, Fn&& fn) {
-    const std::uint32_t mask = maskOf(circuit);
     WalkResult result;
+    if (projection.rows <= 0) {
+        return result;
+    }
+
+    const std::uint32_t mask = maskOf(circuit);
 
     std::int32_t slope = 0;     ///< Turn units accumulated so far, in heading terms.
     std::int32_t lateral = 0;   ///< Turn units x segments: the centreline's deviation.
@@ -166,14 +170,13 @@ WalkResult walk(const Projection& projection, const Circuit& circuit, const Came
         row.y = projection.horizon + i;
         row.halfWidth = projection.halfWidth(i);
         row.segment = static_cast<std::uint16_t>((positionQ8 >> 8) & mask);
-        row.lit = (row.segment & 1) != 0;
-        row.kerb = row.halfWidth / 16;
-        if (row.kerb < 1) {
-            row.kerb = 1;
-        }
+        row.stripe = (row.segment & 1) != 0;
+        row.kerb = row.halfWidth / 16 > 0 ? row.halfWidth / 16 : 1;
+
         // Four segments of paint, four of tarmac: the dashes the original had,
         // and the only cue that the road is moving when it is dead straight.
-        row.dash = ((row.segment >> 2) & 1) == 0 ? (row.halfWidth / 40 > 0 ? row.halfWidth / 40 : 1) : 0;
+        const int dashWidth = row.halfWidth / 40;
+        row.dash = ((row.segment >> 2) & 1) == 0 ? (dashWidth > 0 ? dashWidth : 1) : 0;
 
         // Integrate every segment the row spans, not just the one it lands on.
         // Near the horizon a single row covers a hundred segments, and a

@@ -1,7 +1,6 @@
 #include "game/scenes/RaceScene.h"
 
 #include <cstdio>
-#include <cstring>
 
 #include <core/Engine.h>
 #include <graphics/Color.h>
@@ -43,6 +42,12 @@ constexpr std::int32_t kMaxLateralQ8 = 256;
 /// Readout only: the original tops out at 300 km/h, so the cruise maps there.
 constexpr std::int32_t kKmhPerQ8 = 15;
 
+#if defined(PLATFORM_NATIVE)
+/// Frames per profiling window: two seconds at 60 Hz, long enough to be an
+/// average and short enough to see a change while tuning.
+constexpr int kProfileFrames = 120;
+#endif
+
 constexpr int kSwatchSize = 20;
 constexpr int kSwatchGap = 4;
 constexpr int kSwatchColumns = 4;
@@ -66,9 +71,11 @@ void RaceScene::init() {
 
 void RaceScene::update(unsigned long deltaTime) {
     Scene::update(deltaTime);
+    drive(static_cast<std::int32_t>(deltaTime));
+}
 
+void RaceScene::drive(std::int32_t dt) {
     auto& input = engine.getInputManager();
-    const std::int32_t dt = static_cast<std::int32_t>(deltaTime);
 
     const bool gas = input.isButtonPressed(kA) || input.isButtonPressed(kUp);
     const bool brake = input.isButtonPressed(kB) || input.isButtonPressed(kDown);
@@ -130,7 +137,35 @@ void RaceScene::draw(gfx::Renderer& renderer) {
         return;
     }
 
+#if defined(PLATFORM_NATIVE)
+    const ProfileClock::time_point frameStart = ProfileClock::now();
+    if (profileFrames_ > 0) {
+        frameMsAccum_ +=
+            std::chrono::duration<double, std::milli>(frameStart - lastFrame_).count();
+    }
+    lastFrame_ = frameStart;
+#endif
+
     road_.draw(*circuit_, camera_);
+
+#if defined(PLATFORM_NATIVE)
+    drawMsAccum_ +=
+        std::chrono::duration<double, std::milli>(ProfileClock::now() - frameStart).count();
+    if (++profileFrames_ >= kProfileFrames) {
+        const double drawMs = drawMsAccum_ / kProfileFrames;
+        const double frameMs =
+            profileFrames_ > 1 ? frameMsAccum_ / (profileFrames_ - 1) : 0.0;
+        std::printf("f1 profile: road draw %.2f ms, frame %.2f ms (%.1f fps), "
+                    "road is %.1f%% of the frame\n",
+                    drawMs, frameMs, frameMs > 0.0 ? 1000.0 / frameMs : 0.0,
+                    frameMs > 0.0 ? 100.0 * drawMs / frameMs : 0.0);
+        std::fflush(stdout);
+        drawMsAccum_ = 0.0;
+        frameMsAccum_ = 0.0;
+        profileFrames_ = 0;
+    }
+#endif
+
     Scene::draw(renderer);
 
     if (probe_) {

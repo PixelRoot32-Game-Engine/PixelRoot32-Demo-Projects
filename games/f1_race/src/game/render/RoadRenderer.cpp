@@ -12,7 +12,7 @@ void RoadRenderer::bind(pixelroot32::graphics::DrawSurface& surface, int width, 
 }
 
 road::WalkResult RoadRenderer::draw(const Circuit& circuit, const road::Camera& camera) {
-    return road::paint(surface_, projection_, circuit, camera, width_);
+    return road::paint(surface_, projection_, circuit, camera, width_, height_);
 }
 
 } // namespace f1

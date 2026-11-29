@@ -13,7 +13,9 @@
  *   /tmp/preview_road --circuit 0 --z 96 --x 0 -o /tmp/road.bmp
  *
  * `--z` is in segments, `--x` in -256..256 lateral units, `--size WxH` sets the
- * canvas (240x240 and 320x240 are the two real ones).
+ * canvas (240x240 and 320x240 are the two real ones). The BMP header is written
+ * with host integers, so the tool is little-endian only -- it is a development
+ * aid, not a shipped asset path.
  */
 #include <cstdint>
 #include <cstdio>
@@ -164,7 +166,7 @@ int main(int argc, char** argv) {
     Canvas canvas(width, height);
     const f1::Circuit& circuit = f1::circuits::kCircuits[circuitIndex];
     const f1::road::WalkResult result =
-        f1::road::paint(canvas, projection, circuit, camera, width);
+        f1::road::paint(canvas, projection, circuit, camera, width, height);
 
     if (!writeBmp(canvas, out)) {
         return 1;

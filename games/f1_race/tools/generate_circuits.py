@@ -38,6 +38,11 @@ LAP_TURN = 4 * QUARTER
 MAX_CURVE = 127
 SEGMENT_LENGTH = 200
 
+# Nominal pace used to derive each circuit's clock: what a car covers at the
+# demo's cruise speed (20 segments of 200 units per second). The clock is data
+# the timer reads in F3, not a measurement.
+NOMINAL_SPEED = 4000
+
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "circuits.h"
 
 
@@ -180,7 +185,7 @@ def emit(built) -> str:
     lines.append("/// Indexable by the demo's circuit selector.")
     lines.append("inline constexpr Circuit kCircuits[] = {")
     for name, curves, _ in built:
-        seconds = round(len(curves) * SEGMENT_LENGTH / 4000.0)
+        seconds = round(len(curves) * SEGMENT_LENGTH / NOMINAL_SPEED)
         lines.append(f"    {{{name}, {len(curves)}, {seconds}, 3}},")
     lines.append("};")
     lines.append("")

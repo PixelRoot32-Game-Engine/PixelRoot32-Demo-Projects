@@ -66,7 +66,7 @@ void paintRow(Target& target, const Row& row) {
     // cabinet's road was solid grey. The kerbs carry the distance instead.
     target.span(innerLeft, row.y, innerRight - innerLeft, palette::rgb(Role::Asphalt));
 
-    const palette::Rgb edge = palette::rgb(row.lit ? Role::CentreLine : Role::Kerb);
+    const palette::Rgb edge = palette::rgb(row.stripe ? Role::CentreLine : Role::Kerb);
     target.span(left, row.y, row.kerb, edge);
     target.span(innerRight, row.y, row.kerb, edge);
 
@@ -109,12 +109,16 @@ void paintRidge(Target& target, int baseY, int width, int offset, int period, in
  */
 template <typename Target>
 WalkResult paint(Target& target, const Projection& projection, const Circuit& circuit,
-                 const Camera& camera, int width) {
+                 const Camera& camera, int width, int height) {
     using palette::Role;
 
     // Grass across the band first: a row then paints three or four spans
-    // instead of five, and the band is one `memset` for the driver.
-    target.fill(0, projection.horizon, width, projection.rows, palette::rgb(Role::Grass));
+    // instead of five, and the band is one `memset` for the driver. The fill
+    // covers the whole band rather than `projection.rows`, because a canvas
+    // taller than `kMaxRows` leaves rows the projection could not hold -- and
+    // those must be grass, not whatever the last frame left there.
+    target.fill(0, projection.horizon, width, height - projection.horizon,
+                palette::rgb(Role::Grass));
 
     const WalkResult result = walk(projection, circuit, camera, [&](const Row& row) {
         paintRow(target, row);
