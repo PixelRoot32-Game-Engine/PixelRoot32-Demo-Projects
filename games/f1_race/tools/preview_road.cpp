@@ -30,9 +30,10 @@
  *   --kmh 137 --gear hi --time 33 --score 420 --state running|timeout|finish
  *   --no-hud
  *
- * Since F4 the traffic is here too, painted by `road::paintRivals` -- the same
- * walk and the same billboards the panel gets, so a rival that reads wrong at
- * 24 pixels reads wrong here first.
+ * Since F4 the traffic is here too, placed by `road::planRivals` and blitted
+ * from the same frames and palettes the panel uploads, so a rival that reads
+ * wrong at 24 pixels reads wrong here first. The band carries the circuit's
+ * minimap, so `--z` moves the dot as well as the camera.
  *
  *   --rivals N | --no-rivals   override the circuit's own field
  *   --seed N                   lay the field out from another seed
