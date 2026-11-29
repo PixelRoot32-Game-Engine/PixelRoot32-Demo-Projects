@@ -1,18 +1,22 @@
 /**
  * @file RaceScene.h
- * @brief F1's colour probe: the whole of phase F1, before the road exists.
+ * @brief Phase F2: the road, driven by the keyboard, with no car yet.
  *
- * It draws the same nine colours twice -- once as raw spans in the driver's
- * framebuffer and once through the engine's primitives -- and reads the raw
- * ones back. When those agree, the colour contract the road renderer of F2
- * depends on is proven on the actual backend, not assumed.
+ * The circuit is a curvature table, the renderer projects it per screen row,
+ * and the only thing the player controls is how fast the camera runs along it
+ * and how far off-centre it sits. That is enough to answer the only question
+ * this phase asks: does the projection read as a road?
  */
 #pragma once
+
+#include <cstdint>
 
 #include <core/Scene.h>
 #include <graphics/Renderer.h>
 
-#include "game/render/DirectSurface.h"
+#include "game/render/RoadRenderer.h"
+#include "game/rules/Circuit.h"
+#include "game/rules/RoadMath.h"
 
 namespace f1 {
 
@@ -23,14 +27,23 @@ public:
     void draw(pixelroot32::graphics::Renderer& renderer) override;
 
 private:
-    /// Draws one swatch per palette role and reads each one back.
-    void drawProbe(pixelroot32::graphics::Renderer& renderer, int originX, int originY);
+    /// Reads the pad and moves the camera: this is the whole of F2's input.
+    void drive(unsigned long deltaTime);
 
-    DirectSurface surface_;
-    bool reversed_ = false;   ///< A swaps the swatch order; proves a full repaint.
-    bool aHeld_ = false;
-    int passed_ = 0;
-    int checked_ = 0;
+    /// Cycles the generated circuits, so all of them can be reviewed on screen.
+    void nextCircuit();
+
+    /// F1's colour probe, kept on Select: it re-checks the contract on a board.
+    void drawProbe(pixelroot32::graphics::Renderer& renderer);
+
+    RoadRenderer road_;
+    road::Camera camera_;
+    const Circuit* circuit_ = nullptr;
+    int circuitIndex_ = 0;
+    std::int32_t speedQ8_ = 0;   ///< Segments per second, Q8.
+    bool probe_ = false;
+    bool selectHeld_ = false;
+    bool startHeld_ = false;
 };
 
 } // namespace f1

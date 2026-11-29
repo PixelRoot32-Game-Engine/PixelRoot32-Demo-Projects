@@ -1,0 +1,317 @@
+/*
+ * The projection, tested without an engine and without a display.
+ *
+ * F2's whole risk is geometry: a road that is projected wrong looks like a
+ * road until you drive it. So the two things that can be checked with integers
+ * are checked here, on the same code the demo runs:
+ *
+ *   - the curvature tables close, wrap with a mask and are a power of two, so
+ *     "one lap" is a sum and not a special case;
+ *   - the per-row walk keeps every row in its band, puts the bend on the side
+ *     the curve says, grows it with distance, and lets the player's lateral
+ *     offset move the road by exactly the road's half width at the edge.
+ *
+ * `paint` is exercised through a recording target: the painter writes spans
+ * through a two-method interface, so the suite can assert that no row escapes
+ * the frame and that the band is fully covered, with nothing linked but the
+ * standard library.
+ */
+#include <cstdint>
+#include <vector>
+
+#include <unity.h>
+
+#include "game/rules/Circuit.h"
+#include "game/rules/Palette.h"
+#include "game/rules/RoadMath.h"
+#include "game/rules/RoadView.h"
+#include "generated/circuits.h"
+
+namespace {
+
+using namespace f1;
+
+constexpr int kWidth = 240;
+constexpr int kHeight = 240;
+
+/// A circuit with no curvature at all: the road should be a rectangle.
+Segment gStraight[8] = {};
+Circuit gStraightCircuit{gStraight, 8, 30, 0};
+
+/// The same table turning one way, and then the other.
+Segment gRight[8] = {{24, 0}, {24, 0}, {24, 0}, {24, 0}, {24, 0}, {24, 0}, {24, 0}, {24, 0}};
+Circuit gRightCircuit{gRight, 8, 30, 0};
+
+Segment gLeft[8] = {{-24, 0}, {-24, 0}, {-24, 0}, {-24, 0},
+                    {-24, 0}, {-24, 0}, {-24, 0}, {-24, 0}};
+Circuit gLeftCircuit{gLeft, 8, 30, 0};
+
+road::Projection makeProjection() {
+    road::Projection projection;
+    projection.build(kWidth, kHeight);
+    return projection;
+}
+
+struct Recorder {
+    int width = kWidth;
+    int height = kHeight;
+    int spans = 0;
+    int verticalEscapes = 0;
+    std::vector<std::uint8_t> covered;
+
+    explicit Recorder(int w, int h)
+        : width(w), height(h), covered(static_cast<std::size_t>(w) * h, 0) {}
+
+    void span(int x, int y, int w, palette::Rgb) {
+        ++spans;
+        if (y < 0 || y >= height) {
+            ++verticalEscapes;
+            return;
+        }
+        if (x < 0) {
+            w += x;
+            x = 0;
+        }
+        if (x + w > width) {
+            w = width - x;
+        }
+        for (int i = 0; i < w; ++i) {
+            covered[static_cast<std::size_t>(y) * width + x + i] = 1;
+        }
+    }
+
+    void fill(int x, int y, int w, int h, palette::Rgb colour) {
+        for (int row = 0; row < h; ++row) {
+            span(x, y + row, w, colour);
+        }
+    }
+};
+
+} // namespace
+
+void setUp(void) {}
+void tearDown(void) {}
+
+void test_generated_circuits_close(void) {
+    TEST_ASSERT_TRUE(circuits::kCount > 0);
+    for (int c = 0; c < circuits::kCount; ++c) {
+        const Circuit& circuit = circuits::kCircuits[c];
+        TEST_ASSERT_NOT_NULL(circuit.segments);
+        TEST_ASSERT_TRUE(circuit.count >= 8);
+        TEST_ASSERT_EQUAL_UINT16(0, static_cast<std::uint16_t>(circuit.count & (circuit.count - 1)));
+
+        std::int32_t total = 0;
+        std::int32_t turning = 0;
+        for (int i = 0; i < circuit.count; ++i) {
+            total += circuit.segments[i].curve;
+            if (circuit.segments[i].curve != 0) {
+                ++turning;
+            }
+            TEST_ASSERT_EQUAL_INT8(0, circuit.segments[i].hill);
+        }
+        // A lap that does not sum to a full circle is a lap that does not close.
+        // Clockwise circuits close on the negative total, which is the same loop.
+        TEST_ASSERT_EQUAL_INT32(kLapTurnUnits, total < 0 ? -total : total);
+        TEST_ASSERT_TRUE(turning > 0);
+    }
+}
+
+void test_segment_lookup_wraps_by_mask(void) {
+    const Circuit& circuit = gStraightCircuit;
+    TEST_ASSERT_EQUAL_UINT16(7, maskOf(circuit));
+    TEST_ASSERT_EQUAL_PTR(&circuit.segments[3], &segmentAt(circuit, 3));
+    TEST_ASSERT_EQUAL_PTR(&circuit.segments[3], &segmentAt(circuit, 11));
+    TEST_ASSERT_EQUAL_PTR(&circuit.segments[3], &segmentAt(circuit, 3 + 8 * 97));
+}
+
+void test_projection_covers_the_band(void) {
+    const road::Projection projection = makeProjection();
+    TEST_ASSERT_EQUAL_INT(kHeight * road::kHorizonPercent / 100, projection.horizon);
+    TEST_ASSERT_EQUAL_INT(kHeight - projection.horizon, projection.rows);
+    TEST_ASSERT_EQUAL_INT(kWidth / 2, projection.centreX);
+    TEST_ASSERT_EQUAL_INT(kWidth * road::kRoadHalfPercent / 100,
+                          projection.halfWidth(projection.rows - 1));
+
+    for (int i = 0; i < projection.rows; ++i) {
+        TEST_ASSERT_TRUE(projection.halfWidth(i) >= 1);
+        TEST_ASSERT_TRUE(projection.distanceQ6[i] > 0);
+        if (i > 0) {
+            // Narrower and farther away, row by row, up to the horizon.
+            TEST_ASSERT_TRUE(projection.halfWidth(i) >= projection.halfWidth(i - 1));
+            TEST_ASSERT_TRUE(projection.distanceQ6[i] <= projection.distanceQ6[i - 1]);
+        }
+    }
+    // The nearest row is the nearest the camera ever gets: two segments.
+    TEST_ASSERT_TRUE(projection.distanceQ6[projection.rows - 1] >= 128);
+    TEST_ASSERT_TRUE(projection.distanceQ6[0] > projection.distanceQ6[projection.rows - 1]);
+}
+
+void test_straight_road_stays_centred(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+    camera.zQ8 = 3u << 8;
+
+    int rows = 0;
+    const road::WalkResult result = road::walk(projection, gStraightCircuit, camera, [&](const road::Row& row) {
+        ++rows;
+        TEST_ASSERT_TRUE(row.y >= projection.horizon);
+        TEST_ASSERT_TRUE(row.y < kHeight);
+        TEST_ASSERT_EQUAL_INT(projection.centreX, row.centre);
+        TEST_ASSERT_EQUAL_INT(projection.halfWidth(row.y - projection.horizon), row.halfWidth);
+        TEST_ASSERT_TRUE(row.kerb >= 1);
+        TEST_ASSERT_TRUE(row.kerb <= row.halfWidth);
+        TEST_ASSERT_EQUAL_INT(row.left(), row.centre - row.halfWidth);
+        TEST_ASSERT_EQUAL_INT(row.right(), row.centre + row.halfWidth);
+        TEST_ASSERT_TRUE(row.left() < row.right());
+    });
+
+    TEST_ASSERT_EQUAL_INT(projection.rows, rows);
+    TEST_ASSERT_EQUAL_INT(0, result.farBend);
+}
+
+void test_bend_follows_the_curve_sign(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    road::WalkResult right = road::walk(projection, gRightCircuit, camera, [](const road::Row&) {});
+    road::WalkResult left = road::walk(projection, gLeftCircuit, camera, [](const road::Row&) {});
+    road::WalkResult straight = road::walk(projection, gStraightCircuit, camera, [](const road::Row&) {});
+
+    TEST_ASSERT_TRUE(right.farBend > 0);
+    TEST_ASSERT_TRUE(left.farBend < 0);
+    TEST_ASSERT_EQUAL_INT(right.farBend, -left.farBend);
+    TEST_ASSERT_EQUAL_INT(0, straight.farBend);
+}
+
+void test_bend_grows_with_distance(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    std::vector<int> bend(static_cast<std::size_t>(projection.rows), 0);
+    road::walk(projection, gRightCircuit, camera, [&](const road::Row& row) {
+        bend[static_cast<std::size_t>(row.y - projection.horizon)] = row.centre - projection.centreX;
+    });
+
+    // Index 0 is the farthest row and the last index is the road under the
+    // camera: the bend builds towards the horizon and never turns back on
+    // itself on a constant curve.
+    TEST_ASSERT_EQUAL_INT(0, bend[static_cast<std::size_t>(projection.rows - 1)]);
+    for (int i = 1; i < projection.rows; ++i) {
+        TEST_ASSERT_TRUE(bend[static_cast<std::size_t>(i)] <= bend[static_cast<std::size_t>(i - 1)]);
+    }
+    TEST_ASSERT_TRUE(bend[0] > 0);
+}
+
+void test_player_offset_moves_the_road(void) {
+    const road::Projection projection = makeProjection();
+
+    road::Camera rightEdge;
+    rightEdge.xQ8 = 256;
+    road::walk(projection, gStraightCircuit, rightEdge, [&](const road::Row& row) {
+        // Moving right pushes the road left by exactly the half width.
+        TEST_ASSERT_EQUAL_INT(projection.centreX - row.halfWidth, row.centre);
+    });
+
+    road::Camera leftEdge;
+    leftEdge.xQ8 = -256;
+    road::walk(projection, gStraightCircuit, leftEdge, [&](const road::Row& row) {
+        TEST_ASSERT_EQUAL_INT(projection.centreX + row.halfWidth, row.centre);
+    });
+
+    road::Camera halfway;
+    halfway.xQ8 = 128;
+    road::walk(projection, gStraightCircuit, halfway, [&](const road::Row& row) {
+        TEST_ASSERT_EQUAL_INT(projection.centreX - row.halfWidth / 2, row.centre);
+    });
+}
+
+void test_every_circuit_stays_in_its_band(void) {
+    const road::Projection projection = makeProjection();
+    for (int c = 0; c < circuits::kCount; ++c) {
+        for (int lateral = -256; lateral <= 256; lateral += 256) {
+            road::Camera camera;
+            camera.xQ8 = lateral;
+            camera.zQ8 = static_cast<std::uint32_t>(c * 64) << 8;
+            road::walk(projection, circuits::kCircuits[c], camera, [&](const road::Row& row) {
+                TEST_ASSERT_TRUE(row.y >= projection.horizon);
+                TEST_ASSERT_TRUE(row.y < kHeight);
+                TEST_ASSERT_TRUE(row.halfWidth >= 1);
+                TEST_ASSERT_TRUE(row.kerb >= 1);
+                TEST_ASSERT_TRUE(row.kerb <= row.halfWidth);
+                TEST_ASSERT_TRUE(row.left() < row.right());
+                TEST_ASSERT_TRUE(row.segment < circuits::kCircuits[c].count);
+            });
+        }
+    }
+}
+
+void test_dashes_follow_the_segment_index(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+
+    bool sawDash = false;
+    bool sawGap = false;
+    std::int32_t dashBySegment[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+
+    road::walk(projection, gStraightCircuit, camera, [&](const road::Row& row) {
+        const bool dashed = row.dash > 0;
+        if (dashed) {
+            sawDash = true;
+        } else {
+            sawGap = true;
+        }
+        // Rows of one segment agree on whether the dash is painted, or it would
+        // flicker along its length. Its width still follows the row's scale.
+        const std::int32_t dashedFlag = dashed ? 1 : 0;
+        if (dashBySegment[row.segment] < 0) {
+            dashBySegment[row.segment] = dashedFlag;
+        } else {
+            TEST_ASSERT_EQUAL_INT32(dashBySegment[row.segment], dashedFlag);
+        }
+    });
+
+    TEST_ASSERT_TRUE(sawDash);
+    TEST_ASSERT_TRUE(sawGap);
+}
+
+void test_paint_covers_the_frame_and_never_escapes_it(void) {
+    const road::Projection projection = makeProjection();
+
+    for (int c = 0; c < circuits::kCount; ++c) {
+        Recorder recorder(kWidth, kHeight);
+        road::Camera camera;
+        camera.zQ8 = 40u << 8;
+        camera.xQ8 = 96;
+
+        road::paint(recorder, projection, circuits::kCircuits[c], camera, kWidth);
+
+        // Four spans per row at most, and every row is painted at least once.
+        TEST_ASSERT_TRUE(recorder.spans >= projection.rows);
+        TEST_ASSERT_EQUAL_INT(0, recorder.verticalEscapes);
+        // Every row is a whole band: sky above the horizon, road below it.
+        int holes = 0;
+        for (std::size_t i = 0; i < recorder.covered.size(); ++i) {
+            if (recorder.covered[i] == 0) {
+                ++holes;
+            }
+        }
+        TEST_ASSERT_EQUAL_INT(0, holes);
+    }
+}
+
+int main(void) {
+    UNITY_BEGIN();
+
+    RUN_TEST(test_generated_circuits_close);
+    RUN_TEST(test_segment_lookup_wraps_by_mask);
+    RUN_TEST(test_projection_covers_the_band);
+    RUN_TEST(test_straight_road_stays_centred);
+    RUN_TEST(test_bend_follows_the_curve_sign);
+    RUN_TEST(test_bend_grows_with_distance);
+    RUN_TEST(test_player_offset_moves_the_road);
+    RUN_TEST(test_every_circuit_stays_in_its_band);
+    RUN_TEST(test_dashes_follow_the_segment_index);
+    RUN_TEST(test_paint_covers_the_frame_and_never_escapes_it);
+
+    return UNITY_END();
+}
