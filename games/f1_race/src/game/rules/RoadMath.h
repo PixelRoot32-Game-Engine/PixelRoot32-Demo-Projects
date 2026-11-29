@@ -39,10 +39,14 @@ constexpr int kHorizonPercent = 35;
 
 /// Road half width at the bottom row, as a share of the frame's width.
 ///
-/// More than half, so the tarmac runs off both sides of the nearest rows and
-/// the grass only appears as the road narrows -- which is what the cabinet did
-/// and what makes the near half of the frame read as speed rather than scenery.
-constexpr int kRoadHalfPercent = 55;
+/// Below half, so the nearest rows leave a verge of grass and a kerb either side
+/// of the car. The cabinet's tarmac is wide, but it stops short of the frame:
+/// with the road running off both edges there is no edge to line the car up
+/// against, and steering reads as the car sliding over nothing. 42 % leaves
+/// 20 px of grass per side on a 240-px canvas with the tarmac still filling the
+/// middle 83 %, and it keeps the car's outer edge visible when it reaches the
+/// kerb.
+constexpr int kRoadHalfPercent = 42;
 
 /// Distance of the bottom row from the camera, in world units.
 constexpr int kNearestDistance = 400;
