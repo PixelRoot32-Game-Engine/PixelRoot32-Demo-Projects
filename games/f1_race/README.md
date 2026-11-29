@@ -148,7 +148,11 @@ clock.
   speed, the clock and the score all fit a 240-px frame without touching each
   other — and that the band stays above the horizon. The wider canvas gets the
   extra pixels as gap, because the right cluster is placed from the frame's
-  right edge.
+  right edge. The drawing itself is a template over a surface
+  ([`HudPainter.h`](src/game/render/HudPainter.h)), which is why the suite can
+  record the band's commands and assert them, and why
+  `tools/preview_road.cpp` can paint the same band to a bitmap — the demo, the
+  test and the preview all run one painter.
 - **The car is a sprite in the engine's format.** Three 24×16 4bpp frames (a
   straight one and its mirror for the turn) packed by
   [`tools/art_car.py`](tools/art_car.py) from ASCII art that is the actual
@@ -164,6 +168,13 @@ clock.
   120 fps, checks that a held pedal is a second of thrust rather than a frame of
   it, and drives the car into both kerbs to prove its column stays on the
   tarmac.
+- **The pad is read once, and the seam is guarded.** `controls::readPad` maps six
+  button indices to the levels the rules take, so the demo has exactly one line
+  that decides *how* a button is read. That line cannot be tested — the engine's
+  `isButtonDown` and `isButtonPressed` have the same signature, so no type can
+  tell them apart — so `test_drive` reads the scene's source and fails if a
+  driving control is queried with the edge call, or if the pad is read anywhere
+  but once. A one-frame pedal is now a red suite, not a car at 0 km/h.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
@@ -186,12 +197,14 @@ src/
 │   │   ├── RoadView.h        sky, ridges, tarmac, kerbs, dashes
 │   │   ├── Gears.h           LOW and HI: pull, ceilings, drag, edge-triggered shifts
 │   │   ├── Race.h            clock, laps and score
-│   │   └── Drive.h           the loop: pad levels → gearbox → lap → car column
+│   │   ├── Drive.h           the loop: pad levels → gearbox → lap → car column
+│   │   └── Controls.h        button indices and the one pad read
 │   ├── render/
 │   │   ├── DirectSurface.h   the raw-pixel sink the road writes into
 │   │   ├── RoadRenderer.*    the road's path to the framebuffer
 │   │   ├── HudLayout.h       the band's geometry, proved by static_assert
-│   │   └── Hud.*             the band: tach, gear, speed, clock, score
+│   │   ├── HudPainter.h      the band's drawing, surface-agnostic
+│   │   └── Hud.*             the engine adapter: Renderer → the band
 │   └── scenes/               RaceScene — reads the pad and draws; the rules are in rules/
 tools/
 ├── generate_circuits.py      emits generated/circuits.h; refuses a lap that does not close
@@ -200,8 +213,8 @@ tools/
 test/
 ├── test_palette/             RGB332 exactness and packing
 ├── test_road/                closure, projection, bend, frame coverage, car column
-├── test_race/                gearbox, clock and laps, HUD geometry
-└── test_drive/               the driving loop: pad → gears → lap → camera
+├── test_race/                gearbox, clock and laps, band geometry and commands
+└── test_drive/               the driving loop, the pad seam and its guard
 ```
 
 ## Build
@@ -235,6 +248,21 @@ picks the steering frame, so the preview shows the same car the demo would blit
 in that state. It prints the far bend — the number that says whether the
 projection is doing anything at all — and where the car landed relative to the
 road's edge.
+
+The HUD band is painted by `hud::paint`, the same function the scene calls, so
+the tool shows the band's real geometry at the real columns. Give it a state to
+look at:
+
+```bash
+/tmp/preview_road --kmh 137 --gear hi --time 33 --score 420 -o /tmp/hud.bmp
+/tmp/preview_road --state timeout --time 0 --score 900 -o /tmp/out.bmp
+```
+
+`--kmh`, `--gear low|hi`, `--time`, `--score` and `--state
+running|timeout|finish` set the readouts, and `--no-hud` leaves the band out.
+The glyphs are a 5x7 face owned by the tool — pulling the engine's font in would
+drag SDL and the Arduino shim behind it — so the letterforms are the tool's,
+while the cells, the advances and every position are the demo's.
 
 ## Profiling (native)
 
