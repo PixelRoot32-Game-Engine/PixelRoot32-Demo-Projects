@@ -113,27 +113,37 @@ void paintDigit(Target& target, int x, int y, int digit, Ink ink) {
     const std::uint8_t mask = kMasks[digit % 10];
     const auto on = [&](int bit) { return (mask & (0x40u >> bit)) != 0; };
 
-    constexpr int kThick = 2;
+    // A seven-segment "1" is the right-hand stroke alone, which reads as the
+    // neighbour's left edge at this size; the original centres it, so this does
+    // too.
+    if (digit % 10 == 1) {
+        target.rect(x + 3, y, 2, kSpeedDigitHeight, ink);
+        return;
+    }
+
+    // One-pixel strokes: at eight pixels wide and sixteen tall a two-pixel
+    // stroke closes the counters and the digit reads as a block. This is the
+    // weight the original's own readout tiles use.
     if (on(0)) {
-        target.rect(x + 2, y, 4, kThick, ink);
+        target.rect(x + 1, y, 6, 1, ink);
     }
     if (on(1)) {
-        target.rect(x + 6, y + 2, kThick, 5, ink);
+        target.rect(x + 7, y + 1, 1, 6, ink);
     }
     if (on(2)) {
-        target.rect(x + 6, y + 10, kThick, 4, ink);
+        target.rect(x + 7, y + 9, 1, 6, ink);
     }
     if (on(3)) {
-        target.rect(x + 2, y + 14, 4, kThick, ink);
+        target.rect(x + 1, y + 15, 6, 1, ink);
     }
     if (on(4)) {
-        target.rect(x, y + 10, kThick, 4, ink);
+        target.rect(x, y + 9, 1, 6, ink);
     }
     if (on(5)) {
-        target.rect(x, y + 2, kThick, 5, ink);
+        target.rect(x, y + 1, 1, 6, ink);
     }
     if (on(6)) {
-        target.rect(x + 2, y + 7, 4, kThick, ink);
+        target.rect(x + 1, y + 7, 6, 1, ink);
     }
 }
 

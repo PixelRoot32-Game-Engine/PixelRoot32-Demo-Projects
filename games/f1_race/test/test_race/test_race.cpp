@@ -1112,7 +1112,7 @@ void test_hud_speed_digits_are_two_tiles_tall_and_right_aligned(void) {
     // three tiles lands.
     int tops = 0;
     for (const RecordingTarget::Rect& rect : target.rects) {
-        if (rect.y == hud::kSpeedY && rect.h == 2 && rect.w == 4 &&
+        if (rect.y == hud::kSpeedY && rect.h == 1 && rect.w == 6 &&
             rect.ink == hud::Ink::Orange) {
             TEST_ASSERT_TRUE(rect.x >= hud::kSpeedRight - hud::kSpeedDigits * hud::kSpeedDigitWidth);
             TEST_ASSERT_TRUE(rect.x < hud::kSpeedRight);
@@ -1122,9 +1122,9 @@ void test_hud_speed_digits_are_two_tiles_tall_and_right_aligned(void) {
     TEST_ASSERT_EQUAL_INT(hud::kSpeedDigits, tops);
     // Two tiles tall, measured on the segment extremes: the top row and the
     // bottom one are both drawn for a digit that has them.
-    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 2, hud::kSpeedY) != nullptr);
-    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 2,
-                              hud::kSpeedY + hud::kSpeedDigitHeight - 2) != nullptr);
+    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 1, hud::kSpeedY) != nullptr);
+    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 1,
+                              hud::kSpeedY + hud::kSpeedDigitHeight - 1) != nullptr);
 }
 
 void test_hud_gear_tower_lights_the_gear_in_use(void) {
