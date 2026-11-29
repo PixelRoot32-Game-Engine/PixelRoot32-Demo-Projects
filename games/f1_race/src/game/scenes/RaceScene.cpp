@@ -8,6 +8,7 @@
 #include "game/assets/Car.h"
 #include "game/rules/Controls.h"
 #include "game/rules/Palette.h"
+#include "game/rules/RoadTraffic.h"
 #include "generated/circuits.h"
 #include "generated/car.h"
 
@@ -37,8 +38,8 @@ constexpr int kSwatchGap = 4;
 constexpr int kSwatchColumns = 4;
 
 constexpr const char* kRoleNames[palette::kRoleCount] = {
-    "SKY",  "GRASS", "ASPHALT", "KERB",   "CENTRE", "INK",
-    "CAR",  "AMBER", "BLUE",    "HILLFAR", "HILLNEAR",
+    "SKY",   "GRASS",  "ASPHALT", "KERB",     "CENTRE", "INK",
+    "CAR",   "AMBER",  "BLUE",    "GREEN",    "HILLFAR", "HILLNEAR",
 };
 
 } // namespace
@@ -110,7 +111,12 @@ void RaceScene::draw(gfx::Renderer& renderer) {
 
     // The camera is just where the car is on the lap: the road itself never
     // slides, the car moves across it.
-    road_.draw(*circuit_, road::Camera{drive_.zQ8});
+    const road::Camera camera{drive_.zQ8};
+    road_.draw(*circuit_, camera);
+
+    // Traffic goes on the road it belongs to -- same painter, same rows, same
+    // bend -- and under the car, which is drawn through the renderer afterwards.
+    road::paintRivals(road_.surface(), road_.projection(), *circuit_, camera, drive_.traffic);
 
 #if defined(PLATFORM_NATIVE)
     drawMsAccum_ +=
@@ -149,6 +155,13 @@ void RaceScene::drawCar(gfx::Renderer& renderer) {
                                   generated::kCarWidth / 2, drive_.carXQ8);
     const int y = renderer.getLogicalHeight() - generated::kCarHeight - kCarFootingPx;
 
+    // A car that has just hit something is not a car: it is a burst of squares
+    // at the same place, which is all the original showed for three frames.
+    if (drive_.crash.state() == CrashState::Blast) {
+        drawBlast(renderer, x, y);
+        return;
+    }
+
     const assets::Sprite4bpp* frame = &assets::kCarCentre;
     if (drive_.steer < 0) {
         frame = &assets::kCarLeft;
@@ -156,6 +169,22 @@ void RaceScene::drawCar(gfx::Renderer& renderer) {
         frame = &assets::kCarRight;
     }
     renderer.drawSprite(*frame, x, y);
+}
+
+void RaceScene::drawBlast(gfx::Renderer& renderer, int carX, int carY) {
+    // Three frames that grow and resolve: outer burst, the car's colour, and on
+    // the last frame a white core. No asset, and nothing to keep in step with
+    // the art tool.
+    const int frame = drive_.crash.frame();
+    const int size = 14 + frame * 6;
+    const int x = carX + generated::kCarWidth / 2 - size / 2;
+    const int y = carY + generated::kCarHeight / 2 - size / 2;
+
+    renderer.drawFilledRectangle(x, y, size, size, Color::Yellow);
+    renderer.drawFilledRectangle(x + size / 4, y + size / 4, size / 2, size / 2, Color::Red);
+    if (frame == Crash::kBlastFrames - 1) {
+        renderer.drawFilledRectangle(x + size / 3, y + size / 3, size / 3, size / 3, Color::White);
+    }
 }
 
 void RaceScene::drawProbe(gfx::Renderer& renderer) {

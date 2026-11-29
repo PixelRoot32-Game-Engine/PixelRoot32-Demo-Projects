@@ -30,6 +30,13 @@
  *   --kmh 137 --gear hi --time 33 --score 420 --state running|timeout|finish
  *   --no-hud
  *
+ * Since F4 the traffic is here too, painted by `road::paintRivals` -- the same
+ * walk and the same billboards the panel gets, so a rival that reads wrong at
+ * 24 pixels reads wrong here first.
+ *
+ *   --rivals N | --no-rivals   override the circuit's own field
+ *   --seed N                   lay the field out from another seed
+ *
  * The BMP header is written with host integers, so the tool is little-endian
  * only -- it is a development aid, not a shipped asset path.
  */
@@ -44,7 +51,9 @@
 #include "game/rules/Circuit.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
+#include "game/rules/RoadTraffic.h"
 #include "game/rules/RoadView.h"
+#include "game/rules/Traffic.h"
 #include "generated/car.h"
 #include "generated/circuits.h"
 
@@ -275,6 +284,9 @@ int main(int argc, char** argv) {
     int score = 420;
     const char* stateName = "running";
     bool drawHud = true;
+    int rivalCount = -1;                        // -1: the circuit's own traffic
+    std::uint32_t seed = f1::Traffic::kSeed;
+    bool drawRivals = true;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -305,6 +317,12 @@ int main(int argc, char** argv) {
             stateName = argv[++i];
         } else if (arg == "--no-hud") {
             drawHud = false;
+        } else if (arg == "--rivals" && hasNext) {
+            rivalCount = std::atoi(argv[++i]);
+        } else if (arg == "--no-rivals") {
+            drawRivals = false;
+        } else if (arg == "--seed" && hasNext) {
+            seed = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 0));
         } else if (arg == "--size" && hasNext) {
             const char* spec = argv[++i];
             width = std::atoi(spec);
@@ -338,6 +356,15 @@ int main(int argc, char** argv) {
     const f1::Circuit& circuit = f1::circuits::kCircuits[circuitIndex];
     const f1::road::WalkResult result =
         f1::road::paint(canvas, projection, circuit, camera, width, height);
+
+    // The field the demo would have when it starts: the circuit's own count at
+    // the opening spacing, before any of it has been recycled.
+    f1::Traffic field;
+    const int wanted = rivalCount >= 0 ? rivalCount : static_cast<int>(circuit.traffic);
+    if (drawRivals) {
+        field.start(static_cast<std::uint8_t>(wanted), seed);
+        f1::road::paintRivals(canvas, projection, circuit, camera, field);
+    }
 
     const std::uint8_t* frame = f1::generated::kCarCentre;
     if (std::strcmp(frameName, "left") == 0) {
@@ -417,6 +444,16 @@ int main(int argc, char** argv) {
     std::printf("far bend %d px; centre far/middle/near: %d/%d/%d\n", result.farBend, centreTop,
                 centreMiddle, centreBottom);
     std::printf("car %s frame at %d,%d for x=%d/256\n", frameName, carX, carY, lateral);
+    if (drawRivals) {
+        std::printf("rivals %d of seed 0x%08X:", field.count(),
+                    static_cast<unsigned>(seed));
+        for (int i = 0; i < field.count(); ++i) {
+            std::printf(" +%d@x%d", field.rival(i).aheadQ8 >> 8, field.rival(i).xQ8);
+        }
+        std::printf("\n");
+    } else {
+        std::printf("rivals skipped\n");
+    }
     std::printf("hud %s: %s %d km/h, %d s left, lap %d, score %u, state %s\n",
                 drawHud ? "painted" : "skipped", highGear ? "HI" : "LOW", gears.kmh(),
                 race.secondsLeft(), static_cast<int>(race.lap), race.score(), stateName);

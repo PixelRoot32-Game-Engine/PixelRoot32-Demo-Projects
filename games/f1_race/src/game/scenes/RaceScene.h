@@ -46,6 +46,9 @@ private:
     /// Draws the car at its place across the road, leaning into the steering.
     void drawCar(pixelroot32::graphics::Renderer& renderer);
 
+    /// Draws the three frames of the explosion where the car was.
+    void drawBlast(pixelroot32::graphics::Renderer& renderer, int carX, int carY);
+
     /// F1's colour probe, kept on Select: it re-checks the contract on a board.
     void drawProbe(pixelroot32::graphics::Renderer& renderer);
 

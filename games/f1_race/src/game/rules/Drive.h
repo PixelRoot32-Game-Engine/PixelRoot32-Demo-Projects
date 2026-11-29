@@ -10,14 +10,20 @@
  * The loop is not really about the screen. Given where the pad is and how long
  * the frame was, what is the car's speed, where is it on the lap and where does
  * it sit across the road? That is a function of integers, and it is here.
+ *
+ * F4 adds the three ways the road can disagree with the driver, and all three
+ * are in the same integer frame: the corner pushes the car outwards, the verge
+ * takes speed away, and a rival in the way stops it altogether.
  */
 #pragma once
 
 #include <cstdint>
 
 #include "game/rules/Circuit.h"
+#include "game/rules/Crash.h"
 #include "game/rules/Gears.h"
 #include "game/rules/Race.h"
+#include "game/rules/Traffic.h"
 
 namespace f1 {
 
@@ -46,35 +52,112 @@ struct Drive {
     /// press: holding a direction is what moves the car.
     static constexpr std::int32_t kSteerQ8 = 640;
 
-    /// The car's lateral range: -256 is the left edge of the tarmac, 256 the
-    /// right one.
+    /// The kerb: the car's outer edge is exactly at the tarmac's edge here.
     static constexpr std::int32_t kMaxLateralQ8 = 256;
+
+    /**
+     * @brief How far past the kerb the car can be pushed.
+     *
+     * The cabinet let the car put two wheels on the grass without ending the
+     * race, and that is what makes the verge a decision: holding the wheel is
+     * faster than feathering it, until the grass takes the speed away. The
+     * number is set so the car is still fully inside a 240-px frame at the far
+     * end of it.
+     */
+    static constexpr std::int32_t kVergeLimitQ8 = 300;
+
+    /// @brief Speed the grass takes away, per second, while off the tarmac.
+    ///
+    /// Half of LOW's pull, so a car on the grass still moves but cannot hold its
+    /// speed: the mistake costs momentum before it costs a race.
+    static constexpr std::int32_t kVergeDragQ8 = 5 << 8;
+
+    /**
+     * @brief Pull of a corner, as a divisor of `curve * speed`.
+     *
+     * The physical frame is a lateral acceleration of `speed^2 * curvature`,
+     * which at low speed is nothing and at the top of HI is a handful of pixels
+     * a frame. This constant is that behaviour compressed into one division:
+     * with a 43-unit corner (the generated circuit's hairpins) the car drifts
+     * about 1.5 units per frame at LOW's ceiling and 3 at HI's, against 10 units
+     * per frame of steering. That ratio is the point -- the wheel wins, but a
+     * corner at full speed has to be paid for.
+     */
+    static constexpr std::int32_t kSkidDivisor = 1024;
+
+    /// One whole lateral unit of drift, in the accumulator's scale: the divisor
+    /// times milliseconds, so the product below can be added up exactly.
+    static constexpr std::int32_t kSkidStep = kSkidDivisor * 1000;
 
     /// @brief A standing start in LOW, clock full, car on the centreline.
     void start(const Circuit& circuit) {
         gears.reset();
         race.start(circuit);
+        traffic.start(circuit.traffic, kTrafficSeed ^ static_cast<std::uint32_t>(circuit.count));
+        crash.clear();
         zQ8 = 0;
         carXQ8 = 0;
         steer = 0;
+        skidAccum = 0;
     }
 
     /**
-     * @brief One frame: the wheel, the pedals, the lap, the clock.
+     * @brief One frame: the wheel, the pedals, the lap, the clock, the traffic.
      *
      * Order matters and is the same one the scene used: the wheel moves the car
      * across the road, the gearbox turns the pedals into a speed, the race banks
      * the distance the speed bought, and only then does the lap counter get a
-     * chance to cross the line.
+     * chance to cross the line. Traffic closes in on the camera after the car has
+     * moved, so a hit is decided against the position the frame ended in.
      */
     void step(const PadState& pad, std::int32_t dtMs, const Circuit& circuit) {
+        if (dtMs <= 0) {
+            return;
+        }
+
+        // A crash takes the car out of the driver's hands. No steering, no
+        // pedals, no distance; the clock keeps running -- the penalty was paid at
+        // impact -- and the rivals keep going, which is what makes a crash a
+        // place where time is lost rather than a place where the world stops.
+        if (crash.active()) {
+            steer = 0;
+            gears.halt();
+            traffic.step(dtMs, 0);
+            race.advance(dtMs, 0);
+            crash.step(dtMs);
+            if (!crash.active()) {
+                // Back on the centreline, from a standstill: the car reappears
+                // where the road is, not where it crashed.
+                carXQ8 = 0;
+            }
+            return;
+        }
+
         steer = (pad.right ? 1 : 0) - (pad.left ? 1 : 0);
         carXQ8 += steer * kSteerQ8 * dtMs / 1000;
-        if (carXQ8 > kMaxLateralQ8) {
-            carXQ8 = kMaxLateralQ8;
+
+        // The corner pushes the car towards the outside, in proportion to the
+        // speed it is carrying: at a standstill this is exactly zero, which is
+        // the rule that is easy to lose and impossible to see in a test that only
+        // drives straight. The product is accumulated rather than divided every
+        // frame: a drift of 0.4 units a frame is real, and rounding it into an
+        // integer position would erase it sixty times a second.
+        const std::int32_t curve = segmentAt(circuit, zQ8 >> 8).curve;
+        skidAccum += curve * gears.speedQ8() * dtMs;
+        while (skidAccum >= kSkidStep) {
+            carXQ8 -= 1;
+            skidAccum -= kSkidStep;
         }
-        if (carXQ8 < -kMaxLateralQ8) {
-            carXQ8 = -kMaxLateralQ8;
+        while (skidAccum <= -kSkidStep) {
+            carXQ8 += 1;
+            skidAccum += kSkidStep;
+        }
+
+        if (carXQ8 > kVergeLimitQ8) {
+            carXQ8 = kVergeLimitQ8;
+        }
+        if (carXQ8 < -kVergeLimitQ8) {
+            carXQ8 = -kVergeLimitQ8;
         }
 
         // A stopped clock stops the car where it is: the pedals do nothing, the
@@ -92,28 +175,52 @@ struct Drive {
             gears.step(request, dtMs);
         }
 
+        // Two wheels on the grass: the verge takes speed away after the pedals
+        // have had their say, so holding the throttle on the grass is a losing
+        // trade rather than a shortcut.
+        if (carXQ8 > kMaxLateralQ8 || carXQ8 < -kMaxLateralQ8) {
+            gears.slow(kVergeDragQ8 * dtMs / 1000);
+        }
+
         const std::int32_t travelledQ8 = gears.speedQ8() * dtMs / 1000;
         race.advance(dtMs, travelledQ8);
 
         const std::uint32_t lapQ8 = static_cast<std::uint32_t>(circuit.count) << 8;
-        if (travelledQ8 <= 0 || lapQ8 == 0) {
-            return;
+        if (travelledQ8 > 0 && lapQ8 != 0) {
+            zQ8 += static_cast<std::uint32_t>(travelledQ8);
+            while (zQ8 >= lapQ8) {
+                zQ8 -= lapQ8;
+                // Nothing else happens on the line: the car keeps its speed and
+                // the next lap starts from the same place.
+                race.crossLine(circuit);
+            }
         }
 
-        zQ8 += static_cast<std::uint32_t>(travelledQ8);
-        while (zQ8 >= lapQ8) {
-            zQ8 -= lapQ8;
-            // Nothing else happens on the line: the car keeps its speed and the
-            // next lap starts from the same place.
-            race.crossLine(circuit);
+        traffic.step(dtMs, gears.speedQ8());
+
+        // A collision is decided once, against where the frame left the car, and
+        // only while there is a race to lose: crossing a rival after the clock
+        // died is not a crash, it is a car parked in traffic.
+        if (race.state == RaceState::Running && traffic.hit(carXQ8) >= 0) {
+            crash.start();
+            race.penalise(Crash::kPenaltyMs);
+            gears.halt();
         }
     }
 
     GearBox gears;
     Race race;
+    Traffic traffic;
+    Crash crash;
     std::uint32_t zQ8 = 0;      ///< Position along the lap, Q8 segments.
-    std::int32_t carXQ8 = 0;    ///< -256 left edge, 0 centre, 256 right edge.
+    std::int32_t carXQ8 = 0;    ///< -256 kerb, 0 centre, 256 kerb, past it to the grass.
     int steer = 0;              ///< -1, 0 or 1: which way the wheel is turned.
+    std::int32_t skidAccum = 0; ///< Sub-unit remainder of the corner's push.
+
+    /// The field is laid out from this, mixed with the circuit's length, so two
+    /// races on the same circuit see the same traffic and a different circuit is
+    /// a different field.
+    static constexpr std::uint32_t kTrafficSeed = 0x5F3759DFu;
 };
 
 } // namespace f1

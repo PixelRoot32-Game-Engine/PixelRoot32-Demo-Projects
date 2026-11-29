@@ -126,17 +126,25 @@ struct Camera {
 };
 
 /**
- * @brief Left column of the car for a lateral position across the road.
+ * @brief Left column of an object for a lateral position across the road.
  *
  * `xQ8` is -256 at the left edge, 0 in the centre and 256 at the right edge,
- * spread over the road's bottom half width minus the car's own half width: the
- * car's outer edge stops at the road's edge instead of hanging over the grass,
- * which is what makes the offset readable as "on the tarmac" or "off it".
+ * spread over the road's half width at that row minus the object's own half
+ * width: the object's outer edge stops at the road's edge instead of hanging
+ * over the grass, which is what makes the offset readable as "on the tarmac" or
+ * "off it". Used for the player's car at the nearest row and for every rival at
+ * its own, so both follow the same mapping.
+ */
+inline int laneColumn(int centre, int halfWidth, int halfObject, std::int32_t xQ8) {
+    const int travel = halfWidth > halfObject ? halfWidth - halfObject : 0;
+    return centre - halfObject + ((xQ8 * travel) >> 8);
+}
+
+/**
+ * @brief Left column of the player's car, which sits on the nearest road row.
  */
 inline int carColumn(int centreX, int halfBottom, int carHalfWidth, std::int32_t xQ8) {
-    const int travel = halfBottom - carHalfWidth;
-    const int offset = (xQ8 * travel) >> 8;
-    return centreX - carHalfWidth + offset;
+    return laneColumn(centreX, halfBottom, carHalfWidth, xQ8);
 }
 
 /// Everything one screen row of road needs, already in pixels.

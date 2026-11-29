@@ -15,16 +15,19 @@
 
 **A rear-view Formula 1 arcade racer on a 240×240 panel, where the circuit is a
 table of curvatures rather than a map.** The same segment vector draws the
-asphalt in perspective, and will place the traffic, decide the collisions and
-plot the minimap: circuits of two bytes per segment, no tilemap, no texture, no
-asset file.
+asphalt in perspective, places the traffic and decides the collisions; the
+minimap will be the same table again. Circuits of two bytes per segment, no
+tilemap, no texture, no asset file.
 
-**This repository state is phase F3.** The car is on the road: two gears to
-work, a clock per lap and a score that is simply how far the clock let you get,
-under a HUD whose geometry is proved at compile time. The road itself is F2's —
-three circuits, a projection built one screen row at a time, tarmac written as
-raw spans — and the car is a 4bpp sprite drawn through the engine's renderer, so
-the frame still has exactly two writers and they still agree.
+**This repository state is phase F4.** There is traffic now: a seeded field of
+six rivals recycled ahead of the camera, collisions that cost the car a second
+and a half and the clock three, a corner that pushes the car towards the outside
+and a verge that takes its speed away. Behind that, F3's two gears, lap clock
+and HUD proved at compile time; behind that, F2's road — three circuits, a
+projection built one screen row at a time, tarmac written as raw spans. The car
+is a 4bpp sprite drawn through the engine's renderer, the rivals are four
+rectangles on the road's own rows, and the frame still has exactly two writers
+which still agree.
 
 Select on a board still opens the **colour probe** from phase F1: it draws each
 palette role twice, reads the raw ones back and reports `PASS n/n`. That is the
@@ -42,7 +45,7 @@ Set in [`lib/platformio.ini`](lib/platformio.ini):
 
 | Flag | Value | Why |
 |------|-------|-----|
-| `PIXELROOT32_ENABLE_4BPP_SPRITES` | on | The player's car and the rivals are 16-colour sprites. Without it the sprite descriptors compile to nothing. |
+| `PIXELROOT32_ENABLE_4BPP_SPRITES` | on | The player's car is a 16-colour sprite. Without it the sprite descriptors compile to nothing. (The rivals are rectangles on the road, not sprites: `Sprite4bpp` cannot be scaled and they have to shrink with distance.) |
 | `PIXELROOT32_ENABLE_AUDIO` | `0` | No sound in this phase. F6 turns it on with its own measured cost; the platform wiring for I2S and SDL2 audio is already there behind the flag. |
 | `PIXELROOT32_ENABLE_PARTICLES` | `0` | No effects yet. |
 | `PIXELROOT32_ENABLE_UI_SYSTEM` | `0` | The HUD is `Renderer` text and rectangles; a layout tree would be dead weight. |
@@ -166,8 +169,28 @@ clock.
   pedal was read as an edge instead of a level every rule test stayed green while
   the car sat at 0 km/h. `test_drive` now runs a second of throttle at 60 and at
   120 fps, checks that a held pedal is a second of thrust rather than a frame of
-  it, and drives the car into both kerbs to prove its column stays on the
-  tarmac.
+  it, and drives the car over both kerbs and onto the grass, where the column is
+  checked against the tarmac's edge.
+- **Traffic is a distance, not a position.** The rivals are a fixed array of six
+  and each one holds only how far in front of the camera it is, which lane, its
+  own pace and a colour. Nothing on the lap: the lap's wrap never touches them,
+  the projection finds a rival's row from that distance alone, and a pass
+  recycles it forward, pushed clear of every other car by construction. Two cars
+  in one lane keep a bumper of five segments instead of driving through each
+  other. The field is laid out from a seed, so the same seed is the same race
+  and the suite can assert the spacing over a minute flat out.
+- **A collision is two intervals.** A hit needs a rival inside the car's length
+  *and* inside its width — no pixel, no sprite, no collider graph. The crash is
+  derived from the time left rather than stored beside it: three frames of blast,
+  then a 1.5 s stall, then the car back on the centreline. The clock pays three
+  seconds at impact, so a collision costs more than the time the car spends
+  stopped, and the suite checks both halves of that bill.
+- **The corner and the verge are numbers too.** The drift is the curvature
+  under the car times the speed it carries, accumulated in sub-units so a slide
+  of a third of a pixel a frame is not rounded away sixty times a second — and
+  exactly zero at a standstill, which is the rule that is easy to lose. Past the
+  kerb the grass takes speed away *after* the pedals have had their say, so
+  holding the throttle on the grass is a losing trade rather than a shortcut.
 - **The pad is read once, and the seam is guarded.** `controls::readPad` maps six
   button indices to the levels the rules take, so the demo has exactly one line
   that decides *how* a button is read. That line cannot be tested — the engine's
@@ -195,9 +218,12 @@ src/
 │   │   ├── Circuit.h         segments, lap length, mask wrap
 │   │   ├── RoadMath.h        per-row projection, the curvature walk, the car's column
 │   │   ├── RoadView.h        sky, ridges, tarmac, kerbs, dashes
+│   │   ├── RoadTraffic.h     rivals as billboards on the road's own rows
 │   │   ├── Gears.h           LOW and HI: pull, ceilings, drag, edge-triggered shifts
 │   │   ├── Race.h            clock, laps and score
-│   │   ├── Drive.h           the loop: pad levels → gearbox → lap → car column
+│   │   ├── Traffic.h         the rivals: distance, lane, pace, recycling, hits
+│   │   ├── Crash.h           blast, stall and the moment the driver is back
+│   │   ├── Drive.h           the loop: pad levels → gearbox → lap → traffic
 │   │   └── Controls.h        button indices and the one pad read
 │   ├── render/
 │   │   ├── DirectSurface.h   the raw-pixel sink the road writes into
@@ -214,6 +240,7 @@ test/
 ├── test_palette/             RGB332 exactness and packing
 ├── test_road/                closure, projection, bend, frame coverage, car column
 ├── test_race/                gearbox, clock and laps, band geometry and commands
+├── test_traffic/             field spacing, recycling, hits, the crash, the penalty
 └── test_drive/               the driving loop, the pad seam and its guard
 ```
 
@@ -260,6 +287,19 @@ look at:
 
 `--kmh`, `--gear low|hi`, `--time`, `--score` and `--state
 running|timeout|finish` set the readouts, and `--no-hud` leaves the band out.
+
+The traffic is painted by `road::paintRivals`, the same walk and the same
+billboards the panel gets, so a rival that reads wrong at 24 pixels reads wrong
+here first:
+
+```bash
+/tmp/preview_road --rivals 6 --seed 99 -o /tmp/traffic.bmp
+/tmp/preview_road --no-rivals -o /tmp/empty.bmp
+```
+
+`--rivals N` overrides the circuit's own count (three, for now) and `--seed N`
+lays the field out from another seed; the summary line prints every rival's
+distance and lane.
 The glyphs are a 5x7 face owned by the tool — pulling the engine's font in would
 drag SDL and the Arduino shim behind it — so the letterforms are the tool's,
 while the cells, the advances and every position are the demo's.
@@ -271,12 +311,12 @@ The native build times its own road draw with `std::chrono` and prints, every
 takes:
 
 ```text
-f1 profile: road draw 0.03 ms, frame 8.33 ms (120.0 fps), road is 0.3% of the frame
+f1 profile: road draw 0.04 ms, frame 8.34 ms (119.9 fps), road is 0.5% of the frame
 ```
 
 That sample is a 320x240 SDL2 window on a 120 Hz panel: the frame is pinned by
-vsync, and the road costs 0.02-0.03 ms of it, so drawing is nowhere near the
-budget. On the panel the constraint is the bus time, not this loop -- which is
+vsync, and the road plus six rivals cost 0.04 ms of it, so drawing is nowhere
+near the budget. On the panel the constraint is the bus time, not this loop -- which is
 F7's measurement, not F2's.
 
 The profiler is compiled only into `native`: the engine's
@@ -298,7 +338,8 @@ Source code: [MIT](../../LICENSE).
 | Palette, `DirectSurface` and the projection | This repository | MIT — original code, no third-party data |
 | Circuit curvature tables (`src/generated/circuits.h`) | `tools/generate_circuits.py` | CC0 1.0 — layouts generated here, nothing taken from the original |
 | The player's car (`src/generated/car.h`) | `tools/art_car.py`, whose ASCII frames are the source | CC0 1.0 — drawn here, nothing traced or transcribed |
-| Rival cars, roadside props | Not present yet (F4) | Will be CC0 1.0, generated by `tools/` scripts committed here |
+| Rival cars | `RoadTraffic.h` — four rectangles per car, no asset | MIT — original code, nothing traced or transcribed |
+| Roadside props | Not present yet (F6) | Will be CC0 1.0, generated by `tools/` scripts committed here |
 
 No image, sprite sheet, note or circuit from the original game is included or
 derived from. The palette is an original set of flat colours chosen for a

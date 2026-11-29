@@ -59,6 +59,12 @@ struct GearBox {
     /// @brief Everything stopped, gear kept: what a finished or dead race needs.
     void halt();
 
+    /// @brief Takes speed away from outside the pedals: grass, gravel, a wall.
+    ///
+    /// Separate from `step` because it is not the driver's input and must not be
+    /// able to push the car forward: only down, and never below zero.
+    void slow(std::int32_t deltaQ8);
+
     [[nodiscard]] Gear gear() const { return gear_; }
     [[nodiscard]] std::int32_t speedQ8() const { return speedQ8_; }
 
@@ -129,6 +135,16 @@ inline void GearBox::reset() {
 
 inline void GearBox::halt() {
     speedQ8_ = 0;
+}
+
+inline void GearBox::slow(std::int32_t deltaQ8) {
+    if (deltaQ8 <= 0) {
+        return;
+    }
+    speedQ8_ -= deltaQ8;
+    if (speedQ8_ < 0) {
+        speedQ8_ = 0;
+    }
 }
 
 } // namespace f1
