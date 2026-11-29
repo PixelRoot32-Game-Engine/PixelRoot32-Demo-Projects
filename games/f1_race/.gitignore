@@ -1,0 +1,11 @@
+.pio
+.vscode/.browse_c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+
+# Design notes are working material, not part of the demo.
+PLAN.md
+
+__pycache__/
+save_data/

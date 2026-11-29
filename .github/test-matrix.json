@@ -1,5 +1,6 @@
 [
   { "demo": "games/chess", "env": "host_test" },
+  { "demo": "games/f1_race", "env": "host_test" },
   { "demo": "games/chess", "env": "dialog_test" },
   { "demo": "games/doom", "env": "clock_test" },
   { "demo": "games/doom", "env": "frame_log_test" },

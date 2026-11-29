@@ -1,0 +1,57 @@
+#ifdef PLATFORM_NATIVE
+
+#include <SDL2/SDL.h>
+
+#include <drivers/native/SDL2_Drawer.h>
+#include <core/Engine.h>
+#include <platforms/EngineConfig.h>
+
+#if PIXELROOT32_ENABLE_AUDIO
+#include <drivers/native/SDL2_AudioBackend.h>
+#endif
+
+#include "game/scenes/RaceScene.h"
+
+namespace pr32 = pixelroot32;
+
+pr32::graphics::DisplayConfig config(
+    pr32::graphics::DisplayType::NONE,
+    DISPLAY_ROTATION,
+    PHYSICAL_DISPLAY_WIDTH,
+    PHYSICAL_DISPLAY_HEIGHT,
+    LOGICAL_WIDTH,
+    LOGICAL_HEIGHT,
+    X_OFF_SET,
+    Y_OFF_SET
+);
+
+// Index order is the engine's pad: 0 up, 1 down, 2 left, 3 right, 4 A, 5 B,
+// 6 Start, 7 Select. F-1 Race's map lands exactly here -- left/right steer,
+// up/down shift, A accelerates, B brakes -- and 6 pads the audio setting.
+pr32::input::InputConfig inputConfig(SDL_SCANCODE_UP, SDL_SCANCODE_DOWN,
+                                     SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+                                     SDL_SCANCODE_SPACE, SDL_SCANCODE_S,
+                                     SDL_SCANCODE_ESCAPE);
+
+#if PIXELROOT32_ENABLE_AUDIO
+pr32::drivers::native::SDL2_AudioBackend audioBackend(22050, 1024);
+pr32::audio::AudioConfig audioConfig(&audioBackend, audioBackend.getSampleRate());
+pr32::core::Engine engine(config, inputConfig, audioConfig);
+#else
+pr32::core::Engine engine(config, inputConfig);
+#endif
+
+f1::RaceScene raceScene;
+
+int main(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+
+    engine.init();
+    engine.setScene(&raceScene);
+    engine.run();
+
+    return 0;
+}
+
+#endif // PLATFORM_NATIVE
