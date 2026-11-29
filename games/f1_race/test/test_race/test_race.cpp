@@ -10,10 +10,13 @@
  * output rather than only in a build log.
  */
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include <unity.h>
 
 #include "game/render/HudLayout.h"
+#include "game/render/HudPainter.h"
 #include "game/rules/Circuit.h"
 #include "game/rules/Gears.h"
 #include "game/rules/Race.h"
@@ -372,6 +375,152 @@ void test_hud_columns_still_fit_a_wide_canvas(void) {
     TEST_ASSERT_EQUAL_INT(kWide - hud::kMargin, scoreX + hud::kScoreWidth);
 }
 
+// --- What the band actually draws -------------------------------------------
+
+/// A surface that records commands instead of pixels: the band's drawing is now
+/// engine-free, so the suite can assert what the panel would receive.
+struct RecordingTarget {
+    struct Rect {
+        int x, y, w, h;
+        hud::Ink ink;
+    };
+    struct Text {
+        int x, y;
+        std::string text;
+        int scale;
+        hud::Ink ink;
+    };
+
+    std::vector<Rect> rects;
+    std::vector<Text> texts;
+
+    void rect(int x, int y, int w, int h, hud::Ink ink) { rects.push_back({x, y, w, h, ink}); }
+    void text(const char* value, int x, int y, int scale, hud::Ink ink) {
+        texts.push_back({x, y, value, scale, ink});
+    }
+};
+
+int findText(const RecordingTarget& target, const char* value) {
+    for (std::size_t i = 0; i < target.texts.size(); ++i) {
+        if (target.texts[i].text == value) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+/// A box wound up to HI's ceiling: the tachometer's full case.
+GearBox gearedToTop() {
+    GearBox box;
+    Driving up;
+    up.shiftUp = true;
+    box.step(up, kFrameMs);
+    Driving pedal;
+    pedal.throttle = true;
+    for (int i = 0; i < 3000; ++i) {
+        box.step(pedal, kFrameMs);
+    }
+    return box;
+}
+
+void test_hud_paints_the_band_and_eight_tach_bars(void) {
+    Race race;
+    race.start(gCircuit);
+    GearBox box;
+
+    RecordingTarget target;
+    hud::paint(target, 240, race, box);
+
+    // The band comes first, across the whole width, and it is opaque black.
+    TEST_ASSERT_TRUE(target.rects.size() >= static_cast<std::size_t>(1 + hud::kTachBars));
+    TEST_ASSERT_EQUAL_INT(0, target.rects[0].x);
+    TEST_ASSERT_EQUAL_INT(0, target.rects[0].y);
+    TEST_ASSERT_EQUAL_INT(240, target.rects[0].w);
+    TEST_ASSERT_EQUAL_INT(hud::kBandHeight, target.rects[0].h);
+    TEST_ASSERT_TRUE(target.rects[0].ink == hud::Ink::Black);
+
+    // Then eight bars, where the layout says they go, all empty at a standstill.
+    for (int bar = 0; bar < hud::kTachBars; ++bar) {
+        const RecordingTarget::Rect& rect = target.rects[1 + bar];
+        TEST_ASSERT_EQUAL_INT(hud::kTachX + bar * (hud::kTachBarWidth + hud::kTachBarGap),
+                              rect.x);
+        TEST_ASSERT_EQUAL_INT(hud::kTachY, rect.y);
+        TEST_ASSERT_EQUAL_INT(hud::kTachBarWidth, rect.w);
+        TEST_ASSERT_EQUAL_INT(hud::kTachBarHeight, rect.h);
+        TEST_ASSERT_TRUE(rect.ink == hud::Ink::Gray);
+    }
+
+    // And the five readouts exist, at the columns the layout proves.
+    const int gear = findText(target, "LOW");
+    const int speed = findText(target, "0");
+    TEST_ASSERT_TRUE(gear >= 0);
+    TEST_ASSERT_EQUAL_INT(hud::kGearX, target.texts[gear].x);
+    TEST_ASSERT_TRUE(speed >= 0);
+    TEST_ASSERT_EQUAL_INT(hud::kSpeedX, target.texts[speed].x);
+    TEST_ASSERT_EQUAL_INT(hud::kValueScale, target.texts[speed].scale);
+    TEST_ASSERT_TRUE(findText(target, "KMH") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "TIME") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "SCORE") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "30") >= 0);
+}
+
+void test_hud_tachometer_and_gear_follow_the_box(void) {
+    Race race;
+    race.start(gCircuit);
+    const GearBox box = gearedToTop();
+
+    RecordingTarget target;
+    hud::paint(target, 240, race, box);
+
+    int filled = 0;
+    for (int bar = 0; bar < hud::kTachBars; ++bar) {
+        if (target.rects[1 + bar].ink == hud::Ink::White) {
+            ++filled;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(hud::kTachBars, filled);
+    TEST_ASSERT_TRUE(findText(target, "HI") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "300") >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, findText(target, "LOW"));
+}
+
+void test_hud_says_when_the_race_is_over(void) {
+    Race race;
+    race.start(gCircuit);
+    GearBox box;
+
+    race.state = RaceState::TimedOut;
+    RecordingTarget timedOut;
+    hud::paint(timedOut, 240, race, box);
+    const int timeUp = findText(timedOut, "TIME UP");
+    TEST_ASSERT_TRUE(timeUp >= 0);
+    TEST_ASSERT_EQUAL_INT(hud::kStateY, timedOut.texts[timeUp].y);
+
+    race.state = RaceState::Finished;
+    RecordingTarget finished;
+    hud::paint(finished, 240, race, box);
+    TEST_ASSERT_TRUE(findText(finished, "FINISH") >= 0);
+    TEST_ASSERT_EQUAL_INT(-1, findText(finished, "TIME UP"));
+}
+
+void test_hud_score_sits_at_the_frames_right_margin(void) {
+    Race race;
+    race.start(gCircuit);
+    GearBox box;
+
+    RecordingTarget narrow;
+    RecordingTarget wide;
+    hud::paint(narrow, 240, race, box);
+    hud::paint(wide, 320, race, box);
+
+    const int narrowScore = findText(narrow, "SCORE");
+    const int wideScore = findText(wide, "SCORE");
+    TEST_ASSERT_TRUE(narrowScore >= 0);
+    TEST_ASSERT_TRUE(wideScore >= 0);
+    TEST_ASSERT_EQUAL_INT(240 - hud::kMargin - hud::kScoreWidth, narrow.texts[narrowScore].x);
+    TEST_ASSERT_EQUAL_INT(320 - hud::kMargin - hud::kScoreWidth, wide.texts[wideScore].x);
+}
+
 } // namespace
 
 void setUp(void) {}
@@ -403,6 +552,10 @@ int main(int, char**) {
     RUN_TEST(test_hud_columns_fit_the_narrowest_canvas);
     RUN_TEST(test_hud_band_stays_above_the_road);
     RUN_TEST(test_hud_columns_still_fit_a_wide_canvas);
+    RUN_TEST(test_hud_paints_the_band_and_eight_tach_bars);
+    RUN_TEST(test_hud_tachometer_and_gear_follow_the_box);
+    RUN_TEST(test_hud_says_when_the_race_is_over);
+    RUN_TEST(test_hud_score_sits_at_the_frames_right_margin);
 
     return UNITY_END();
 }

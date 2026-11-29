@@ -6,6 +6,7 @@
 #include <graphics/Color.h>
 
 #include "game/assets/Car.h"
+#include "game/rules/Controls.h"
 #include "game/rules/Palette.h"
 #include "generated/circuits.h"
 #include "generated/car.h"
@@ -20,17 +21,6 @@ namespace gfx = pr32::graphics;
 using gfx::Color;
 
 namespace {
-
-// Pad indices, in the engine's order: 0 up, 1 down, 2 left, 3 right, 4 A,
-// 5 B, 6 Start, 7 Select.
-constexpr int kUp = 0;
-constexpr int kDown = 1;
-constexpr int kLeft = 2;
-constexpr int kRight = 3;
-constexpr int kA = 4;
-constexpr int kB = 5;
-constexpr int kStart = 6;
-constexpr int kSelect = 7;
 
 /// The car sits this far above the bottom edge, so its tyres read as resting on
 /// the nearest road row rather than on the frame's border.
@@ -70,29 +60,25 @@ void RaceScene::update(unsigned long deltaTime) {
 void RaceScene::drive(std::int32_t dt) {
     auto& input = engine.getInputManager();
 
-    // Six *levels*, not edges. `isButtonPressed` reports the single frame a
-    // button goes down, so a pedal wired to it gives one frame of thrust and the
-    // drag rule takes the car straight back to a standstill: the readout goes
-    // 0, 1 km/h, 0, and the road never moves. `Drive::step` derives the shift
-    // edges itself, and it is the whole loop the host suite runs.
-    PadState pad;
-    pad.up = input.isButtonDown(kUp);
-    pad.down = input.isButtonDown(kDown);
-    pad.left = input.isButtonDown(kLeft);
-    pad.right = input.isButtonDown(kRight);
-    pad.a = input.isButtonDown(kA);
-    pad.b = input.isButtonDown(kB);
+    // One line decides how a button is read, and it reads a *held* state. This
+    // is the seam that bit once: with `isButtonPressed` here, held A produced a
+    // single frame of thrust, the car sat at 0 km/h and the road never moved,
+    // while every rule test stayed green. `controls::readPad` owns the mapping;
+    // `test_drive` owns the mapping's tests and guards this file's source.
+    const PadState pad = controls::readPad([&input](std::uint8_t button) {
+        return input.isButtonDown(button);
+    });
 
     drive_.step(pad, dt, *circuit_);
 
     // Start and Select are toggles, so they are edges on purpose.
-    const bool select = input.isButtonPressed(kSelect);
+    const bool select = input.isButtonPressed(controls::kSelect);
     if (select && !selectHeld_) {
         probe_ = !probe_;
     }
     selectHeld_ = select;
 
-    const bool start = input.isButtonPressed(kStart);
+    const bool start = input.isButtonPressed(controls::kStart);
     if (start && !startHeld_) {
         nextCircuit();
     }

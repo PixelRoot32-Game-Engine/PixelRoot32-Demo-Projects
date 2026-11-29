@@ -17,10 +17,13 @@
  *   - a dead clock stops the car even with the throttle held.
  */
 #include <cstdint>
+#include <cstdio>
+#include <string>
 
 #include <unity.h>
 
 #include "game/rules/Circuit.h"
+#include "game/rules/Controls.h"
 #include "game/rules/Drive.h"
 #include "game/rules/RoadMath.h"
 #include "generated/circuits.h"
@@ -229,6 +232,105 @@ void test_start_clears_the_last_race(void) {
     TEST_ASSERT_TRUE(drive.race.state == RaceState::Running);
 }
 
+// --- The pad seam ------------------------------------------------------------
+
+void test_read_pad_maps_each_control_to_its_button(void) {
+    bool down[8] = {};
+    down[controls::kA] = true;
+    down[controls::kLeft] = true;
+
+    const PadState pad = controls::readPad([&down](std::uint8_t button) {
+        return button < 8 && down[button];
+    });
+
+    TEST_ASSERT_TRUE(pad.a);
+    TEST_ASSERT_TRUE(pad.left);
+    TEST_ASSERT_FALSE(pad.b);
+    TEST_ASSERT_FALSE(pad.up);
+    TEST_ASSERT_FALSE(pad.right);
+
+    // Every driving button is asked for exactly once: a control moved to the
+    // wrong index cannot pass this without also breaking the read above.
+    int asked[8] = {};
+    (void)controls::readPad([&asked](std::uint8_t button) {
+        if (button < 8) {
+            ++asked[button];
+        }
+        return false;
+    });
+    const std::uint8_t expected[] = {controls::kUp,    controls::kDown, controls::kLeft,
+                                     controls::kRight, controls::kA,    controls::kB};
+    for (std::uint8_t button : expected) {
+        TEST_ASSERT_EQUAL_INT(1, asked[button]);
+    }
+}
+
+/// @brief The scene's source, or false if the runner is not where we think.
+bool readSceneSource(std::string& out) {
+    const char* candidates[] = {
+        "src/game/scenes/RaceScene.cpp",
+        "../src/game/scenes/RaceScene.cpp",
+        "../../src/game/scenes/RaceScene.cpp",
+    };
+    for (const char* path : candidates) {
+        std::FILE* file = std::fopen(path, "rb");
+        if (file == nullptr) {
+            continue;
+        }
+        char chunk[4096];
+        std::size_t read = 0;
+        while ((read = std::fread(chunk, 1, sizeof(chunk), file)) > 0) {
+            out.append(chunk, read);
+        }
+        std::fclose(file);
+        return true;
+    }
+    return false;
+}
+
+void test_the_scene_reads_held_controls_as_held(void) {
+    // The guard for the seam itself. The loop below `readPad` is tested; what
+    // this case protects is the one line that decides *how* a button is read,
+    // because the engine's two queries take the same arguments and return the
+    // same type, so no type system can tell them apart. Reading a control with
+    // the edge query is exactly the bug that made the car sit at 0 km/h.
+    std::string source;
+    TEST_ASSERT_TRUE_MESSAGE(readSceneSource(source),
+                             "could not read src/game/scenes/RaceScene.cpp: the guard needs the project root as the working directory");
+
+    int heldQueries = 0;
+    int edgeQueries = 0;
+    std::size_t start = 0;
+    while (start < source.size()) {
+        std::size_t end = source.find('\n', start);
+        if (end == std::string::npos) {
+            end = source.size();
+        }
+        std::string line = source.substr(start, end - start);
+        // Comments explain the bug; they are not the bug.
+        const std::size_t comment = line.find("//");
+        if (comment != std::string::npos) {
+            line.erase(comment);
+        }
+
+        if (line.find("isButtonDown") != std::string::npos) {
+            ++heldQueries;
+        }
+        if (line.find("isButtonPressed") != std::string::npos) {
+            ++edgeQueries;
+            TEST_ASSERT_TRUE_MESSAGE(
+                line.find("kStart") != std::string::npos || line.find("kSelect") != std::string::npos,
+                "a driving control is read with isButtonPressed, which is one frame of thrust, not a held state");
+        }
+        start = end + 1;
+    }
+
+    // One held query, feeding all six controls through `controls::readPad`.
+    TEST_ASSERT_EQUAL_MESSAGE(1, heldQueries, "the pad must be read in exactly one place");
+    // Start and Select are toggles, and toggles are edges.
+    TEST_ASSERT_EQUAL_INT(2, edgeQueries);
+}
+
 } // namespace
 
 void setUp(void) {}
@@ -245,6 +347,8 @@ int main(int, char**) {
     RUN_TEST(test_crossing_the_line_advances_the_lap_and_refills_the_clock);
     RUN_TEST(test_a_dead_clock_stops_the_car_even_with_the_throttle_held);
     RUN_TEST(test_start_clears_the_last_race);
+    RUN_TEST(test_read_pad_maps_each_control_to_its_button);
+    RUN_TEST(test_the_scene_reads_held_controls_as_held);
 
     return UNITY_END();
 }

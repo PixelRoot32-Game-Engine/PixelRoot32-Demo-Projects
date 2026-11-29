@@ -20,6 +20,16 @@
  * local colour table because the engine's palette is not available outside the
  * engine.
  *
+ * The HUD band is drawn by `hud::paint` -- the very function the demo calls,
+ * through the target interface it was written against -- so what this tool shows
+ * is the band's real geometry, in the real font metrics, at the real columns.
+ * The glyphs are a 5x7 face owned by this file: pulling the engine's font in
+ * would drag SDL and the Arduino shim behind it. The letterforms are therefore
+ * this tool's, but the cells, the advances and every position are the demo's.
+ *
+ *   --kmh 137 --gear hi --time 33 --score 420 --state running|timeout|finish
+ *   --no-hud
+ *
  * The BMP header is written with host integers, so the tool is little-endian
  * only -- it is a development aid, not a shipped asset path.
  */
@@ -30,6 +40,7 @@
 #include <string>
 #include <vector>
 
+#include "game/render/HudPainter.h"
 #include "game/rules/Circuit.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
@@ -106,6 +117,99 @@ void blitCar(Canvas& canvas, const std::uint8_t* data, int x, int y) {
     }
 }
 
+/// One glyph of this tool's 5x7 face: five pixels per row, '#' is ink.
+struct PreviewGlyph {
+    char code;
+    char rows[7][6];
+};
+
+/// The characters the band can print. The sheet is deliberately small: it holds
+/// the five readouts' words and the digits, which is everything `hud::paint`
+/// can ask for.
+constexpr PreviewGlyph kGlyphs[] = {
+    {' ', {".....", ".....", ".....", ".....", ".....", ".....", "....."}},
+    {'0', {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."}},
+    {'1', {"..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."}},
+    {'2', {".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"}},
+    {'3', {"####.", "....#", "....#", ".###.", "....#", "....#", "####."}},
+    {'4', {"...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."}},
+    {'5', {"#####", "#....", "####.", "....#", "....#", "#...#", ".###."}},
+    {'6', {"..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."}},
+    {'7', {"#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."}},
+    {'8', {".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."}},
+    {'9', {".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."}},
+    {'C', {".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."}},
+    {'E', {"#####", "#....", "#....", "####.", "#....", "#....", "#####"}},
+    {'F', {"#####", "#....", "#....", "####.", "#....", "#....", "#...."}},
+    {'H', {"#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}},
+    {'I', {".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."}},
+    {'K', {"#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"}},
+    {'L', {"#....", "#....", "#....", "#....", "#....", "#....", "#####"}},
+    {'M', {"#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#", "#...#"}},
+    {'N', {"#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"}},
+    {'O', {".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."}},
+    {'P', {"####.", "#...#", "#...#", "####.", "#....", "#....", "#...."}},
+    {'R', {"####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"}},
+    {'S', {".####", "#....", "#....", ".###.", "....#", "....#", "####."}},
+    {'T', {"#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."}},
+    {'U', {"#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."}},
+    {'W', {"#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"}},
+};
+
+const PreviewGlyph* findGlyph(char code) {
+    for (const PreviewGlyph& glyph : kGlyphs) {
+        if (glyph.code == code) {
+            return &glyph;
+        }
+    }
+    return nullptr;
+}
+
+/// The band's inks, as the same RGB values the demo's `Color`s narrow to.
+f1::palette::Rgb inkColor(f1::hud::Ink ink) {
+    switch (ink) {
+        case f1::hud::Ink::White:
+            return {255, 255, 255};
+        case f1::hud::Ink::Gray:
+            return {141, 141, 141};
+        case f1::hud::Ink::Black:
+        default:
+            return {0, 0, 0};
+    }
+}
+
+/// Draws text at the demo's metrics: 5 px glyph, 1 px spacing, scaled.
+void drawText(Canvas& canvas, const char* text, int x, int y, int scale,
+              f1::palette::Rgb ink) {
+    int penX = x;
+    for (const char* p = text; *p != '\0'; ++p) {
+        const PreviewGlyph* glyph = findGlyph(*p);
+        if (glyph != nullptr) {
+            for (int row = 0; row < 7; ++row) {
+                for (int col = 0; col < 5; ++col) {
+                    if (glyph->rows[row][col] == '#') {
+                        canvas.fill(penX + col * scale, y + row * scale, scale, scale, ink);
+                    }
+                }
+            }
+        }
+        penX += (5 + 1) * scale;
+    }
+}
+
+/// The surface `hud::paint` draws into: the demo's target, over a byte canvas.
+struct CanvasTarget {
+    Canvas& canvas;
+
+    void rect(int x, int y, int w, int h, f1::hud::Ink ink) {
+        canvas.fill(x, y, w, h, inkColor(ink));
+    }
+
+    void text(const char* text, int x, int y, int scale, f1::hud::Ink ink) {
+        drawText(canvas, text, x, y, scale, inkColor(ink));
+    }
+};
+
 bool writeBmp(const Canvas& canvas, const char* path) {
     const int rowBytes = canvas.width * 3;
     const int padding = (4 - (rowBytes % 4)) % 4;
@@ -165,6 +269,12 @@ int main(int argc, char** argv) {
     int height = 240;
     const char* frameName = "centre";
     const char* out = "/tmp/road.bmp";
+    int kmh = 137;
+    bool highGear = false;
+    int seconds = 33;
+    int score = 420;
+    const char* stateName = "running";
+    bool drawHud = true;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -177,6 +287,24 @@ int main(int argc, char** argv) {
             lateral = std::atoi(argv[++i]);
         } else if (arg == "--frame" && hasNext) {
             frameName = argv[++i];
+        } else if (arg == "--kmh" && hasNext) {
+            kmh = std::atoi(argv[++i]);
+        } else if (arg == "--gear" && hasNext) {
+            const std::string gear = argv[++i];
+            if (gear == "hi") {
+                highGear = true;
+            } else if (gear != "low") {
+                std::fprintf(stderr, "unknown gear: %s\n", gear.c_str());
+                return 2;
+            }
+        } else if (arg == "--time" && hasNext) {
+            seconds = std::atoi(argv[++i]);
+        } else if (arg == "--score" && hasNext) {
+            score = std::atoi(argv[++i]);
+        } else if (arg == "--state" && hasNext) {
+            stateName = argv[++i];
+        } else if (arg == "--no-hud") {
+            drawHud = false;
         } else if (arg == "--size" && hasNext) {
             const char* spec = argv[++i];
             width = std::atoi(spec);
@@ -227,6 +355,43 @@ int main(int argc, char** argv) {
     const int carY = height - f1::generated::kCarHeight - 2;
     blitCar(canvas, frame, carX, carY);
 
+    // The band, drawn by the demo's own painter. The box is wound up to the
+    // requested speed through the real gear rules, so the tachometer and the
+    // gear word cannot disagree with the number beside them.
+    f1::GearBox gears;
+    if (highGear) {
+        f1::Driving shift;
+        shift.shiftUp = true;
+        gears.step(shift, 16);
+        gears.step(f1::Driving{}, 16);
+    }
+    {
+        f1::Driving pedal;
+        pedal.throttle = true;
+        for (int frameStep = 0; frameStep < 6000 && gears.kmh() < kmh; ++frameStep) {
+            gears.step(pedal, 16);
+        }
+    }
+
+    f1::Race race;
+    race.start(circuit);
+    race.timeLeftMs = seconds * 1000;
+    race.distanceQ8 = static_cast<std::uint32_t>(score) * 2560u / 200u;
+    const std::string state = stateName;
+    if (state == "timeout") {
+        race.state = f1::RaceState::TimedOut;
+    } else if (state == "finish") {
+        race.state = f1::RaceState::Finished;
+    } else if (state != "running") {
+        std::fprintf(stderr, "unknown state: %s\n", stateName);
+        return 2;
+    }
+
+    if (drawHud) {
+        CanvasTarget target{canvas};
+        f1::hud::paint(target, width, race, gears);
+    }
+
     if (!writeBmp(canvas, out)) {
         return 1;
     }
@@ -252,6 +417,9 @@ int main(int argc, char** argv) {
     std::printf("far bend %d px; centre far/middle/near: %d/%d/%d\n", result.farBend, centreTop,
                 centreMiddle, centreBottom);
     std::printf("car %s frame at %d,%d for x=%d/256\n", frameName, carX, carY, lateral);
+    std::printf("hud %s: %s %d km/h, %d s left, lap %d, score %u, state %s\n",
+                drawHud ? "painted" : "skipped", highGear ? "HI" : "LOW", gears.kmh(),
+                race.secondsLeft(), static_cast<int>(race.lap), race.score(), stateName);
     std::printf("wrote %s\n", out);
     return 0;
 }
