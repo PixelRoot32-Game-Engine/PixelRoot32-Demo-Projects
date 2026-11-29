@@ -49,7 +49,12 @@ not shipped. It is what makes the claims below observable rather than remembered
   position applied to every row in proportion to its own half width — 88 % of the
   car's travel — and leaves the remaining 12 % as the car's movement on screen,
   which is the ~10 px the ROM's sprite strays from x=128. `road::Camera::xQ8` is
-  that value and `road::bottomCentre` is where the car is placed against it.
+  that value and `road::bottomCentre` is where the car is placed against it. The
+  eye follows the car with a 160 ms first-order lag (`Drive::kEyeLagMs`), because
+  the wheel is digital: at 30 fps one held frame moves the car 21 units, and an
+  eye that copied it shifted the band's bottom edge seven pixels per tap — the
+  curve read as a vibration. With the lag a tap moves the band one pixel and the
+  quarter-second hold still sweeps it the whole way.
 - **Board scale.** The original's banner is a fixed 16x40 sprite because its
   roadside scrolls instead of converging; the demo's road is a projection, where
   a fixed 40-pixel board thirty segments away would stand as tall as the whole

@@ -318,6 +318,55 @@ void test_a_corner_pushes_the_car_outwards_at_speed(void) {
     TEST_ASSERT_TRUE(fast.carXQ8 < -8);
 }
 
+void test_the_eye_glides_so_the_band_does_not_vibrate(void) {
+    // The wheel is digital. At 30 fps one held frame moves the car 21 units, and
+    // an eye that copied it would shift the band's bottom edge seven pixels on
+    // every tap: a curve read as a vibration. The eye follows with a lag, so one
+    // frame of wheel moves it a pixel or two and the sweep happens over the
+    // quarter-second the player actually holds the key.
+    Drive drive;
+    drive.start(kLong);
+    PadState pad;
+    pad.right = true;
+
+    drive.step(pad, 33, kLong);
+    TEST_ASSERT_TRUE(drive.carXQ8 >= 20);
+    const int target = drive.carXQ8 * road::kEyeFollowPercent / 100;
+    const int moved = drive.cameraXQ8();
+    TEST_ASSERT_TRUE(moved >= 0);
+    TEST_ASSERT_TRUE(moved < target / 2);
+
+    // Held for a second it has caught up: the sweep is intact, only its edges
+    // are smooth.
+    for (int frame = 0; frame < 30; ++frame) {
+        drive.step(pad, 33, kLong);
+    }
+    const int settled = drive.carXQ8 * road::kEyeFollowPercent / 100;
+    const int error = drive.cameraXQ8() - settled;
+    TEST_ASSERT_TRUE(error <= 4 && error >= -4);
+
+    // Thirty frames of 33 ms and sixty of 16-plus-17 are the same second: the
+    // lag is in time, not in frames.
+    Drive half;
+    half.start(kLong);
+    Drive whole;
+    whole.start(kLong);
+    for (int frame = 0; frame < 30; ++frame) {
+        half.step(pad, 16, kLong);
+        half.step(pad, 17, kLong);
+        whole.step(pad, 33, kLong);
+    }
+    const int a = half.cameraXQ8();
+    const int b = whole.cameraXQ8();
+    const int apart = a > b ? a - b : b - a;
+    TEST_ASSERT_TRUE(apart <= 2);
+
+    // A new race starts with the eye on the centreline, not wherever the last
+    // one left it.
+    drive.start(kLong);
+    TEST_ASSERT_EQUAL_INT(0, drive.cameraXQ8());
+}
+
 void test_the_grass_takes_speed_away(void) {
     Segment straight[8] = {};
     Circuit road{straight, 8, 60, 0};
@@ -580,6 +629,7 @@ int main(int, char**) {
     RUN_TEST(test_the_loop_does_not_depend_on_the_frame_rate);
     RUN_TEST(test_the_wheel_crosses_the_kerb_and_stops_on_the_grass);
     RUN_TEST(test_the_car_can_put_a_wheel_on_the_grass);
+    RUN_TEST(test_the_eye_glides_so_the_band_does_not_vibrate);
     RUN_TEST(test_a_corner_pushes_the_car_outwards_at_speed);
     RUN_TEST(test_the_grass_takes_speed_away);
     RUN_TEST(test_a_collision_stops_the_car_and_costs_time);
