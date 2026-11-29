@@ -104,12 +104,15 @@ void RaceScene::drive(std::int32_t dt) {
         carXQ8_ = -kMaxLateralQ8;
     }
 
-    // A stopped clock stops the car where it is; the gear is kept, so the next
-    // circuit still starts in LOW.
+    // A stopped clock stops the car where it is: the pedals do nothing, the
+    // speed is zeroed and the gear is kept, so the next circuit still starts in
+    // LOW. Stepping the gearbox here as well would let a held throttle pull the
+    // car along a frozen lap.
     if (race_.state != RaceState::Running) {
         gears_.halt();
+    } else {
+        gears_.step(request, dt);
     }
-    gears_.step(request, dt);
 
     const std::int32_t travelledQ8 = gears_.speedQ8() * dt / 1000;
     race_.advance(dt, travelledQ8);

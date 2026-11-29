@@ -19,6 +19,8 @@
  */
 #pragma once
 
+#include "game/rules/RoadMath.h"
+
 namespace f1::hud {
 
 // --- Canvas the layout is proved against -------------------------------------
@@ -150,9 +152,10 @@ static_assert(kStateY + kGlyphHeight <= kBandHeight,
 static_assert(kTachY + kTachBarHeight <= kBandHeight,
               "HudLayout: the tachometer must stay inside the band");
 
-// The band against the road: it may not reach the horizon, which the projection
-// puts at 35 % of the frame's height.
-static_assert(kBandHeight * 100 < kNarrowestHeight * 35,
+// The band against the road: it may not reach the horizon. The share comes from
+// the projection itself rather than a copy of its number, so a road that moves
+// its horizon cannot leave the band hanging over the tarmac.
+static_assert(kBandHeight * 100 < kNarrowestHeight * road::kHorizonPercent,
               "HudLayout: the band must stay above the road's horizon");
 
 }  // namespace f1::hud

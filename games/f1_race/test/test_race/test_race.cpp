@@ -336,7 +336,7 @@ void test_hud_columns_fit_the_narrowest_canvas(void) {
 }
 
 void test_hud_band_stays_above_the_road(void) {
-    TEST_ASSERT_TRUE(hud::kBandHeight < hud::kNarrowestHeight * 35 / 100);
+    TEST_ASSERT_TRUE(hud::kBandHeight < hud::kNarrowestHeight * road::kHorizonPercent / 100);
     TEST_ASSERT_TRUE(hud::kStateY + hud::kGlyphHeight <= hud::kBandHeight);
     TEST_ASSERT_TRUE(hud::kValueY + hud::kGlyphHeight * hud::kValueScale <= hud::kStateY);
 }

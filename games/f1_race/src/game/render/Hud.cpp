@@ -52,7 +52,8 @@ void Hud::draw(gfx::Renderer& renderer, int width, const Race& race, const GearB
     const int timeX = scoreX - hud::kColumnGap - hud::kTimeWidth;
 
     const int seconds = race.secondsLeft();
-    std::snprintf(buffer, sizeof(buffer), "%02d", seconds > kMaxSecondsShown ? kMaxSecondsShown : seconds);
+    const int shownSeconds = seconds > kMaxSecondsShown ? kMaxSecondsShown : seconds;
+    std::snprintf(buffer, sizeof(buffer), "%02d", shownSeconds);
     renderer.drawText("TIME", timeX, hud::kLabelY, Color::Gray, 1);
     renderer.drawText(buffer, timeX, hud::kValueY, Color::White, hud::kValueScale);
 

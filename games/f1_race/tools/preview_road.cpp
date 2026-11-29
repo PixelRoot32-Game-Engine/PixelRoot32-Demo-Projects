@@ -76,14 +76,15 @@ struct Canvas {
     }
 };
 
-/// The car's palette slots, resolved to the same RGB332 bytes `assets/Car.h`
-/// resolves them to on the engine side. Index 0 never lands here.
+/// The car's palette slots with the RGB values the engine's PR32 palette gives
+/// the names `assets/Car.h` uses (see `PaletteDefs.h`). The canvas is RGB332, so
+/// these narrow exactly the way the demo's own surface narrows them.
 constexpr f1::palette::Rgb kCarInks[5] = {
-    {0, 0, 0},       // 0 transparent (never drawn)
-    {221, 34, 24},   // 1 body: Color::Red
-    {255, 255, 255}, // 2 wing: Color::White
-    {0, 0, 0},       // 3 tyres and cockpit: Color::Black
-    {150, 150, 150}, // 4 rims: Color::Gray
+    {0, 0, 0},       // 0 transparent, never drawn
+    {193, 18, 31},   // 1 body: Color::Red, PR32 0xB884 (#C1121F)
+    {255, 255, 255}, // 2 wing: Color::White, 0xFFFF
+    {0, 0, 0},       // 3 tyres and cockpit: Color::Black, 0x0000
+    {141, 141, 141}, // 4 rims: Color::Gray, PR32 0x8C71 (#8D8D8D)
 };
 
 /// Blits one 4bpp frame: two pixels per byte, low nibble is the left pixel.
