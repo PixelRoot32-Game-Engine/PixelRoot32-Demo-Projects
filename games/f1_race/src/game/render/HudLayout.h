@@ -72,10 +72,41 @@ inline constexpr int kBandTop = 16;
 inline constexpr int kBandHeight = 32;
 inline constexpr int kBandBottom = kBandTop + kBandHeight;
 
+/// The band does not touch the frame: the original's black field runs from x=16
+/// to x=239 on a 256-px screen, so it is inset by 16/256 of the width on each
+/// side. That proportion is kept instead of a fixed number, so the band reads the
+/// same on the square panel and on the wide window.
+inline constexpr int kBandInsetNumerator = 16;
+inline constexpr int kBandInsetDenominator = 256;
+
+/// @brief Left/right edge of the band's black field on a canvas `width` px wide.
+[[nodiscard]] constexpr int bandLeft(int width) {
+    return width * kBandInsetNumerator / kBandInsetDenominator;
+}
+
+[[nodiscard]] constexpr int bandRight(int width) {
+    return width - bandLeft(width);
+}
+
+/// @brief Width of the band's black field.
+[[nodiscard]] constexpr int bandWidth(int width) {
+    return bandRight(width) - bandLeft(width);
+}
+
+/// @brief Absolute column of a band-relative one.
+[[nodiscard]] constexpr int column(int width, int relative) {
+    return bandLeft(width) + relative;
+}
+
 // --- The tachometer ----------------------------------------------------------
 
-/// Left edge of the first bar.
-inline constexpr int kTachX = 24;
+/// Columns are measured from the band's LEFT EDGE, not from the frame: the
+/// original's field starts at x=16 of 256 and every element sits at a fixed
+/// offset inside it, so shifting the band shifts the whole cluster with it.
+inline constexpr int kBandGap = 8;   ///< From the field's edge to the first bar.
+
+/// Left edge of the first bar, relative to the band.
+inline constexpr int kTachX = 24 - 16;
 
 /// Bars the row holds: sixteen, at four-pixel pitch.
 inline constexpr int kTachBars = 16;
@@ -105,7 +136,7 @@ inline constexpr int kTachWarmBars = 4;
 // --- The speed readout -------------------------------------------------------
 
 /// Right edge of the number: the original right-aligns it against `km/h`.
-inline constexpr int kSpeedRight = 72;
+inline constexpr int kSpeedRight = 72 - 16;
 
 /// Digits are two tiles tall, so a three-digit reading is 24 px wide.
 inline constexpr int kSpeedDigitWidth = 8;
@@ -114,12 +145,12 @@ inline constexpr int kSpeedDigits = 3;
 inline constexpr int kSpeedY = kBandTop + 16;
 
 /// `km/h`, in the original's two lines: the unit above the stroke.
-inline constexpr int kUnitX = 72;
+inline constexpr int kUnitX = 72 - 16;
 inline constexpr int kUnitY = kBandTop + 16;
 
 // --- The LOW/HI tower --------------------------------------------------------
 
-inline constexpr int kGearX = 96;
+inline constexpr int kGearX = 96 - 16;
 inline constexpr int kGearWidth = 16;
 inline constexpr int kLowLabelY = kBandTop;
 inline constexpr int kLowTrapezoidY = kBandTop + 9;
@@ -133,25 +164,29 @@ inline constexpr int kTrapezoidWidest = 13;
 
 // --- TIME and SCORE ----------------------------------------------------------
 
-inline constexpr int kTimeLabelX = 128;
+inline constexpr int kTimeLabelX = 128 - 16;
 inline constexpr int kTimeLabelY = kBandTop;
-inline constexpr int kScoreLabelX = 120;
+inline constexpr int kScoreLabelX = 120 - 16;
 inline constexpr int kScoreLabelY = kBandTop + 16;
 
 /// Both readings are centred on the same column, under their labels.
-inline constexpr int kValueCentreX = 144;
+inline constexpr int kValueCentreX = 144 - 16;
 inline constexpr int kTimeValueY = kBandTop + 8;
 inline constexpr int kScoreValueY = kBandTop + 24;
 
 // --- The circuit map ---------------------------------------------------------
 
-/// The original's map is nine by four tiles.
+/// The original's map is nine by four tiles inside a 224-px band. It is the one
+/// element that gives way when the canvas is narrower than the console's 256, and
+/// the one that grows when it is wider: everything else keeps its own columns.
+inline constexpr int kMapMinWidth = 48;
 inline constexpr int kMapWidth = 72;
 inline constexpr int kMapHeight = 32;
 
-/// The widest the map grows on a wide canvas: past this the loop is a ribbon and
-/// the extra pixels are better spent as gap.
-inline constexpr int kMapMaxWidth = 128;
+/// The widest the map grows on a wide canvas. Three times its height is as far as
+/// the original's nine-by-four box can stretch before the loop reads as a ribbon;
+/// past that the extra pixels are better spent as black inside the band.
+inline constexpr int kMapMaxWidth = 96;
 inline constexpr int kMapY = kBandTop;
 
 /// The right margin the original keeps outside its map.
@@ -159,18 +194,20 @@ inline constexpr int kMargin = 1;
 
 /// @brief The minimap's width on a canvas `width` px wide.
 ///
-/// The map is the one element that grows with the frame: the readouts keep the
-/// original's columns and the extra pixels become map, up to a cap. That is what
-/// keeps a 320-px window from being a 240-px band with a hole in it.
+/// The map ends at the band's right edge, as the original's does, and takes
+/// whatever the readouts leave: the readouts keep their columns and the rest is
+/// map, up to a cap. That is what keeps a 320-px window from being a 240-px band
+/// with a hole in it.
 [[nodiscard]] constexpr int mapWidth(int width) {
-    const int room = width - kMargin - (kValueCentreX + kCellAdvance * 2) - 8;
+    const int room =
+        bandRight(width) - kMargin - column(width, kValueCentreX + kCellAdvance * 2) - 4;
     const int capped = room > kMapMaxWidth ? kMapMaxWidth : room;
-    return capped < kMapWidth ? kMapWidth : capped;
+    return capped < kMapMinWidth ? kMapMinWidth : capped;
 }
 
 /// @brief Left edge of the minimap's box on a canvas `width` px wide.
 [[nodiscard]] constexpr int mapX(int width) {
-    return width - kMargin - mapWidth(width);
+    return bandRight(width) - kMargin - mapWidth(width);
 }
 
 /// @brief Half the drawing area of the map, horizontally, on `width` px.
@@ -208,11 +245,15 @@ static_assert(kUnitY + 2 * kGlyphHeight <= kBandBottom,
               "HudLayout: the two-line unit must stay inside the band");
 static_assert(kMapY + kMapHeight <= kBandBottom,
               "HudLayout: the minimap must stay inside the band");
-static_assert(mapX(kNarrowestWidth) + mapWidth(kNarrowestWidth) <=
-                  kNarrowestWidth - kMargin,
-              "HudLayout: the minimap must end inside the frame margin");
-static_assert(mapWidth(kNarrowestWidth) >= kMapWidth,
-              "HudLayout: the narrowest canvas still gets the full map");
+static_assert(bandLeft(kNarrowestWidth) > 0,
+              "HudLayout: the band must be inset from the frame edge");
+static_assert(mapX(kNarrowestWidth) + mapWidth(kNarrowestWidth) ==
+                  bandRight(kNarrowestWidth) - kMargin,
+              "HudLayout: the minimap must end at the band's own margin");
+static_assert(mapX(kNarrowestWidth) > column(kNarrowestWidth, kValueCentreX) + kCellAdvance,
+              "HudLayout: the minimap must clear the readouts");
+static_assert(mapWidth(kNarrowestWidth) >= kMapMinWidth,
+              "HudLayout: the narrowest canvas still gets a legible map");
 static_assert(mapWidth(320) <= kMapMaxWidth,
               "HudLayout: the map stops growing at its cap");
 static_assert(mapRadiusX(kNarrowestWidth) >= 3 && kMapRadiusY >= 3,

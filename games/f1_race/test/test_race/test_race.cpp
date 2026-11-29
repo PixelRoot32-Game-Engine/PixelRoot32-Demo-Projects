@@ -956,8 +956,13 @@ bool hasCells(const RecordingTarget& target, const char* word, int x, int y) {
 void test_hud_columns_fit_the_narrowest_canvas(void) {
     // The map ends at the frame margin and the readouts end before it starts:
     // those two are what pay for the map.
-    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth - hud::kMargin,
+    // The band is inset from the frame and the map ends at the band's own margin,
+    // which is the original's composition: the black field stops short of both
+    // edges and the map touches its right side.
+    TEST_ASSERT_EQUAL_INT(hud::bandRight(hud::kNarrowestWidth) - hud::kMargin,
                           hud::mapX(hud::kNarrowestWidth) + hud::mapWidth(hud::kNarrowestWidth));
+    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth * 16 / 256, hud::bandLeft(hud::kNarrowestWidth));
+    TEST_ASSERT_TRUE(hud::bandLeft(hud::kNarrowestWidth) > 0);
     TEST_ASSERT_TRUE(hud::kScoreLabelX + hud::cellWidth(5) < hud::mapX(hud::kNarrowestWidth));
     TEST_ASSERT_TRUE(hud::kValueCentreX + hud::cellWidth(3) / 2 <= hud::mapX(hud::kNarrowestWidth));
 
@@ -968,8 +973,11 @@ void test_hud_columns_fit_the_narrowest_canvas(void) {
                           hud::tachBarY(hud::kTachBars - 1));
     TEST_ASSERT_TRUE(hud::kTachX + hud::kTachDiagonalBars * hud::kTachPitch <=
                      hud::kSpeedRight - hud::kSpeedDigits * hud::kSpeedDigitWidth);
-    // The map is the original's wide block, not a ribbon.
-    TEST_ASSERT_TRUE(hud::kMapWidth >= 2 * hud::kMapHeight);
+    // The map keeps a block, not a ribbon, at both ends of the range: the
+    // original's nine-by-four box is 2.25:1 and this never leaves 1.75:1..3:1.
+    TEST_ASSERT_TRUE(hud::mapWidth(240) >= hud::kMapHeight * 7 / 4);
+    TEST_ASSERT_TRUE(hud::mapWidth(320) <= hud::kMapHeight * 3);
+    TEST_ASSERT_TRUE(hud::mapWidth(320) >= hud::mapWidth(240));
 }
 
 void test_hud_band_stays_above_the_road(void) {
@@ -992,7 +1000,8 @@ void test_hud_columns_still_fit_a_wide_canvas(void) {
     // The map is placed from the frame's right edge and the readouts keep their
     // columns, so a wider frame becomes map and then gap, not a stretched number.
     constexpr int kWide = 320;
-    TEST_ASSERT_EQUAL_INT(kWide - hud::kMargin, hud::mapX(kWide) + hud::mapWidth(kWide));
+    TEST_ASSERT_EQUAL_INT(hud::bandRight(kWide) - hud::kMargin,
+                          hud::mapX(kWide) + hud::mapWidth(kWide));
     TEST_ASSERT_TRUE(hud::mapX(kWide) > hud::mapX(hud::kNarrowestWidth));
     TEST_ASSERT_TRUE(hud::mapWidth(kWide) >= hud::mapWidth(hud::kNarrowestWidth));
 }
@@ -1021,18 +1030,18 @@ void test_hud_paints_the_band_and_sixteen_bars(void) {
     RecordingTarget target;
     hud::paint(target, 240, race, box, mapShape(), 0);
 
-    // The band comes first, across the whole width, below the sky strip.
+    // The band comes first, inset from both frame edges and below the sky strip.
     TEST_ASSERT_TRUE(target.rects.size() >= static_cast<std::size_t>(1 + hud::kTachBars));
-    TEST_ASSERT_EQUAL_INT(0, target.rects[0].x);
+    TEST_ASSERT_EQUAL_INT(hud::bandLeft(240), target.rects[0].x);
     TEST_ASSERT_EQUAL_INT(hud::kBandTop, target.rects[0].y);
-    TEST_ASSERT_EQUAL_INT(240, target.rects[0].w);
+    TEST_ASSERT_EQUAL_INT(hud::bandWidth(240), target.rects[0].w);
     TEST_ASSERT_EQUAL_INT(hud::kBandHeight, target.rects[0].h);
     TEST_ASSERT_TRUE(target.rects[0].ink == hud::Ink::Black);
 
     // Then the bars, where the layout says they go, all dim at a standstill.
     for (int bar = 0; bar < hud::kTachBars; ++bar) {
         const RecordingTarget::Rect& rect = target.rects[1 + bar];
-        TEST_ASSERT_EQUAL_INT(hud::kTachX + bar * hud::kTachPitch, rect.x);
+        TEST_ASSERT_EQUAL_INT(hud::column(240, hud::kTachX) + bar * hud::kTachPitch, rect.x);
         TEST_ASSERT_EQUAL_INT(hud::tachBarY(bar), rect.y);
         TEST_ASSERT_EQUAL_INT(hud::kTachBarWidth, rect.w);
         TEST_ASSERT_EQUAL_INT(hud::kTachBarHeight, rect.h);
@@ -1047,8 +1056,8 @@ void test_hud_paints_the_band_and_sixteen_bars(void) {
 
     // And the readouts exist on their own cells: the gear words, TIME and
     // SCORE, and the unit's two lines.
-    TEST_ASSERT_TRUE(hasCells(target, "LOW", hud::kGearX, hud::kLowLabelY));
-    TEST_ASSERT_TRUE(hasCells(target, "HI", hud::kGearX, hud::kHighLabelY));
+    TEST_ASSERT_TRUE(hasCells(target, "LOW", hud::column(240, hud::kGearX), hud::kLowLabelY));
+    TEST_ASSERT_TRUE(hasCells(target, "HI", hud::column(240, hud::kGearX), hud::kHighLabelY));
     // The unit is art, not text: some pixel of its block has to be drawn at the
     // unit's column, and none of it may run past the block's own width.
     int unitRuns = 0;
@@ -1056,7 +1065,8 @@ void test_hud_paints_the_band_and_sixteen_bars(void) {
         if (rect.y < hud::kUnitY || rect.y >= hud::kUnitY + hud::kUnitHeight) {
             continue;
         }
-        if (rect.x < hud::kUnitX || rect.x + rect.w > hud::kUnitX + hud::kUnitWidth) {
+        const int unitX = hud::column(240, hud::kUnitX);
+        if (rect.x < unitX || rect.x + rect.w > unitX + hud::kUnitWidth) {
             continue;
         }
         if (rect.ink == hud::Ink::Cyan && rect.h == 1) {
@@ -1064,8 +1074,8 @@ void test_hud_paints_the_band_and_sixteen_bars(void) {
         }
     }
     TEST_ASSERT_TRUE(unitRuns > 0);
-    TEST_ASSERT_TRUE(hasCells(target, "TIME", hud::kTimeLabelX, hud::kTimeLabelY));
-    TEST_ASSERT_TRUE(hasCells(target, "SCORE", hud::kScoreLabelX, hud::kScoreLabelY));
+    TEST_ASSERT_TRUE(hasCells(target, "TIME", hud::column(240, hud::kTimeLabelX), hud::kTimeLabelY));
+    TEST_ASSERT_TRUE(hasCells(target, "SCORE", hud::column(240, hud::kScoreLabelX), hud::kScoreLabelY));
 }
 
 void test_hud_tachometer_lights_from_the_left_and_warms_at_the_top(void) {
@@ -1114,16 +1124,16 @@ void test_hud_speed_digits_are_two_tiles_tall_and_right_aligned(void) {
     for (const RecordingTarget::Rect& rect : target.rects) {
         if (rect.y == hud::kSpeedY && rect.h == 1 && rect.w == 6 &&
             rect.ink == hud::Ink::Orange) {
-            TEST_ASSERT_TRUE(rect.x >= hud::kSpeedRight - hud::kSpeedDigits * hud::kSpeedDigitWidth);
-            TEST_ASSERT_TRUE(rect.x < hud::kSpeedRight);
+            TEST_ASSERT_TRUE(rect.x >= hud::column(240, hud::kSpeedRight) - hud::kSpeedDigits * hud::kSpeedDigitWidth);
+            TEST_ASSERT_TRUE(rect.x < hud::column(240, hud::kSpeedRight));
             ++tops;
         }
     }
     TEST_ASSERT_EQUAL_INT(hud::kSpeedDigits, tops);
     // Two tiles tall, measured on the segment extremes: the top row and the
     // bottom one are both drawn for a digit that has them.
-    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 1, hud::kSpeedY) != nullptr);
-    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 1,
+    TEST_ASSERT_TRUE(findRect(target, hud::column(240, hud::kSpeedRight) - 8 + 1, hud::kSpeedY) != nullptr);
+    TEST_ASSERT_TRUE(findRect(target, hud::column(240, hud::kSpeedRight) - 8 + 1,
                               hud::kSpeedY + hud::kSpeedDigitHeight - 1) != nullptr);
 }
 
@@ -1140,20 +1150,21 @@ void test_hud_gear_tower_lights_the_gear_in_use(void) {
     // LOW's trapezoid points down: its widest row is at the top. The lit one is
     // the salmon the original uses, not a generic red.
     const RecordingTarget::Rect* lowLit =
-        findRect(lowTarget, hud::kGearX, hud::kLowTrapezoidY);
+        findRect(lowTarget, hud::column(240, hud::kGearX), hud::kLowTrapezoidY);
     TEST_ASSERT_TRUE(lowLit != nullptr);
     TEST_ASSERT_EQUAL_INT(hud::kTrapezoidWidest, lowLit->w);
     TEST_ASSERT_EQUAL_INT(1, lowLit->h);
     TEST_ASSERT_TRUE(lowLit->ink == hud::Ink::Orange);
     // And it narrows row by row into a trapezoid, not a rectangle.
     TEST_ASSERT_EQUAL_INT(hud::kTrapezoidWidest - 2,
-                          findRect(lowTarget, hud::kGearX + 1,
+                          findRect(lowTarget, hud::column(240, hud::kGearX) + 1,
                                    hud::kLowTrapezoidY + 1)->w);
 
     bool highDim = false;
     bool highLit = false;
     for (const RecordingTarget::Rect& rect : lowTarget.rects) {
-        if (rect.x < hud::kGearX || rect.x >= hud::kGearX + hud::kGearWidth) {
+        if (rect.x < hud::column(240, hud::kGearX) ||
+            rect.x >= hud::column(240, hud::kGearX) + hud::kGearWidth) {
             continue;
         }
         if (rect.y < hud::kHighTrapezoidY ||
@@ -1174,7 +1185,8 @@ void test_hud_gear_tower_lights_the_gear_in_use(void) {
     bool lowLitHigh = false;
     bool highLitNow = false;
     for (const RecordingTarget::Rect& rect : highTarget.rects) {
-        if (rect.x < hud::kGearX || rect.x >= hud::kGearX + hud::kGearWidth) {
+        if (rect.x < hud::column(240, hud::kGearX) ||
+            rect.x >= hud::column(240, hud::kGearX) + hud::kGearWidth) {
             continue;
         }
         const bool inLow = rect.y >= hud::kLowTrapezoidY &&
@@ -1193,8 +1205,8 @@ void test_hud_gear_tower_lights_the_gear_in_use(void) {
     TEST_ASSERT_FALSE(lowLitHigh);
     TEST_ASSERT_TRUE(highLitNow);
     // Only the trapezoids move: the labels keep their rows.
-    TEST_ASSERT_TRUE(hasCells(highTarget, "LOW", hud::kGearX, hud::kLowLabelY));
-    TEST_ASSERT_TRUE(hasCells(highTarget, "HI", hud::kGearX, hud::kHighLabelY));
+    TEST_ASSERT_TRUE(hasCells(highTarget, "LOW", hud::column(240, hud::kGearX), hud::kLowLabelY));
+    TEST_ASSERT_TRUE(hasCells(highTarget, "HI", hud::column(240, hud::kGearX), hud::kHighLabelY));
 }
 
 void test_hud_keeps_the_clock_at_zero_when_the_time_is_up(void) {
@@ -1208,7 +1220,7 @@ void test_hud_keeps_the_clock_at_zero_when_the_time_is_up(void) {
 
     RecordingTarget target;
     hud::paint(target, 240, race, box, mapShape(), 0);
-    TEST_ASSERT_TRUE(hasCells(target, "00", hud::kValueCentreX - hud::cellWidth(2) / 2,
+    TEST_ASSERT_TRUE(hasCells(target, "00", hud::column(240, hud::kValueCentreX) - hud::cellWidth(2) / 2,
                               hud::kTimeValueY));
     TEST_ASSERT_EQUAL_INT(-1, findText(target, "TIME UP"));
 }
@@ -1244,10 +1256,10 @@ void test_hud_readouts_stay_put_on_a_wider_frame(void) {
 
     // The readouts keep the original's columns; the extra width goes to the map,
     // and then to the gap between the readouts and it.
-    TEST_ASSERT_TRUE(hasCells(wide, "SCORE", hud::kScoreLabelX, hud::kScoreLabelY));
-    TEST_ASSERT_TRUE(hasCells(wide, "TIME", hud::kTimeLabelX, hud::kTimeLabelY));
-    TEST_ASSERT_TRUE(hasCells(narrow, "SCORE", hud::kScoreLabelX, hud::kScoreLabelY));
-    TEST_ASSERT_TRUE(hasCells(narrow, "TIME", hud::kTimeLabelX, hud::kTimeLabelY));
+    TEST_ASSERT_TRUE(hasCells(wide, "SCORE", hud::column(320, hud::kScoreLabelX), hud::kScoreLabelY));
+    TEST_ASSERT_TRUE(hasCells(wide, "TIME", hud::column(320, hud::kTimeLabelX), hud::kTimeLabelY));
+    TEST_ASSERT_TRUE(hasCells(narrow, "SCORE", hud::column(240, hud::kScoreLabelX), hud::kScoreLabelY));
+    TEST_ASSERT_TRUE(hasCells(narrow, "TIME", hud::column(240, hud::kTimeLabelX), hud::kTimeLabelY));
 }
 
 // --- The map's finish line ---------------------------------------------------

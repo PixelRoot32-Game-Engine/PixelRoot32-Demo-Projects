@@ -187,7 +187,8 @@ void paintNumber(Target& target, int value, int right, int y, int digits, Ink in
  */
 template <class Target>
 void paintBand(Target& target, int width, const Race& race, const GearBox& gears) {
-    target.rect(0, kBandTop, width, kBandHeight, Ink::Black);
+    // The black field is inset: the original's runs from x=16 to x=239 of 256.
+    target.rect(bandLeft(width), kBandTop, bandWidth(width), kBandHeight, Ink::Black);
 
     // Tachometer: a share of HI's top, so the sweep means "how fast" rather than
     // "how far into this gear". Only the scale lights; the bar past it is the
@@ -198,32 +199,33 @@ void paintBand(Target& target, int width, const Race& race, const GearBox& gears
         if (bar < filled) {
             ink = bar >= kTachScaleBars - kTachWarmBars ? Ink::Accent : Ink::Cyan;
         }
-        target.rect(kTachX + bar * kTachPitch, tachBarY(bar), kTachBarWidth,
+        target.rect(column(width, kTachX) + bar * kTachPitch, tachBarY(bar), kTachBarWidth,
                     kTachBarHeight, ink);
     }
 
     // Speed, right-aligned against the unit, in the two-tile readout digits.
     // The original paints the speed in the same salmon as the map and the lit
     // gear, which is what makes the band read as one instrument.
-    paintNumber(target, gears.kmh(), kSpeedRight, kSpeedY, kSpeedDigits, Ink::Orange);
+    paintNumber(target, gears.kmh(), column(width, kSpeedRight), kSpeedY, kSpeedDigits,
+                Ink::Orange);
     // The unit is the original's own four-tile block: "km" over "/h".
-    paintUnit(target, kUnitX, kUnitY, Ink::Cyan);
+    paintUnit(target, column(width, kUnitX), kUnitY, Ink::Cyan);
 
     // The tower: the LOW label over a trapezoid that points down, the HI label
     // under one that points up, and the gear in use lit.
     const bool high = gears.gear() == Gear::High;
-    paintCells(target, "LOW", kGearX, kLowLabelY, Ink::Cyan);
+    paintCells(target, "LOW", column(width, kGearX), kLowLabelY, Ink::Cyan);
     for (int row = 0; row < kTrapezoidRows; ++row) {
         const int inset = row;
-        target.rect(kGearX + inset, kLowTrapezoidY + row,
+        target.rect(column(width, kGearX) + inset, kLowTrapezoidY + row,
                     kTrapezoidWidest - 2 * inset, 1, high ? Ink::Gray : Ink::Orange);
     }
     for (int row = 0; row < kTrapezoidRows; ++row) {
         const int inset = kTrapezoidRows - 1 - row;
-        target.rect(kGearX + inset, kHighTrapezoidY + row,
+        target.rect(column(width, kGearX) + inset, kHighTrapezoidY + row,
                     kTrapezoidWidest - 2 * inset, 1, high ? Ink::Orange : Ink::Gray);
     }
-    paintCells(target, "HI", kGearX, kHighLabelY, Ink::Cyan);
+    paintCells(target, "HI", column(width, kGearX), kHighLabelY, Ink::Cyan);
 
     // Wide enough for a 10-digit score plus its terminator.
     char buffer[12];
@@ -232,17 +234,18 @@ void paintBand(Target& target, int width, const Race& race, const GearBox& gears
     const int seconds = race.secondsLeft();
     const int shownSeconds = seconds > kMaxSecondsShown ? kMaxSecondsShown : seconds;
     std::snprintf(buffer, sizeof(buffer), "%02d", shownSeconds);
-    paintCells(target, "TIME", kTimeLabelX, kTimeLabelY, Ink::White);
-    paintCells(target, buffer, kValueCentreX - numberWidth(2) / 2, kTimeValueY,
+    paintCells(target, "TIME", column(width, kTimeLabelX), kTimeLabelY, Ink::White);
+    paintCells(target, buffer, column(width, kValueCentreX) - numberWidth(2) / 2,
+               kTimeValueY,
                Ink::Accent);
 
     const std::uint32_t score = race.score();
     std::snprintf(buffer, sizeof(buffer), "%u",
                   static_cast<unsigned>(score > kMaxScoreShown ? kMaxScoreShown : score));
-    paintCells(target, "SCORE", kScoreLabelX, kScoreLabelY, Ink::White);
+    paintCells(target, "SCORE", column(width, kScoreLabelX), kScoreLabelY, Ink::White);
     const int scoreDigits = static_cast<int>(std::snprintf(nullptr, 0, "%u",
         static_cast<unsigned>(score > kMaxScoreShown ? kMaxScoreShown : score)));
-    paintCells(target, buffer, kValueCentreX - numberWidth(scoreDigits) / 2,
+    paintCells(target, buffer, column(width, kValueCentreX) - numberWidth(scoreDigits) / 2,
                kScoreValueY, Ink::Accent);
 }
 

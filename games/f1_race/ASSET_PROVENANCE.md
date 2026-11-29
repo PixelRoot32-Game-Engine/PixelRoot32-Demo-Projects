@@ -13,7 +13,7 @@ not shipped. It is what makes the claims below observable rather than remembered
 |---|---|---|---|---|
 | Player car, 40x32 | `src/generated/car.h` (tool: `tools/art_car.py`) | sprite table tiles `$00 $02 $03 $04 $05 $06 $07 $08 $09`, five columns by four rows, right column mirrored | sprite subpalette 4: `$0F` dark, `$16` body, `$30` light | OAM dump during a race: rows y=`$B8/$C0/$C8/$D0`, columns x=`$6C/$74/$7C/$84/$8C` |
 | Rival cars, five sizes | `src/generated/rivals.h` (tool: `tools/art_rivals.py`) | the player's frame, sampled down with nearest neighbour | subpalettes 4/5/6/7 | the beta places no opponent sprites in 900 frames at any skill level, so rivals reuse the one car the ROM draws, under the subpalettes the ROM reserves for it |
-| Band geometry | `src/game/render/HudLayout.h` | nametable rows 2..5 (y = 16..47), 32 px tall | background subpalettes 2 and 3 | nametable + attribute dump of a race frame |
+| Band geometry | `src/game/render/HudLayout.h` | nametable rows 2..5 (y = 16..47), 32 px tall, and columns 2..29 — a 224-px field inset 16 px from each edge of the console's 256 | background subpalettes 2 and 3 | nametable + attribute dump of a race frame; the black field's bounding box measures x = 16..239, y = 16..47 in the framebuffer |
 | Tachometer | `HudLayout.h`, `HudPainter.h` | tiles `$41 $47 $42 $39 $3D $3E $36 $3F $40` | `$0F` dark, `$26` salmon, `$2C` cyan | bar tops measured pixel by pixel off the rendered frame: sixteen 3-px bars at 4-px pitch, four climbing 4 px each, the rest flat |
 | Speed digits | `HudPainter.h` (`paintDigit`) | two-tile-tall readout, 8x16 per digit | `$26` salmon | the speed column is tiles 6..8 of the band |
 | `km/h` unit | `HudPainter.h` (`kUnitRows`) | background tiles `$3D $3E` over `$3F $40` | `$2C` cyan | tile bitmaps traced straight out of the pattern table |
@@ -35,6 +35,13 @@ not shipped. It is what makes the claims below observable rather than remembered
 - **Map shape per circuit.** The beta's map is a nine-by-four box with a cyan tick and a white
   marker; the loop drawn inside it is the demo's own outline, which is what the retail screen
   shows.
+- **Band width.** The original's field is 224 px on a 256 screen, i.e. 16/256 of
+  the width on each side, and its columns are offsets inside that field. The demo
+  keeps the proportion, so the field is 15 px in from each edge at 240 and 20 at
+  320, and every readout moves with it. The console's 256 leaves the map 72 px;
+  a 240-px canvas leaves it 57, because the map is the element that gives way —
+  the readouts keep their absolute columns. On a wider canvas the map grows back,
+  capped at three times its height.
 - **Board scale.** The original's banner is a fixed 16x40 sprite because its
   roadside scrolls instead of converging; the demo's road is a projection, where
   a fixed 40-pixel board thirty segments away would stand as tall as the whole
