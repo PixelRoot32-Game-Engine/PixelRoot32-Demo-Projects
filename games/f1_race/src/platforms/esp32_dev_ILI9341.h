@@ -9,6 +9,7 @@
 #include <drivers/esp32/ESP32_I2S_AudioBackend.h>
 #endif
 
+#include "game/audio/AudioDirector.h"
 #include "game/scenes/RaceScene.h"
 #include "game/scenes/TitleScene.h"
 
@@ -34,7 +35,14 @@ pr32::input::InputConfig inputConfig(BTN_PIN_UP, BTN_PIN_DOWN, BTN_PIN_LEFT,
                                      BTN_PIN_START, BTN_PIN_SELECT);
 
 #if PIXELROOT32_ENABLE_AUDIO
-// I2S on 5/21/19 for this board: none of them is a TFT or button pin above.
+// I2S output to a MAX98357A-class DAC on 5 (BCLK), 21 (LRCK) and 19 (DOUT).
+// None of the three is a TFT/SPI pin or a button pin above. 25 and 26 are the
+// SoC's internal-DAC pins and are left to the D-pad on this board; audio is
+// digital over I2S and never goes through ESP32_DAC_AudioBackend.
+//
+// 5 follows `top_down_city`'s CYD file, which is the wiring that ran on a bench.
+// Its own comment above those constants says 17; the constants are the claim
+// that was tested, so this demo takes them and leaves the comment where it is.
 const int I2S_BCLK_PIN = 5;
 const int I2S_LRCK_PIN = 21;
 const int I2S_DOUT_PIN = 19;
@@ -53,11 +61,17 @@ f1::TitleScene titleScene;
 void setup() {
     engine.init();
 
+#if PIXELROOT32_ENABLE_AUDIO
+    f1::AudioDirector::instance().bind(&engine.getAudioEngine(),
+                                       &engine.getMusicPlayer());
+#endif
+
     // The demo opens on the title: three levels, and the race starts on the
     // first circuit of the one that gets picked.
     titleScene.setRaceScene(&raceScene);
     raceScene.setTitleScene(&titleScene);
     engine.setScene(&titleScene);
+    f1::AudioDirector::instance().playTitle();
 }
 
 void loop() {

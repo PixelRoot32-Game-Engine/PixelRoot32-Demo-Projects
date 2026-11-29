@@ -22,6 +22,7 @@
 #include "game/rules/Gears.h"
 #include "game/rules/Levels.h"
 #include "game/rules/Minimap.h"
+#include "game/rules/Palette.h"
 #include "game/rules/Race.h"
 #include "game/rules/RivalTiers.h"
 #include "game/rules/Traffic.h"
@@ -617,6 +618,65 @@ void test_the_minimap_outline_is_a_closed_walk_that_the_car_follows(void) {
     TEST_ASSERT_EQUAL_INT(minimap::kPoints - 1, minimap::indexAt(circuit, 99999 << 8));
 }
 
+// --- The landscape's tones ---------------------------------------------------
+
+void test_every_tone_is_on_the_rgb332_grid_and_day_is_the_base(void) {
+    const palette::Role landscape[] = {palette::Role::Sky, palette::Role::Grass,
+                                       palette::Role::HillFar, palette::Role::HillNear};
+
+    // Same contract as the base table: a tone that does not survive RGB332 would
+    // make a raw span and an engine primitive disagree on the panel, which is
+    // exactly what the colour probe exists to catch.
+    for (int tone = 0; tone < palette::kToneCount; ++tone) {
+        const palette::Tone value = static_cast<palette::Tone>(tone);
+        for (palette::Role role : landscape) {
+            TEST_ASSERT_TRUE(palette::isRgb332Exact(palette::rgb(value, role)));
+        }
+        // A tone is a landscape, not a repaint: everything that belongs to the
+        // road and the cars resolves to the base table whatever the sky does.
+        TEST_ASSERT_EQUAL_UINT16(palette::toRgb565(palette::rgb(palette::Role::Asphalt)),
+                                 palette::toRgb565(palette::rgb(value, palette::Role::Asphalt)));
+    }
+
+    // Day is what F2 shipped, so the default tone cannot change an old frame.
+    for (palette::Role role : landscape) {
+        const palette::Rgb base = palette::rgb(role);
+        const palette::Rgb day = palette::rgb(palette::Tone::Day, role);
+        TEST_ASSERT_EQUAL_UINT8(base.r, day.r);
+        TEST_ASSERT_EQUAL_UINT8(base.g, day.g);
+        TEST_ASSERT_EQUAL_UINT8(base.b, day.b);
+    }
+
+    // And two tones that resolved the same would be one tone with two names.
+    for (int a = 0; a < palette::kToneCount; ++a) {
+        for (int b = a + 1; b < palette::kToneCount; ++b) {
+            bool differs = false;
+            for (palette::Role role : landscape) {
+                const palette::Rgb left = palette::rgb(static_cast<palette::Tone>(a), role);
+                const palette::Rgb right = palette::rgb(static_cast<palette::Tone>(b), role);
+                differs = differs || left.r != right.r || left.g != right.g || left.b != right.b;
+            }
+            TEST_ASSERT_TRUE(differs);
+        }
+    }
+}
+
+void test_the_ten_circuits_spread_the_four_tones(void) {
+    bool used[palette::kToneCount] = {};
+
+    for (int i = 0; i < circuits::kCount; ++i) {
+        const int tone = static_cast<int>(circuits::kCircuits[i].tone);
+        TEST_ASSERT_TRUE(tone >= 0);
+        TEST_ASSERT_TRUE(tone < palette::kToneCount);
+        used[tone] = true;
+    }
+
+    // Four skies over ten circuits: a tone nobody runs is a table nobody sees.
+    for (int tone = 0; tone < palette::kToneCount; ++tone) {
+        TEST_ASSERT_TRUE(used[tone]);
+    }
+}
+
 // --- The rivals' sizes -------------------------------------------------------
 
 void test_the_rival_tiers_are_five_and_shrink_in_order(void) {
@@ -772,6 +832,24 @@ void test_hud_says_when_the_race_is_over(void) {
     TEST_ASSERT_EQUAL_INT(-1, findText(finished, "TIME UP"));
 }
 
+void test_hud_says_paused_in_the_state_slot(void) {
+    Race race;
+    race.start(gCircuit);
+    GearBox box;
+
+    // F6's pause is a state of the race, so it speaks in the same slot the two
+    // endings use -- one word, one place, and no pause icon to draw.
+    RecordingTarget paused;
+    hud::paintBand(paused, 240, race, box, true);
+    const int pause = findText(paused, "PAUSE");
+    TEST_ASSERT_TRUE(pause >= 0);
+    TEST_ASSERT_EQUAL_INT(hud::kStateY, paused.texts[pause].y);
+
+    RecordingTarget running;
+    hud::paintBand(running, 240, race, box, false);
+    TEST_ASSERT_EQUAL_INT(-1, findText(running, "PAUSE"));
+}
+
 void test_hud_score_sits_at_the_frames_right_margin(void) {
     Race race;
     race.start(gCircuit);
@@ -826,6 +904,8 @@ int main(int, char**) {
     RUN_TEST(test_the_title_marks_the_selected_level_and_prints_its_range);
     RUN_TEST(test_the_minimap_walks_the_circuit_into_a_landscape_box);
     RUN_TEST(test_the_minimap_outline_is_a_closed_walk_that_the_car_follows);
+    RUN_TEST(test_every_tone_is_on_the_rgb332_grid_and_day_is_the_base);
+    RUN_TEST(test_the_ten_circuits_spread_the_four_tones);
     RUN_TEST(test_the_rival_tiers_are_five_and_shrink_in_order);
 
     RUN_TEST(test_hud_columns_fit_the_narrowest_canvas);
@@ -834,6 +914,7 @@ int main(int, char**) {
     RUN_TEST(test_hud_paints_the_band_and_eight_tach_bars);
     RUN_TEST(test_hud_tachometer_and_gear_follow_the_box);
     RUN_TEST(test_hud_says_when_the_race_is_over);
+    RUN_TEST(test_hud_says_paused_in_the_state_slot);
     RUN_TEST(test_hud_score_sits_at_the_frames_right_margin);
 
     return UNITY_END();

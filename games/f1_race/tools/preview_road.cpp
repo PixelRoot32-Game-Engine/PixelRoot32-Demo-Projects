@@ -37,6 +37,7 @@
  *
  *   --rivals N | --no-rivals   override the circuit's own field
  *   --seed N                   lay the field out from another seed
+ *   --tone day|sunset|night|forest  repaint this circuit's sky
  *   --title | --level N        draw the title screen instead of the road
  *
  * The BMP header is written with host integers, so the tool is little-endian
@@ -347,6 +348,7 @@ int main(int argc, char** argv) {
     bool drawRivals = true;
     bool drawTitle = false;
     int level = 0;
+    const char* toneName = nullptr;              // -1: the circuit's own sky
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -385,6 +387,8 @@ int main(int argc, char** argv) {
             drawTitle = true;
         } else if (arg == "--level" && hasNext) {
             level = std::atoi(argv[++i]);
+        } else if (arg == "--tone" && hasNext) {
+            toneName = argv[++i];
         } else if (arg == "--seed" && hasNext) {
             seed = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 0));
         } else if (arg == "--size" && hasNext) {
@@ -436,7 +440,12 @@ int main(int argc, char** argv) {
     camera.zQ8 = static_cast<std::uint32_t>(zSegments) << 8;
 
     Canvas canvas(width, height);
-    const f1::Circuit& circuit = f1::circuits::kCircuits[circuitIndex];
+    // A copy: `--tone` repaints this circuit's sky without touching the table.
+    f1::Circuit circuit = f1::circuits::kCircuits[circuitIndex];
+    if (toneName != nullptr && !f1::palette::toneFromName(toneName, circuit.tone)) {
+        std::fprintf(stderr, "unknown tone: %s\n", toneName);
+        return 2;
+    }
     const f1::road::WalkResult result =
         f1::road::paint(canvas, projection, circuit, camera, width, height);
 
@@ -542,8 +551,9 @@ int main(int argc, char** argv) {
         }
     });
 
-    std::printf("circuit %d of %d, %d segments, %d x %d, z=%d seg, x=%d/256\n", circuitIndex + 1,
-                f1::circuits::kCount, circuit.count, width, height, zSegments, lateral);
+    std::printf("circuit %d of %d, %d segments, %d x %d, z=%d seg, x=%d/256, %s sky\n",
+                circuitIndex + 1, f1::circuits::kCount, circuit.count, width, height, zSegments,
+                lateral, f1::palette::toneName(circuit.tone));
     std::printf("horizon %d, band %d rows, half width at the bottom %d px\n", projection.horizon,
                 projection.rows, projection.halfWidth(projection.rows - 1));
     std::printf("far bend %d px; centre far/middle/near: %d/%d/%d\n", result.farBend, centreTop,

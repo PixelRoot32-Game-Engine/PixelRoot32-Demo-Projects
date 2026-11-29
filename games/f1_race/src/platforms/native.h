@@ -12,6 +12,7 @@
 
 #include <core/Log.h>
 
+#include "game/audio/AudioDirector.h"
 #include "game/rules/Launch.h"
 #include "game/scenes/RaceScene.h"
 #include "game/scenes/TitleScene.h"
@@ -54,6 +55,14 @@ int main(int argc, char* argv[]) {
 
     engine.init();
 
+#if PIXELROOT32_ENABLE_AUDIO
+    // The director is the demo's only holder of the two engine handles, and it
+    // has to be bound after init() (the devices exist) and before any scene can
+    // play: the title is the first thing on screen.
+    f1::AudioDirector::instance().bind(&engine.getAudioEngine(),
+                                       &engine.getMusicPlayer());
+#endif
+
     // The demo opens on the title: three levels, and the race starts on the
     // first circuit of the one that gets picked. `--race` / `--level N` skip
     // that step, which is the only way a script can get the profile window to
@@ -67,6 +76,7 @@ int main(int argc, char* argv[]) {
         engine.setScene(&raceScene);
     } else {
         engine.setScene(&titleScene);
+        f1::AudioDirector::instance().playTitle();
     }
 
     engine.run();
