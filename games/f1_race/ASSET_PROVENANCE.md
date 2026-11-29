@@ -42,6 +42,14 @@ not shipped. It is what makes the claims below observable rather than remembered
   a 240-px canvas leaves it 57, because the map is the element that gives way —
   the readouts keep their absolute columns. On a wider canvas the map grows back,
   capped at three times its height.
+- **Eye and band.** The ROM draws its road band as one fixed trapezoid in the
+  nametable and writes the PPU's horizontal scroll per scanline: a sampled frame
+  runs `124, 126, 134, ... 284`, i.e. about 1.3 px per line, so the near tarmac
+  sweeps while the horizon stays. The demo reproduces that as a lateral eye
+  position applied to every row in proportion to its own half width — 88 % of the
+  car's travel — and leaves the remaining 12 % as the car's movement on screen,
+  which is the ~10 px the ROM's sprite strays from x=128. `road::Camera::xQ8` is
+  that value and `road::bottomCentre` is where the car is placed against it.
 - **Board scale.** The original's banner is a fixed 16x40 sprite because its
   roadside scrolls instead of converging; the demo's road is a projection, where
   a fixed 40-pixel board thirty segments away would stand as tall as the whole

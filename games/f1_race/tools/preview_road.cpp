@@ -13,9 +13,10 @@
  *   /tmp/preview_road --circuit 0 --z 96 --x 0 -o /tmp/road.bmp
  *
  * `--z` is in segments, `--size WxH` sets the canvas (240x240 and 320x240 are
- * the two real ones) and `--x` is the car's lateral position in -256..256: since
- * F3 the road is always centred and the car moves across it, so `--x` places the
- * car -- `--frame centre|left|right` picks the steering frame. The tiles are
+ * the two real ones) and `--x` is the car's lateral position in -256..256. The
+ * eye follows 88 % of that, exactly as the scene does, so the road shears under
+ * the car; `--eye` overrides the eye's own position when a frame needs the two
+ * separated. `--frame centre|left|right` picks the steering frame. The tiles are
  * blitted from `src/generated/car.h`, the same bytes the demo uploads, with a
  * local colour table because the engine's palette is not available outside the
  * engine.
@@ -338,6 +339,7 @@ int main(int argc, char** argv) {
     int circuitIndex = 0;
     int zSegments = 96;
     int lateral = 0;
+    int eye = -1000000;                          // unset: follow the car
     int width = 240;
     int height = 240;
     const char* frameName = "centre";
@@ -364,6 +366,8 @@ int main(int argc, char** argv) {
             zSegments = std::atoi(argv[++i]);
         } else if (arg == "--x" && hasNext) {
             lateral = std::atoi(argv[++i]);
+        } else if (arg == "--eye" && hasNext) {
+            eye = std::atoi(argv[++i]);
         } else if (arg == "--frame" && hasNext) {
             frameName = argv[++i];
         } else if (arg == "--kmh" && hasNext) {
@@ -441,6 +445,7 @@ int main(int argc, char** argv) {
 
     f1::road::Camera camera;
     camera.zQ8 = static_cast<std::uint32_t>(zSegments) << 8;
+    camera.xQ8 = eye == -1000000 ? f1::road::eyeXQ8(lateral) : eye;
 
     Canvas canvas(width, height);
     // A copy: `--tone` repaints this circuit's sky without touching the table.
@@ -490,7 +495,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const int carX = f1::road::carColumn(projection.centreX,
+    const int carX = f1::road::carColumn(f1::road::bottomCentre(projection, camera),
                                         projection.halfWidth(projection.rows - 1),
                                         f1::generated::kCarWidth / 2, lateral);
     const int carY = height - f1::generated::kCarHeight - 2;
@@ -561,7 +566,8 @@ int main(int argc, char** argv) {
                 projection.rows, projection.halfWidth(projection.rows - 1));
     std::printf("far bend %d px; centre far/middle/near: %d/%d/%d\n", result.farBend, centreTop,
                 centreMiddle, centreBottom);
-    std::printf("car %s frame at %d,%d for x=%d/256\n", frameName, carX, carY, lateral);
+    std::printf("car %s frame at %d,%d for x=%d/256, eye %d/256\n", frameName, carX, carY,
+                lateral, camera.xQ8);
     if (drawRivals) {
         std::printf("rivals %d of seed 0x%08X:", field.count(),
                     static_cast<unsigned>(seed));

@@ -114,16 +114,47 @@ struct Projection {
 };
 
 /**
- * @brief Where the eye is: one scalar along the lap.
+ * @brief Where the eye is: how far along the lap, and how far across it.
  *
- * There is no lateral field on purpose. The car moves across the road; the road
- * does not slide underneath it. That is how the cabinet looked -- the car could
- * leave the tarmac at the edge of the frame -- and it also keeps the projection
- * independent of the driving rules.
+ * The lateral field is not decoration. The cabinet keeps its car within about
+ * eleven pixels of the screen centre and slides the road underneath instead: a
+ * frame of the ROM with the car off the line scrolls its band's bottom 160 px
+ * sideways while the horizon does not move, and a frame with the car on the line
+ * bends only 22 px at a mid row. That shear is what makes a corner pass close to
+ * the driver instead of being drawn at the horizon, so the eye's lateral
+ * position belongs to the projection, not to the car's sprite.
  */
 struct Camera {
     std::uint32_t zQ8 = 0;    ///< Lap position in Q8 segments.
+    std::int32_t xQ8 = 0;     ///< Lateral position, -256..256 like `carXQ8`.
 };
+
+/**
+ * @brief Share of the car's lateral travel the eye takes with it.
+ *
+ * The rest stays on screen as the car's own movement. Twelve percent of a
+ * 240-px frame's lane travel is about eleven pixels, which is how far the ROM's
+ * car sprite strays from the centre -- so the car still reads as being at the
+ * kerb, but the road is what moves.
+ */
+inline constexpr int kEyeFollowPercent = 88;
+
+/// @brief The eye's lateral position for a car at `carXQ8`.
+[[nodiscard]] constexpr std::int32_t eyeXQ8(std::int32_t carXQ8) {
+    return carXQ8 * kEyeFollowPercent / 100;
+}
+
+/// @brief Screen centre of the road at the nearest row, with the eye applied.
+///
+/// The road's bottom centre is what the car is placed against, so this is the one
+/// place the shear and the car's sprite have to agree.
+inline int bottomCentre(const Projection& projection, const Camera& camera) {
+    if (projection.rows <= 0) {
+        return projection.centreX;
+    }
+    const int halfBottom = projection.halfWidth(projection.rows - 1);
+    return projection.centreX - ((camera.xQ8 * halfBottom) >> 8);
+}
 
 /**
  * @brief Left column of an object for a lateral position across the road.
@@ -227,13 +258,17 @@ WalkResult walk(const Projection& projection, const Circuit& circuit, const Came
         }
         previousDistance = distance;
 
-        // The road is drawn centred: the bend is the only thing that moves it,
-        // because the car moves across the road rather than the other way
-        // round. See `carColumn` for the lateral placement.
-        const int bend = distance > 0
-                             ? ((lateral >> 4) * kBendGain) / distance
+        // The bend is the accumulated deviation divided by the distance that
+        // produced it -- the distance AHEAD of the eye, not the lap position.
+        // Dividing by the lap position was a real defect: the same corner bent
+        // less the further the car had travelled, so a circuit's feel changed
+        // from lap to lap and the near rows lost their bend entirely.
+        const int ahead = static_cast<int>((positionQ8 - camera.zQ8) >> 8);
+        const int bend = ahead > 0
+                             ? ((lateral >> 4) * kBendGain) / ahead
                              : 0;
-        row.centre = projection.centreX + bend;
+        const int eyeShift = (camera.xQ8 * row.halfWidth) >> 8;
+        row.centre = projection.centreX + bend - eyeShift;
 
         if (i == 0) {
             result.farBend = bend;

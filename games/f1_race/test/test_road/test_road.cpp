@@ -8,9 +8,11 @@
  *   - the curvature tables close, wrap with a mask and are a power of two, so
  *     "one lap" is a sum and not a special case;
  *   - the per-row walk keeps every row in its band, puts the bend on the side
- *     the curve says and grows it with distance, while the road itself stays
- *     centred -- the car moves across it, so the car's own placement is checked
- *     separately, against the road's edge.
+ *     the curve says and grows it with distance, and shears the band by the
+ *     eye's lateral position -- stronger near the camera than at the horizon,
+ *     which is what makes a corner sweep past instead of sitting far away;
+ *   - the car keeps its outer edge on the tarmac's edge with the eye applied,
+ *     so the shear moves the road and not the car's place on it.
  *
  * `paint` is exercised through a recording target: the painter writes spans
  * through a two-method interface, so the suite can assert that no row escapes
@@ -205,6 +207,93 @@ void test_bend_grows_with_distance(void) {
         TEST_ASSERT_TRUE(bend[static_cast<std::size_t>(i)] <= bend[static_cast<std::size_t>(i - 1)]);
     }
     TEST_ASSERT_TRUE(bend[0] > 0);
+}
+
+void test_the_eye_shears_the_near_rows_and_leaves_the_horizon(void) {
+    const road::Projection projection = makeProjection();
+    road::Camera camera;
+    camera.xQ8 = 256;
+
+    std::vector<int> shift(static_cast<std::size_t>(projection.rows), 0);
+    road::walk(projection, gStraightCircuit, camera, [&](const road::Row& row) {
+        shift[static_cast<std::size_t>(row.y - projection.horizon)] =
+            projection.centreX - row.centre;
+    });
+
+    // The eye is at the right kerb: the tarmac moves left, and the bottom row
+    // moves by exactly its own half width -- the eye's travel at 1:1 there.
+    TEST_ASSERT_EQUAL_INT(projection.halfWidth(projection.rows - 1),
+                          shift[static_cast<std::size_t>(projection.rows - 1)]);
+
+    // The horizon does not move: a single pixel of half width cannot carry a
+    // 256-pixel eye. That is the whole point -- the band sweeps under the car
+    // and the skyline stays.
+    TEST_ASSERT_TRUE(shift[0] <= 2);
+
+    // Monotone towards the camera, and never past the bottom row's shift.
+    for (int i = 1; i < projection.rows; ++i) {
+        TEST_ASSERT_TRUE(shift[static_cast<std::size_t>(i)] >=
+                         shift[static_cast<std::size_t>(i - 1)]);
+        TEST_ASSERT_TRUE(shift[static_cast<std::size_t>(i)] <=
+                         shift[static_cast<std::size_t>(projection.rows - 1)]);
+    }
+    TEST_ASSERT_TRUE(shift[static_cast<std::size_t>(projection.rows / 2)] > 0);
+
+    // The other side is the same magnitude, mirrored.
+    road::Camera other;
+    other.xQ8 = -256;
+    std::vector<int> mirrored(static_cast<std::size_t>(projection.rows), 0);
+    road::walk(projection, gStraightCircuit, other, [&](const road::Row& row) {
+        mirrored[static_cast<std::size_t>(row.y - projection.horizon)] =
+            row.centre - projection.centreX;
+    });
+    for (int i = 0; i < projection.rows; ++i) {
+        TEST_ASSERT_EQUAL_INT(shift[static_cast<std::size_t>(i)],
+                              mirrored[static_cast<std::size_t>(i)]);
+    }
+}
+
+void test_the_eye_follows_most_of_the_car_and_leaves_a_sliver_on_screen(void) {
+    TEST_ASSERT_EQUAL_INT(0, road::eyeXQ8(0));
+    TEST_ASSERT_EQUAL_INT(-road::eyeXQ8(200), road::eyeXQ8(-200));
+
+    // The car keeps roughly a tenth of its travel: enough to read that it is at
+    // the kerb, not enough for the car to be the thing that moves.
+    const int kept = 256 - road::eyeXQ8(256);
+    TEST_ASSERT_TRUE(kept >= 24);
+    TEST_ASSERT_TRUE(kept <= 40);
+
+    int previous = road::eyeXQ8(-256);
+    for (std::int32_t x = -192; x <= 256; x += 64) {
+        const int eye = road::eyeXQ8(x);
+        TEST_ASSERT_TRUE(eye >= previous);
+        previous = eye;
+    }
+}
+
+void test_the_car_keeps_its_edge_on_the_kerb_with_the_eye_shifted(void) {
+    const road::Projection projection = makeProjection();
+    const int halfBottom = projection.halfWidth(projection.rows - 1);
+    constexpr int kCarHalf = 20;
+
+    for (std::int32_t x = -256; x <= 256; x += 64) {
+        road::Camera camera;
+        camera.xQ8 = road::eyeXQ8(x);
+        const int centre = road::bottomCentre(projection, camera);
+        const int column = road::carColumn(centre, halfBottom, kCarHalf, x);
+
+        // Full lock puts the outer edge on the tarmac's edge even though the
+        // band has slid away from the frame's middle; in between the car never
+        // leaves the road it is being drawn on.
+        if (x == 256) {
+            TEST_ASSERT_EQUAL_INT(centre + halfBottom, column + 2 * kCarHalf);
+        }
+        if (x == -256) {
+            TEST_ASSERT_EQUAL_INT(centre - halfBottom, column);
+        }
+        TEST_ASSERT_TRUE(column >= centre - halfBottom);
+        TEST_ASSERT_TRUE(column + 2 * kCarHalf <= centre + halfBottom);
+    }
 }
 
 void test_car_column_follows_the_lateral_offset(void) {
@@ -688,6 +777,9 @@ int main(void) {
     RUN_TEST(test_straight_road_stays_centred);
     RUN_TEST(test_bend_follows_the_curve_sign);
     RUN_TEST(test_bend_grows_with_distance);
+    RUN_TEST(test_the_eye_shears_the_near_rows_and_leaves_the_horizon);
+    RUN_TEST(test_the_eye_follows_most_of_the_car_and_leaves_a_sliver_on_screen);
+    RUN_TEST(test_the_car_keeps_its_edge_on_the_kerb_with_the_eye_shifted);
     RUN_TEST(test_car_column_follows_the_lateral_offset);
     RUN_TEST(test_every_circuit_stays_in_its_band);
     RUN_TEST(test_dashes_follow_the_segment_index);

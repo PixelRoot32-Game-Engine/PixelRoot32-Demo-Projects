@@ -273,9 +273,11 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     lastFrame_ = frameStart;
 #endif
 
-    // The camera is just where the car is on the lap: the road itself never
-    // slides, the car moves across it.
-    const road::Camera camera{drive_.zQ8};
+    // The camera is where the car is on the lap, and most of where it is across
+    // the road: the eye takes the lateral travel with it and the road slides
+    // under the car, which is what makes a corner sweep past instead of sitting
+    // at the horizon.
+    const road::Camera camera{drive_.zQ8, road::eyeXQ8(drive_.carXQ8)};
     road_.draw(*circuit_, camera);
 
     // Traffic goes on the road it belongs to -- same walk, same rows, same bend
@@ -397,9 +399,12 @@ void RaceScene::drawBanner(gfx::Renderer& renderer, const char* text, const char
 void RaceScene::drawCar(gfx::Renderer& renderer) {
     const road::Projection& projection = road_.projection();
     // The car is placed against the nearest road row: that is the widest point
-    // of the road, so its edges are the ones the car has to stay between.
+    // of the road, so its edges are the ones the car has to stay between. The
+    // row's centre already carries the eye's shear, so the car is drawn against
+    // the tarmac it is actually on rather than against the frame's middle.
     const int halfBottom = projection.halfWidth(projection.rows - 1);
-    const int x = road::carColumn(projection.centreX, halfBottom,
+    const road::Camera camera{drive_.zQ8, road::eyeXQ8(drive_.carXQ8)};
+    const int x = road::carColumn(road::bottomCentre(projection, camera), halfBottom,
                                   generated::kCarWidth / 2, drive_.carXQ8);
     const int y = renderer.getLogicalHeight() - generated::kCarHeight - kCarFootingPx;
 
