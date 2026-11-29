@@ -49,31 +49,38 @@ inline constexpr int kMaxSecondsShown = 99;
  * with two errors in it. Every caller other than the profiler wants `paint`.
  */
 template <class Target>
-void paintBand(Target& target, int width, const Race& race, const GearBox& gears,
-               bool paused = false) {
+void paintBand(Target& target, int width, const Race& race, const GearBox& gears) {
     target.rect(0, 0, width, kBandHeight, Ink::Black);
 
     // Tachometer: a share of HI's top, so the sweep means "how fast" rather than
-    // "how far into this gear". The last bars of the range light in the warmer
-    // ink -- that is where the driver shifts, and the colour is what says so.
-    const int filled = gears.percentOfTop() * kTachBars / 100;
+    // "how far into this gear". Only the scale lights; the bars past it are the
+    // over-rev zone the reference keeps dark. The last lit bar is the shift point.
+    const int filled = gears.percentOfTop() * kTachScaleBars / 100;
     for (int bar = 0; bar < kTachBars; ++bar) {
         Ink ink = Ink::Gray;
         if (bar < filled) {
-            ink = bar >= kTachBars - kTachWarmBars ? Ink::Orange : Ink::Cyan;
+            ink = bar >= kTachScaleBars - kTachWarmBars ? Ink::Accent : Ink::Cyan;
         }
         target.rect(kTachX + bar * (kTachBarWidth + kTachBarGap), tachBarY(bar),
                     kTachBarWidth, kTachBarHeight, ink);
     }
 
-    // The tower: two blocks with their labels outside them. The lit block is the
-    // gear in use; the dim one is the gear the button would give.
+    // The tower: two triangles, as the reference draws them -- the LOW one points
+    // down, the HI one points up, and the gear in use is the lit one. Three
+    // stacked rows are a triangle at this size and need no primitive the band
+    // does not already have.
     const bool high = gears.gear() == Gear::High;
     target.text("LOW", kGearX, kGearY, 1, Ink::Cyan);
-    target.rect(kGearX, kGearLowBlockY, kGearWidth, kGearBlockHeight,
-                high ? Ink::Gray : Ink::Red);
-    target.rect(kGearX, kGearHighBlockY, kGearWidth, kGearBlockHeight,
-                high ? Ink::Red : Ink::Gray);
+    for (int row = 0; row < kGearTrapezoidRows; ++row) {
+        const int inset = row * (kGearWidth / 8);
+        target.rect(kGearX + inset, kGearLowBlockY + row * 2, kGearWidth - 2 * inset, 2,
+                    high ? Ink::Gray : Ink::Red);
+    }
+    for (int row = 0; row < kGearTrapezoidRows; ++row) {
+        const int inset = (kGearTrapezoidRows - 1 - row) * (kGearWidth / 8);
+        target.rect(kGearX + inset, kGearHighBlockY + row * 2, kGearWidth - 2 * inset, 2,
+                    high ? Ink::Red : Ink::Gray);
+    }
     target.text("HI", kGearX, kGearHighLabelY, 1, Ink::Cyan);
 
     // Wide enough for a 10-digit score plus its terminator.
@@ -83,33 +90,23 @@ void paintBand(Target& target, int width, const Race& race, const GearBox& gears
     // to the right is what gives the number its weight on a lit surface.
     target.text(buffer, kSpeedX + kSpeedShadow, kSpeedY + kSpeedShadow, kValueScale, Ink::Black);
     target.text(buffer, kSpeedX, kSpeedY, kValueScale, Ink::Red);
-    target.text("KMH", kUnitX, kUnitY, 1, Ink::Cyan);
+    // The engine font is upper case only: "KM/H" is the closest the band
+    // can get to the reference's "km/h" without inventing a second face.
+    target.text("KM/H", kUnitX, kUnitY, 1, Ink::Cyan);
 
-    // The right cluster is placed from the frame's right edge: on the 320 canvas
-    // the extra width becomes room, not a stretched number.
-    const int scoreLeft = scoreX(width);
-    const int timeLeft = timeX(width);
-
+    // TIME above SCORE in one column, as the reference stacks them. That column
+    // is as wide as the score, which is what pays for the wide map beside it.
     const int seconds = race.secondsLeft();
     const int shownSeconds = seconds > kMaxSecondsShown ? kMaxSecondsShown : seconds;
     std::snprintf(buffer, sizeof(buffer), "%02d", shownSeconds);
-    target.text("TIME", timeLeft, kLabelY, 1, Ink::White);
-    target.text(buffer, timeLeft, kValueY, kValueScale, Ink::Accent);
+    target.text("TIME", kInfoX, kTimeLabelY, 1, Ink::White);
+    target.text(buffer, kInfoX, kTimeValueY, kValueScale, Ink::Accent);
 
     const std::uint32_t score = race.score();
     std::snprintf(buffer, sizeof(buffer), "%u",
                   static_cast<unsigned>(score > kMaxScoreShown ? kMaxScoreShown : score));
-    target.text("SCORE", scoreLeft, kLabelY, 1, Ink::White);
-    target.text(buffer, scoreLeft, kValueY, kValueScale, Ink::Accent);
-
-    if (paused) {
-        // The pause speaks in the slot the endings use: one word, one place.
-        target.text("PAUSE", (width - cellWidth(5, 1)) / 2, kStateY, 1, Ink::White);
-    } else if (race.state != RaceState::Running) {
-        const bool finished = race.state == RaceState::Finished;
-        const char* text = finished ? "FINISH" : "TIME UP";
-        target.text(text, (width - cellWidth(finished ? 6 : 7, 1)) / 2, kStateY, 1, Ink::White);
-    }
+    target.text("SCORE", kInfoX, kScoreLabelY, 1, Ink::White);
+    target.text(buffer, kInfoX, kScoreValueY, kValueScale, Ink::Accent);
 }
 
 /**
@@ -129,16 +126,49 @@ void paintBand(Target& target, int width, const Race& race, const GearBox& gears
  * palette's red narrows to a dark crimson that a thirty-pixel loop loses against
  * the black band, and a map nobody can trace is not a map.
  */
+/// The scaling a shape gets on the band: one factor per axis, taken from the
+/// shape's own extent, so the loop FILLS its box the way the reference's does.
+/// `Minimap.h` already keeps the aspect; this is the deliberate stretch into a
+/// wide window, and doing it per axis is what makes an oval look like an oval
+/// instead of a lens.
+struct MapFrame {
+    int left;   ///< Column of the shape's origin.
+    int top;    ///< Row of the shape's origin.
+    int halfX;  ///< Largest |x| in the shape, at least 1.
+    int halfY;  ///< Largest |y| in the shape, at least 1.
+};
+
+inline MapFrame mapFrame(int width, const minimap::Shape& map) {
+    int halfX = 1;
+    int halfY = 1;
+    for (int i = 0; i < minimap::kPoints; ++i) {
+        const int ax = map.x[i] < 0 ? -map.x[i] : map.x[i];
+        const int ay = map.y[i] < 0 ? -map.y[i] : map.y[i];
+        halfX = ax > halfX ? ax : halfX;
+        halfY = ay > halfY ? ay : halfY;
+    }
+    return MapFrame{mapX(width) + mapWidth(width) / 2, kMapY + kMapHeight / 2, halfX,
+                    halfY};
+}
+
+inline int mapColumn(const MapFrame& frame, int value, int width) {
+    return frame.left + value * mapRadiusX(width) / frame.halfX;
+}
+
+inline int mapRow(const MapFrame& frame, int value) {
+    return frame.top + value * kMapRadiusY / frame.halfY;
+}
+
 template <class Target>
-void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot) {
-    const int mapLeft = mapX(width) + kMapWidth / 2;
-    const int mapTop = kMapY + kMapHeight / 2;
+void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot,
+                  bool paused = false) {
+    const MapFrame frame = mapFrame(width, map);
     int previousX = 0;
     int previousY = 0;
     for (int i = 0; i <= minimap::kPoints; ++i) {
         const int point = i % minimap::kPoints;
-        const int x = mapLeft + map.x[point] * kMapRadius / minimap::kScale;
-        const int y = mapTop + map.y[point] * kMapRadius / minimap::kScale;
+        const int x = mapColumn(frame, map.x[point], width);
+        const int y = mapRow(frame, map.y[point]);
         if (i > 0) {
             target.line(previousX, previousY, x, y, Ink::Orange);
         }
@@ -150,8 +180,8 @@ void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot)
     // The bar is perpendicular to that direction, which is what makes it read as
     // a line across the track at any orientation of the map.
     const minimap::StartMarker start = minimap::startMarker(map);
-    const int lineX = mapLeft + start.x * kMapRadius / minimap::kScale;
-    const int lineY = mapTop + start.y * kMapRadius / minimap::kScale;
+    const int lineX = mapColumn(frame, start.x, width);
+    const int lineY = mapRow(frame, start.y);
     const int alongX = start.dx == 0 ? 0 : (start.dx > 0 ? 1 : -1);
     const int alongY = start.dy == 0 ? 0 : (start.dy > 0 ? 1 : -1);
     for (int step = -2; step <= 2; ++step) {
@@ -160,8 +190,17 @@ void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot)
 
     // The car last, so it stays visible on the frame it is sitting on the line.
     const int car = dot < 0 ? 0 : (dot >= minimap::kPoints ? minimap::kPoints - 1 : dot);
-    target.rect(mapLeft + map.x[car] * kMapRadius / minimap::kScale - 1,
-                mapTop + map.y[car] * kMapRadius / minimap::kScale - 1, 3, 3, Ink::Cyan);
+    target.rect(mapColumn(frame, map.x[car], width) - 1, mapRow(frame, map.y[car]) - 1, 3, 3,
+                Ink::Cyan);
+
+    if (paused) {
+        // PAUSE is drawn over the map, not over the readouts: the map is the one
+        // thing the reference keeps silent, and covering it says "frozen" without
+        // hiding a number the driver might be watching.
+        target.rect(mapX(width), kMapY, mapWidth(width), kMapHeight, Ink::Black);
+        target.text("PAUSE", mapX(width) + (mapWidth(width) - cellWidth(5, 1)) / 2,
+                    kMapY + kMapHeight / 2 - kGlyphHeight / 2, 1, Ink::White);
+    }
 }
 
 /**

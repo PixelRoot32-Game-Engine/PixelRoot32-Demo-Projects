@@ -296,12 +296,11 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     drawMsAccum_ +=
         std::chrono::duration<double, std::milli>(hudStart - frameStart).count();
 #endif
-    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears,
-                  drive_.paused);
+    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears);
 #if defined(PLATFORM_NATIVE)
     const ProfileClock::time_point mapStart = ProfileClock::now();
 #endif
-    hud_.drawMinimap(renderer, renderer.getLogicalWidth(), map_, dot);
+    hud_.drawMinimap(renderer, renderer.getLogicalWidth(), map_, dot, drive_.paused);
 #if defined(PLATFORM_NATIVE)
     const ProfileClock::time_point hudEnd = ProfileClock::now();
     mapUsAccum_ += std::chrono::duration<double, std::micro>(hudEnd - mapStart).count();
