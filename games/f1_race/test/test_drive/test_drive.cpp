@@ -487,6 +487,43 @@ void test_the_scene_reads_held_controls_as_held(void) {
     TEST_ASSERT_EQUAL_INT(2, edgeQueries);
 }
 
+void test_the_scene_logs_through_the_engine_and_not_printf(void) {
+    // The engine has one output path (`pixelroot32::core::logging`), and the
+    // demo's profile used to bypass it with printf. Bypassing it is invisible
+    // until somebody builds an environment that silences the engine and the
+    // measurement tool goes quiet for a reason nobody can find. `snprintf` is a
+    // formatter, not a logger, so it does not count.
+    std::string source;
+    TEST_ASSERT_TRUE_MESSAGE(readSceneSource(source),
+                             "could not read src/game/scenes/RaceScene.cpp: the guard needs the project root as the working directory");
+
+    int directPrints = 0;
+    std::size_t start = 0;
+    while (start < source.size()) {
+        std::size_t end = source.find('\n', start);
+        if (end == std::string::npos) {
+            end = source.size();
+        }
+        std::string line = source.substr(start, end - start);
+        const std::size_t comment = line.find("//");
+        if (comment != std::string::npos) {
+            line.erase(comment);
+        }
+        std::size_t at = line.find("printf(");
+        while (at != std::string::npos) {
+            const bool formatted = at >= 2 && line.compare(at - 2, 2, "sn") == 0;
+            if (!formatted) {
+                ++directPrints;
+            }
+            at = line.find("printf(", at + 1);
+        }
+        start = end + 1;
+    }
+
+    TEST_ASSERT_EQUAL_MESSAGE(0, directPrints,
+                              "the demo writes its logs through pixelroot32::core::logging, not printf");
+}
+
 } // namespace
 
 void setUp(void) {}
@@ -510,6 +547,7 @@ int main(int, char**) {
     RUN_TEST(test_start_clears_the_last_race);
     RUN_TEST(test_read_pad_maps_each_control_to_its_button);
     RUN_TEST(test_the_scene_reads_held_controls_as_held);
+    RUN_TEST(test_the_scene_logs_through_the_engine_and_not_printf);
 
     return UNITY_END();
 }

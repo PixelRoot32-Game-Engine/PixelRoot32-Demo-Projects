@@ -40,21 +40,14 @@ inline constexpr std::uint32_t kMaxScoreShown = 99999;
 inline constexpr int kMaxSecondsShown = 99;
 
 /**
- * @brief Draws the whole band at the top of a frame `width` px wide.
+ * @brief Draws the band's readouts, without the circuit map.
  *
- * `Target` must provide:
- *   - `void rect(int x, int y, int w, int h, Ink ink)`
- *   - `void text(int x, int y, const char* text, int scale, Ink ink)`
- *   - `void line(int x0, int y0, int x1, int y1, Ink ink)`
- *
- * All draw with the top-left corner at (x, y), the same convention the engine's
- * primitives use. `map` is the circuit's outline and `dot` the point of it the
- * car is at; the caller builds the shape once per circuit rather than this
- * painter walking the table every frame.
+ * Split from `paintMinimap` for one reason: the native profile bills the map
+ * alone, and a figure taken by subtracting two whole-band timings is a figure
+ * with two errors in it. Every caller other than the profiler wants `paint`.
  */
 template <class Target>
-void paint(Target& target, int width, const Race& race, const GearBox& gears,
-           const minimap::Shape& map, int dot) {
+void paintBand(Target& target, int width, const Race& race, const GearBox& gears) {
     target.rect(0, 0, width, kBandHeight, Ink::Black);
 
     // Tachometer: filled from the left as a share of HI's top, so the bar means
@@ -91,9 +84,22 @@ void paint(Target& target, int width, const Race& race, const GearBox& gears,
     target.text("SCORE", scoreLeft, kLabelY, 1, Ink::Gray);
     target.text(buffer, scoreLeft, kValueY, kValueScale, Ink::White);
 
-    // The circuit, seen from above: the road's own table walked flat, with the
-    // car's place on it. The loop closes because the table does, and the dot is
-    // one of the loop's own points, so it cannot drift off the line.
+    if (race.state != RaceState::Running) {
+        const bool finished = race.state == RaceState::Finished;
+        const char* text = finished ? "FINISH" : "TIME UP";
+        target.text(text, (width - cellWidth(finished ? 6 : 7, 1)) / 2, kStateY, 1, Ink::White);
+    }
+}
+
+/**
+ * @brief The circuit, seen from above: the road's own table walked flat, with
+ *        the car's place on it.
+ *
+ * The loop closes because the table does, and the dot is one of the loop's own
+ * points, so it cannot drift off the line.
+ */
+template <class Target>
+void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot) {
     const int mapLeft = mapX(width) + kMapWidth / 2;
     const int mapTop = kMapY + kMapHeight / 2;
     int previousX = 0;
@@ -111,12 +117,20 @@ void paint(Target& target, int width, const Race& race, const GearBox& gears,
     const int car = dot < 0 ? 0 : (dot >= minimap::kPoints ? minimap::kPoints - 1 : dot);
     target.rect(mapLeft + map.x[car] * kMapRadius / minimap::kScale - 1,
                 mapTop + map.y[car] * kMapRadius / minimap::kScale - 1, 3, 3, Ink::Accent);
+}
 
-    if (race.state != RaceState::Running) {
-        const bool finished = race.state == RaceState::Finished;
-        const char* text = finished ? "FINISH" : "TIME UP";
-        target.text(text, (width - cellWidth(finished ? 6 : 7, 1)) / 2, kStateY, 1, Ink::White);
-    }
+/**
+ * @brief Draws the whole band at the top of a frame `width` px wide.
+ *
+ * The order is band then map, and nothing between them can overlap: the
+ * compile-time checks in `HudLayout.h` keep the map off the readouts and off
+ * the `TIME UP` line at the narrowest canvas.
+ */
+template <class Target>
+void paint(Target& target, int width, const Race& race, const GearBox& gears,
+           const minimap::Shape& map, int dot) {
+    paintBand(target, width, race, gears);
+    paintMinimap(target, width, map, dot);
 }
 
 } // namespace f1::hud
