@@ -5,8 +5,10 @@
 #include <core/Engine.h>
 #include <graphics/Color.h>
 
+#include "game/assets/Car.h"
 #include "game/rules/Palette.h"
 #include "generated/circuits.h"
+#include "generated/car.h"
 
 namespace pr32 = pixelroot32;
 
@@ -30,17 +32,15 @@ constexpr int kB = 5;
 constexpr int kStart = 6;
 constexpr int kSelect = 7;
 
-// Camera speeds in Q8 segments per second. F3 replaces all of this with gears;
-// here it only has to be fast enough to show the road moving and slow enough to
-// see a corner coming.
-constexpr std::int32_t kCruiseQ8 = 20 << 8;
-constexpr std::int32_t kCoastQ8 = 7 << 8;
-constexpr std::int32_t kAccelQ8 = 26 << 8;   // segments per second, per second
-constexpr std::int32_t kSteerQ8 = 340;       // lateral units per second
+/// Lateral travel per second, in the same -256..256 units as `carXQ8_`: the
+/// full width of the road takes about 0.75 s, which is quick enough to dodge a
+/// kerb and slow enough to aim.
+constexpr std::int32_t kSteerQ8 = 340;
 constexpr std::int32_t kMaxLateralQ8 = 256;
 
-/// Readout only: the original tops out at 300 km/h, so the cruise maps there.
-constexpr std::int32_t kKmhPerQ8 = 15;
+/// The car sits this far above the bottom edge, so its tyres read as resting on
+/// the nearest road row rather than on the frame's border.
+constexpr int kCarFootingPx = 2;
 
 #if defined(PLATFORM_NATIVE)
 /// Frames per profiling window: two seconds at 60 Hz, long enough to be an
@@ -66,7 +66,10 @@ void RaceScene::init() {
     circuitIndex_ = 0;
     circuit_ = &circuits::kCircuits[circuitIndex_];
     camera_ = road::Camera{};
-    speedQ8_ = 0;
+    carXQ8_ = 0;
+    steer_ = 0;
+    gears_.reset();
+    race_.start(*circuit_);
 }
 
 void RaceScene::update(unsigned long deltaTime) {
@@ -77,15 +80,13 @@ void RaceScene::update(unsigned long deltaTime) {
 void RaceScene::drive(std::int32_t dt) {
     auto& input = engine.getInputManager();
 
-    const bool gas = input.isButtonPressed(kA) || input.isButtonPressed(kUp);
-    const bool brake = input.isButtonPressed(kB) || input.isButtonPressed(kDown);
-    const std::int32_t target = brake ? 0 : (gas ? kCruiseQ8 : kCoastQ8);
-    const std::int32_t step = kAccelQ8 * dt / 1000;
-    if (speedQ8_ < target) {
-        speedQ8_ = (speedQ8_ + step < target) ? speedQ8_ + step : target;
-    } else {
-        speedQ8_ = (speedQ8_ - step > target) ? speedQ8_ - step : target;
-    }
+    // Up and Down are the gear lever, not the throttle: the whole point of the
+    // phase is that speed comes from two pedals and two gears.
+    Driving request;
+    request.throttle = input.isButtonPressed(kA);
+    request.brake = input.isButtonPressed(kB);
+    request.shiftUp = input.isButtonPressed(kUp);
+    request.shiftDown = input.isButtonPressed(kDown);
 
     int steer = 0;
     if (input.isButtonPressed(kLeft)) {
@@ -94,19 +95,36 @@ void RaceScene::drive(std::int32_t dt) {
     if (input.isButtonPressed(kRight)) {
         ++steer;
     }
-    camera_.xQ8 += steer * kSteerQ8 * dt / 1000;
-    if (camera_.xQ8 > kMaxLateralQ8) {
-        camera_.xQ8 = kMaxLateralQ8;
+    steer_ = steer;
+    carXQ8_ += steer * kSteerQ8 * dt / 1000;
+    if (carXQ8_ > kMaxLateralQ8) {
+        carXQ8_ = kMaxLateralQ8;
     }
-    if (camera_.xQ8 < -kMaxLateralQ8) {
-        camera_.xQ8 = -kMaxLateralQ8;
+    if (carXQ8_ < -kMaxLateralQ8) {
+        carXQ8_ = -kMaxLateralQ8;
     }
 
-    if (speedQ8_ > 0 && circuit_ != nullptr) {
-        camera_.zQ8 += static_cast<std::uint32_t>(speedQ8_ * dt / 1000);
+    // A stopped clock stops the car where it is: the pedals do nothing, the
+    // speed is zeroed and the gear is kept, so the next circuit still starts in
+    // LOW. Stepping the gearbox here as well would let a held throttle pull the
+    // car along a frozen lap.
+    if (race_.state != RaceState::Running) {
+        gears_.halt();
+    } else {
+        gears_.step(request, dt);
+    }
+
+    const std::int32_t travelledQ8 = gears_.speedQ8() * dt / 1000;
+    race_.advance(dt, travelledQ8);
+
+    if (travelledQ8 > 0 && circuit_ != nullptr) {
+        camera_.zQ8 += static_cast<std::uint32_t>(travelledQ8);
         const std::uint32_t lapQ8 = static_cast<std::uint32_t>(circuit_->count) << 8;
         while (camera_.zQ8 >= lapQ8) {
             camera_.zQ8 -= lapQ8;
+            // Nothing else happens on the line: the car keeps its speed and the
+            // second lap starts from the same place.
+            race_.crossLine(*circuit_);
         }
     }
 
@@ -130,6 +148,10 @@ void RaceScene::nextCircuit() {
     circuitIndex_ = (circuitIndex_ + 1) % circuits::kCount;
     circuit_ = &circuits::kCircuits[circuitIndex_];
     camera_.zQ8 = 0;
+    carXQ8_ = 0;
+    steer_ = 0;
+    gears_.reset();
+    race_.start(*circuit_);
 }
 
 void RaceScene::draw(gfx::Renderer& renderer) {
@@ -166,20 +188,32 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     }
 #endif
 
+    drawCar(renderer);
+    hud_.draw(renderer, renderer.getLogicalWidth(), race_, gears_);
+
     Scene::draw(renderer);
 
     if (probe_) {
         drawProbe(renderer);
-        return;
     }
+}
 
-    // Temporary readout for F2: without a car or a HUD there is otherwise no
-    // way to tell whether the camera is moving. F3 replaces it with the real
-    // HUD, band and all.
-    char status[32];
-    std::snprintf(status, sizeof(status), "C%d %dKMH", circuitIndex_ + 1,
-                  static_cast<int>(speedQ8_ * kKmhPerQ8 / 256));
-    renderer.drawText(status, 4, 4, Color::White, 1);
+void RaceScene::drawCar(gfx::Renderer& renderer) {
+    const road::Projection& projection = road_.projection();
+    // The car is placed against the nearest road row: that is the widest point
+    // of the road, so its edges are the ones the car has to stay between.
+    const int halfBottom = projection.halfWidth(projection.rows - 1);
+    const int x = road::carColumn(projection.centreX, halfBottom,
+                                  generated::kCarWidth / 2, carXQ8_);
+    const int y = renderer.getLogicalHeight() - generated::kCarHeight - kCarFootingPx;
+
+    const assets::Sprite4bpp* frame = &assets::kCarCentre;
+    if (steer_ < 0) {
+        frame = &assets::kCarLeft;
+    } else if (steer_ > 0) {
+        frame = &assets::kCarRight;
+    }
+    renderer.drawSprite(*frame, x, y);
 }
 
 void RaceScene::drawProbe(gfx::Renderer& renderer) {
