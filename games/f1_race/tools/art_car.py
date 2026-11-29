@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-"""Emit src/generated/car.h -- the player's car as 4bpp frames.
+"""Emit src/generated/car.h -- the player's car, traced from the NES CHR ROM.
 
-The car is drawn here, not taken from anywhere: one ASCII frame in this file is
-the source of truth, and the tool packs it into the engine's 4bpp sprite format
-(two pixels per byte, low nibble first, index 0 transparent). The straight frame
-is built from its left half so the car is symmetric by construction; the turning
-frame is the straight one slid two pixels toward the inside of the corner, which
-keeps the lean a silhouette change instead of a colour change, and the third
-frame is the turning one mirrored.
+The shape is not drawn here: it is the assembly the original ROM builds for the
+player's car, 16 sprites of 8x8 taken from the sprite pattern table at $0000.
 
-Keeping the art as text rather than as a wall of hex means a reviewer can see
-the shape, and means a stray row cannot silently shift every pixel after it:
-every frame is validated to be exactly `WIDTH` x `HEIGHT`.
+Source tiles, straight from the OAM dump of a race frame:
 
-The look follows the reference screenshot: a white rear wing over black
-endplates, the black air intake and cockpit under it, a red engine cover with a
-white stripe down the middle, and two big black tyres with grey rim stripes.
+    row  y=$B8  col x=$70 tile $00            col x=$88 tile $00 (flipped)
+    row  y=$C0  col x=$70 tile $02            col x=$88 tile $02 (flipped)
+                col x=$78 tile $03            col x=$80 tile $03 (flipped)
+    row  y=$C8  col x=$6C tile $04            col x=$8C tile $04 (flipped)
+                col x=$74 tile $05            col x=$84 tile $05 (flipped)
+                col x=$7C tile $06
+    row  y=$D0  col x=$6C tile $07            col x=$8C tile $07 (flipped)
+                col x=$74 tile $08            col x=$84 tile $08 (flipped)
+                col x=$7C tile $09
+
+40 x 32 pixels, three colour indices. The NES sprite subpalette decides what they
+mean -- index 1 dark, index 2 livery, index 3 light -- which is why one tile set
+draws the player and every rival: only the palette changes (`assets/Car.h`).
+
+The ASCII below is that assembly, so a reviewer can diff it against the ROM
+without decoding hex, and the file stays the single source of truth for both the
+car and the five rival sizes (`art_rivals.py` imports it).
 
 Usage:
     python3 tools/art_car.py            # write src/generated/car.h
@@ -27,87 +34,113 @@ from __future__ import annotations
 import pathlib
 import sys
 
-WIDTH = 32
-HEIGHT = 22
+WIDTH = 40
+HEIGHT = 32
 
-# Palette slots, matching assets/Car.h. '.' is transparent (index 0), which the
-# engine's 4bpp blitter skips.
-PALETTE = {".": 0, "B": 1, "W": 2, "K": 3, "D": 4, "G": 5}
-
-# The straight car, from behind, as its left half: the tool mirrors it, so the
-# sixteen columns below are the whole description of a symmetric sprite. Read
-# top to bottom: the wing plane with its endplates, the shadow under the wing,
-# the black intake, the engine cover with its white stripe, the suspension arms
-# and the two tyres with grey rims.
-CENTRE_HALF = [
-    "........WWWWWWWW",
-    "......KKWWWWWWWW",
-    "......KKWWWWWWWW",
-    "......KKDDDDDDDD",
-    ".......K.KKKKKKK",
-    "...KKK.BBBKKKKKK",
-    "...KKK.BBBKKKKKK",
-    "...KKK.BBBBBBBBB",
-    "...KKK.DBBBBBBBW",
-    ".......DBBBBBBBW",
-    "......DBBBBBBBBW",
-    ".....DBBBBBBBBBW",
-    ".KKKKKKKBBBBBBBW",
-    ".KKGGKKKBBBBBBBW",
-    ".KKGGKKKBBBBBBBW",
-    ".KKGGKKKBBBBBBBW",
-    ".KKGGKKKBBBBBBBW",
-    ".KKKKKKKBBBBBBBW",
-    ".KKKKKKK.DDDDDDD",
-    "..KKKKKKBBBBBBBB",
-    "..KKKKKKBBBBBBBB",
-    "...KKKKKBBBBBBBB",
+# Slots: '.' transparent (index 0, which the engine's 4bpp blitter skips),
+# 'a' dark (index 1), 'b' livery (index 2), 'c' light (index 3). Every row is
+# exactly WIDTH characters; the tool refuses to write otherwise.
+ROWS = [
+    "........................................",
+    "........................................",
+    "........................................",
+    "........................................",
+    "........................................",
+    "........................................",
+    "........................................",
+    ".......aaaa..................aaaa.......",
+    "......acacca.....bccccb.....accaca......",
+    "......aaaaaa.cccbccaaccbccc.aaaaaa......",
+    "......aaaaaacccbbcaaaacbbcccaaaaaa......",
+    "......aaccaaaabbaaabbaaabbaaaaccaa......",
+    "......aacaccccccccccccccccccccacaa......",
+    "......aacaccccccccccccccccccccacaa......",
+    "......aaccaaaaaaaaaaaaaaaaaaaaccaa......",
+    ".......acccaaaaaaaccccaaaaaaaccca.......",
+    "........cccabbbaaaccccaaabbbaccc........",
+    "........cccabbacbbccccbbcabbaccc........",
+    ".aaaaaaaccabbacccbccccbcccabbaccaaaaaaa.",
+    "aaaaaaaacabbbaccabccccbaccabbbacaaaaaaaa",
+    "acaccccaabbbaaaaaaccccaaaaaabbbaaccccaca",
+    "aaaaaaaaabaacaacacaccacacaacaabaaaaaaaaa",
+    "aaaaaaaaaaaaacacaccaaccacacaaaaaaaaaaaaa",
+    "aaaaaaaaabaaccaaccccccccaaccaabaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaacaacaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaabbaacaacaabbaaaaaaaaaaaaaa",
+    "aaaaaaaaa.acaabbaaaccaaabbaaca.aaaaaaaaa",
+    "aaaaaaaaaaa..aaacccaacccaaa..aaaaaaaaaaa",
+    "aaaaaaaaa.aa.a.caaccccaac.a.aa.aaaaaaaaa",
+    "aaaaaaaaa..aaaaaaaccccaaaaaaa..aaaaaaaaa",
+    "aaaaaaaaa........aaaaaa........aaaaaaaaa",
+    ".aaaaaaa........................aaaaaaa.",
 ]
 
-# How far the turning frame slides toward the inside of the corner. Two pixels
-# is enough to read as a lean at 32 px wide and small enough that the wing stays
-# inside the sprite.
+PALETTE = {".": 0, "a": 1, "b": 2, "c": 3}
+
+# How far the turning frame slides toward the inside of the corner. The NES car
+# is one picture; the demo keeps the two extra frames because a 2-pixel slide is
+# what its steering already reads as, and the ROM has no steering rotation to
+# copy.
 LEAN = 2
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "car.h"
 
 
-def build_centre() -> list[str]:
-    """The full frame: the left half and its mirror."""
-    frame = [half + half[::-1] for half in CENTRE_HALF]
-    assert len(frame) == HEIGHT, f"centre: {len(frame)} rows, expected {HEIGHT}"
+def validate() -> None:
+    assert len(ROWS) == HEIGHT, f"{len(ROWS)} rows, expected {HEIGHT}"
+    for index, row in enumerate(ROWS):
+        assert len(row) == WIDTH, f"row {index}: {len(row)} columns, expected {WIDTH}"
+        for char in row:
+            assert char in PALETTE, f"row {index}: unknown slot {char!r}"
+
+
+def grid() -> list[list[int]]:
+    return [[PALETTE[char] for char in row] for row in ROWS]
+
+
+def lean(direction: int) -> list[list[int]]:
+    """The same frame slid `LEAN` columns, vacated columns transparent."""
+    source = grid()
+    out = [[0] * WIDTH for _ in range(HEIGHT)]
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            source_x = x - direction * LEAN
+            if 0 <= source_x < WIDTH:
+                out[y][x] = source[y][source_x]
+    return out
+
+
+def pack(frame: list[list[int]]) -> list[int]:
+    """Two pixels per byte, low nibble first, row-major."""
+    data = []
     for row in frame:
-        assert len(row) == WIDTH, f"centre: row of {len(row)}, expected {WIDTH}"
-    return frame
-
-
-def turn(frame: list[str], lean: int) -> list[str]:
-    """Slides every row `lean` pixels left, padding with transparency."""
-    return [(row[lean:] + "." * lean) for row in frame]
-
-
-def mirror(frame: list[str]) -> list[str]:
-    return [row[::-1] for row in frame]
-
-
-def pack(frame: list[str], name: str) -> list[int]:
-    """Two pixels per byte, low nibble first -- the engine's 4bpp order."""
-    assert len(frame) == HEIGHT, f"{name}: {len(frame)} rows, expected {HEIGHT}"
-    data: list[int] = []
-    for row in frame:
-        assert len(row) == WIDTH, f"{name}: row of {len(row)}, expected {WIDTH}"
-        values = [PALETTE[cell] for cell in row]
-        for col in range(0, WIDTH, 2):
-            data.append(values[col] | (values[col + 1] << 4))
+        for x in range(0, WIDTH, 2):
+            data.append(row[x] | (row[x + 1] << 4))
     return data
 
 
-def emit(frames: list[tuple[str, list[int]]]) -> str:
-    lines = [
+def emit(pixels: list[int]) -> str:
+    lines = []
+    for i in range(0, len(pixels), 12):
+        chunk = ", ".join(str(value) for value in pixels[i:i + 12])
+        lines.append("    " + chunk + ",")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    validate()
+    frames = {
+        "kCarCentre": grid(),
+        "kCarLeft": lean(-1),
+        "kCarRight": lean(+1),
+    }
+    header = [
         "// Generated by tools/art_car.py -- do not edit by hand.",
         "//",
-        f"// {WIDTH}x{HEIGHT} 4bpp frames, two pixels per byte, low nibble first,",
-        "// palette index 0 transparent. The ASCII source is in the tool.",
+        "// 40x32 4bpp frame traced from the NES CHR ROM: 16 sprites from pattern",
+        "// table $0000, tiles $00 $02 $03 $04 $05 $06 $07 $08 $09 with the right",
+        "// column mirrored (see the tool for the OAM assembly). Two pixels per byte,",
+        "// low nibble first; index 0 transparent, 1 dark, 2 livery, 3 light.",
         "",
         "#pragma once",
         "",
@@ -119,50 +152,24 @@ def emit(frames: list[tuple[str, list[int]]]) -> str:
         f"inline constexpr int kCarHeight = {HEIGHT};",
         "",
     ]
-    for name, data in frames:
-        lines.append(f"inline constexpr std::uint8_t {name}[] = {{")
-        per_line = 12
-        for start in range(0, len(data), per_line):
-            chunk = ", ".join(str(b) for b in data[start : start + per_line])
-            lines.append(f"    {chunk},")
-        lines.append("};")
-        lines.append("")
-    lines.append("} // namespace f1::generated")
-    lines.append("")
-    return "\n".join(lines)
-
-
-def main(argv: list[str]) -> int:
-    centre = build_centre()
-    left = turn(centre, LEAN)
-
-    # A turning frame has to look different from the straight one, or the car
-    # would never appear to lean; and mirroring has to be its own inverse, or the
-    # right frame would not be the left one's reflection.
-    assert left != centre, "the turning frame must differ from the straight one"
-    assert mirror(mirror(left)) == left, "mirroring must be its own inverse"
-    # The lean must not push the car out of its own sprite.
-    assert len(left) == HEIGHT and all(len(row) == WIDTH for row in left)
-
-    frames = [
-        ("kCarCentre", pack(centre, "centre")),
-        ("kCarLeft", pack(left, "left")),
-        ("kCarRight", pack(mirror(left), "right")),
-    ]
-    assert len(frames[0][1]) == WIDTH * HEIGHT // 2
-
-    for name, data in frames:
-        print(f"{name:12s} {len(data)} bytes  ({WIDTH}x{HEIGHT} 4bpp)")
-
-    if "--check" in argv:
+    for name, frame in frames.items():
+        header.append(f"inline constexpr std::uint8_t {name}[] = {{")
+        header.append(emit(pack(frame)))
+        header.append("};")
+        header.append("")
+    header.append("} // namespace f1::generated")
+    text = "\n".join(header) + "\n"
+    if "--check" in sys.argv:
+        current = OUT.read_text() if OUT.exists() else ""
+        if current != text:
+            print("car.h is stale", file=sys.stderr)
+            return 1
+        print("car.h is current")
         return 0
-
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    text = emit(frames)
-    OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT.relative_to(OUT.parent.parent.parent)} ({len(text)} bytes)")
+    OUT.write_text(text)
+    print(f"wrote {OUT} ({len(pack(frames['kCarCentre']))} bytes per frame)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

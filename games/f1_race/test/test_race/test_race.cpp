@@ -539,7 +539,7 @@ void test_the_title_names_the_three_levels_and_fits_the_narrow_frame(void) {
     for (const RecordingTarget::Text& text : target.texts) {
         const int cells = static_cast<int>(text.text.size());
         TEST_ASSERT_TRUE(text.x >= 0);
-        TEST_ASSERT_TRUE(text.x + hud::cellWidth(cells, text.scale) <= hud::kNarrowestWidth);
+        TEST_ASSERT_TRUE(text.x + hud::fontWidth(cells, text.scale) <= hud::kNarrowestWidth);
         TEST_ASSERT_TRUE(text.y + hud::kGlyphHeight * text.scale <= 240);
     }
 }
@@ -636,7 +636,7 @@ void test_the_minimap_outline_is_a_closed_walk_that_the_car_follows(void) {
 
 void test_every_tone_is_on_the_rgb332_grid_and_day_is_the_base(void) {
     const palette::Role landscape[] = {palette::Role::Sky, palette::Role::Grass,
-                                       palette::Role::HillFar, palette::Role::HillNear};
+                                       palette::Role::Kerb, palette::Role::Hill};
 
     // Same contract as the base table: a tone that does not survive RGB332 would
     // make a raw span and an engine primitive disagree on the panel, which is
@@ -652,10 +652,11 @@ void test_every_tone_is_on_the_rgb332_grid_and_day_is_the_base(void) {
                                  palette::toRgb565(palette::rgb(value, palette::Role::Asphalt)));
     }
 
-    // Day is what F2 shipped, so the default tone cannot change an old frame.
+    // The first tone is the default, so `rgb(role)` and `rgb(Tone::Green, role)`
+    // have to agree.
     for (palette::Role role : landscape) {
         const palette::Rgb base = palette::rgb(role);
-        const palette::Rgb day = palette::rgb(palette::Tone::Day, role);
+        const palette::Rgb day = palette::rgb(palette::Tone::Green, role);
         TEST_ASSERT_EQUAL_UINT8(base.r, day.r);
         TEST_ASSERT_EQUAL_UINT8(base.g, day.g);
         TEST_ASSERT_EQUAL_UINT8(base.b, day.b);
@@ -722,11 +723,15 @@ void test_the_rival_tiers_are_five_and_shrink_in_order(void) {
 
 // --- The player's car --------------------------------------------------------
 
-void test_the_car_frames_are_thirty_two_by_twenty_two_and_steer(void) {
+void test_the_car_frames_are_forty_by_thirty_two_and_steer(void) {
     // The scene blits these frames, so the sizes the sprite descriptors use and
     // the bytes the tool packed have to be the same drawing.
-    TEST_ASSERT_EQUAL_INT(32, generated::kCarWidth);
-    TEST_ASSERT_EQUAL_INT(22, generated::kCarHeight);
+    TEST_ASSERT_EQUAL_INT(40, generated::kCarWidth);
+    TEST_ASSERT_EQUAL_INT(32, generated::kCarHeight);
+    // The frame is the ROM's own assembly: five columns by four rows of 8x8
+    // sprites, which is how the OAM dump lays the car out.
+    TEST_ASSERT_EQUAL_INT(5, generated::kCarWidth / 8);
+    TEST_ASSERT_EQUAL_INT(4, generated::kCarHeight / 8);
 
     const std::size_t bytes =
         static_cast<std::size_t>(generated::kCarWidth * generated::kCarHeight / 2);
@@ -769,52 +774,70 @@ void test_the_car_frames_are_thirty_two_by_twenty_two_and_steer(void) {
 
 // --- The HUD's geometry ------------------------------------------------------
 
+/// True when `glyph` was drawn at the cell `(x, y)` the band uses.
+bool hasCell(const RecordingTarget& target, const char* glyph, int x, int y) {
+    for (const RecordingTarget::Text& text : target.texts) {
+        if (text.text == glyph && text.x == x && text.y == y) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// True when every character of `word` sits on its own cell from `x`, `y`.
+bool hasCells(const RecordingTarget& target, const char* word, int x, int y) {
+    int cell = 0;
+    for (const char* cursor = word; *cursor != '\0'; ++cursor, ++cell) {
+        const char one[2] = {*cursor, '\0'};
+        if (!hasCell(target, one, x + cell * hud::kCellAdvance, y)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void test_hud_columns_fit_the_narrowest_canvas(void) {
-    // The map ends at the frame margin, and the stacked TIME/SCORE column ends
-    // before it starts: those two are what pay for the wide map.
+    // The map ends at the frame margin and the readouts end before it starts:
+    // those two are what pay for the map.
     TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth - hud::kMargin,
                           hud::mapX(hud::kNarrowestWidth) + hud::mapWidth(hud::kNarrowestWidth));
-    TEST_ASSERT_TRUE(hud::kInfoX + hud::kScoreWidth <= hud::mapX(hud::kNarrowestWidth) - 1);
-    TEST_ASSERT_TRUE(hud::kInfoX + hud::kTimeWidth <= hud::mapX(hud::kNarrowestWidth) - 1);
+    TEST_ASSERT_TRUE(hud::kScoreLabelX + hud::cellWidth(5) < hud::mapX(hud::kNarrowestWidth));
+    TEST_ASSERT_TRUE(hud::kValueCentreX + hud::cellWidth(3) / 2 <= hud::mapX(hud::kNarrowestWidth));
 
-    // Left cluster: the gauge in the corner, the speed under it, and the tower
-    // between the speed's unit and the info column.
-    TEST_ASSERT_TRUE(hud::kTachX + hud::kTachWidth <= hud::kGearX);
-    TEST_ASSERT_TRUE(hud::tachBarY(hud::kTachBars - 1) >= hud::kMargin);
-    // Diagonal first, then flat: the two halves must not be one ramp.
+    // The gauge climbs and then runs flat, and the ramp ends before the speed's
+    // own columns, which is how the original fits both in the left corner.
     TEST_ASSERT_TRUE(hud::tachBarY(0) > hud::tachBarY(hud::kTachDiagonalBars - 1));
     TEST_ASSERT_EQUAL_INT(hud::tachBarY(hud::kTachDiagonalBars - 1),
                           hud::tachBarY(hud::kTachBars - 1));
-    TEST_ASSERT_TRUE(hud::kSpeedX + hud::kSpeedWidth + hud::kSpeedShadow < hud::kGearX);
-    TEST_ASSERT_TRUE(hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1) < hud::kGearX);
-    TEST_ASSERT_TRUE(hud::kGearX + hud::kGearWidth < hud::kInfoX);
-
-    // The reference's own proportion: the map is a wide box, not a square.
-    TEST_ASSERT_TRUE(hud::kMapWidth >= 2 * hud::kMapHeight + 20);
+    TEST_ASSERT_TRUE(hud::kTachX + hud::kTachDiagonalBars * hud::kTachPitch <=
+                     hud::kSpeedRight - hud::kSpeedDigits * hud::kSpeedDigitWidth);
+    // The map is the original's wide block, not a ribbon.
+    TEST_ASSERT_TRUE(hud::kMapWidth >= 2 * hud::kMapHeight);
 }
 
 void test_hud_band_stays_above_the_road(void) {
-    TEST_ASSERT_TRUE(hud::kBandHeight < hud::kNarrowestHeight * road::kHorizonPercent / 100);
-    // TIME above SCORE, both scale-2 numbers, inside the band.
+    TEST_ASSERT_TRUE(hud::kBandBottom < hud::kNarrowestHeight * road::kHorizonPercent / 100);
+    // The original's band is four tile rows at y = 16, with sky above it.
+    TEST_ASSERT_EQUAL_INT(16, hud::kBandTop);
+    TEST_ASSERT_EQUAL_INT(32, hud::kBandHeight);
+    // TIME over SCORE, and both inside the band.
     TEST_ASSERT_TRUE(hud::kTimeLabelY + hud::kGlyphHeight <= hud::kTimeValueY);
-    TEST_ASSERT_TRUE(hud::kTimeValueY + hud::kGlyphHeight * hud::kValueScale <=
-                     hud::kScoreLabelY);
+    TEST_ASSERT_TRUE(hud::kTimeValueY + hud::kGlyphHeight <= hud::kScoreLabelY);
     TEST_ASSERT_TRUE(hud::kScoreLabelY + hud::kGlyphHeight <= hud::kScoreValueY);
-    TEST_ASSERT_TRUE(hud::kScoreValueY + hud::kGlyphHeight * hud::kValueScale <=
-                     hud::kBandHeight);
-    TEST_ASSERT_TRUE(hud::kSpeedY + hud::kGlyphHeight * hud::kValueScale <= hud::kBandHeight);
-    TEST_ASSERT_TRUE(hud::tachBarY(0) + hud::kTachBarHeight <= hud::kSpeedY);
-    TEST_ASSERT_TRUE(hud::kGearHighLabelY + hud::kGlyphHeight <= hud::kBandHeight);
+    TEST_ASSERT_TRUE(hud::kScoreValueY + hud::kGlyphHeight <= hud::kBandBottom);
+    TEST_ASSERT_TRUE(hud::kSpeedY + hud::kSpeedDigitHeight <= hud::kBandBottom);
+    TEST_ASSERT_TRUE(hud::kHighLabelY + hud::kGlyphHeight <= hud::kBandBottom);
+    TEST_ASSERT_TRUE(hud::tachBarY(0) >= hud::kBandTop);
+    TEST_ASSERT_TRUE(hud::tachBarY(0) + hud::kTachBarHeight <= hud::kBandBottom);
 }
 
 void test_hud_columns_still_fit_a_wide_canvas(void) {
-    // The map is placed from the frame's right edge and the info column is
-    // fixed, so a wider frame becomes gap between them, not a stretched number.
+    // The map is placed from the frame's right edge and the readouts keep their
+    // columns, so a wider frame becomes map and then gap, not a stretched number.
     constexpr int kWide = 320;
-    TEST_ASSERT_EQUAL_INT(kWide - hud::kMargin,
-                          hud::mapX(kWide) + hud::mapWidth(kWide));
-    TEST_ASSERT_TRUE(hud::mapX(kWide) - (hud::kInfoX + hud::kScoreWidth) >
-                     hud::mapX(hud::kNarrowestWidth) - (hud::kInfoX + hud::kScoreWidth));
+    TEST_ASSERT_EQUAL_INT(kWide - hud::kMargin, hud::mapX(kWide) + hud::mapWidth(kWide));
+    TEST_ASSERT_TRUE(hud::mapX(kWide) > hud::mapX(hud::kNarrowestWidth));
+    TEST_ASSERT_TRUE(hud::mapWidth(kWide) >= hud::mapWidth(hud::kNarrowestWidth));
 }
 
 // --- What the band actually draws -------------------------------------------
@@ -833,7 +856,7 @@ GearBox gearedToTop() {
     return box;
 }
 
-void test_hud_paints_the_band_and_fifteen_thin_bars(void) {
+void test_hud_paints_the_band_and_sixteen_bars(void) {
     Race race;
     race.start(gCircuit);
     GearBox box;
@@ -841,10 +864,10 @@ void test_hud_paints_the_band_and_fifteen_thin_bars(void) {
     RecordingTarget target;
     hud::paint(target, 240, race, box, mapShape(), 0);
 
-    // The band comes first, across the whole width, and it is opaque black.
+    // The band comes first, across the whole width, below the sky strip.
     TEST_ASSERT_TRUE(target.rects.size() >= static_cast<std::size_t>(1 + hud::kTachBars));
     TEST_ASSERT_EQUAL_INT(0, target.rects[0].x);
-    TEST_ASSERT_EQUAL_INT(0, target.rects[0].y);
+    TEST_ASSERT_EQUAL_INT(hud::kBandTop, target.rects[0].y);
     TEST_ASSERT_EQUAL_INT(240, target.rects[0].w);
     TEST_ASSERT_EQUAL_INT(hud::kBandHeight, target.rects[0].h);
     TEST_ASSERT_TRUE(target.rects[0].ink == hud::Ink::Black);
@@ -852,38 +875,40 @@ void test_hud_paints_the_band_and_fifteen_thin_bars(void) {
     // Then the bars, where the layout says they go, all dim at a standstill.
     for (int bar = 0; bar < hud::kTachBars; ++bar) {
         const RecordingTarget::Rect& rect = target.rects[1 + bar];
-        TEST_ASSERT_EQUAL_INT(hud::kTachX + bar * (hud::kTachBarWidth + hud::kTachBarGap),
-                              rect.x);
+        TEST_ASSERT_EQUAL_INT(hud::kTachX + bar * hud::kTachPitch, rect.x);
         TEST_ASSERT_EQUAL_INT(hud::tachBarY(bar), rect.y);
         TEST_ASSERT_EQUAL_INT(hud::kTachBarWidth, rect.w);
         TEST_ASSERT_EQUAL_INT(hud::kTachBarHeight, rect.h);
         TEST_ASSERT_TRUE(rect.ink == hud::Ink::Gray);
     }
 
-    // The row is a staircase, not a straight bar: each bar starts above the one
-    // to its left, which is the reference's gauge read as a gauge.
+    // The row is a staircase, not a straight bar: the leftmost bar starts four
+    // pixels below its neighbour, and the ramp is over by the fifth.
     TEST_ASSERT_EQUAL_INT(hud::tachBarY(0) - hud::kTachRise, target.rects[2].y);
     TEST_ASSERT_TRUE(target.rects[1 + hud::kTachBars - 1].y < target.rects[1].y);
+    TEST_ASSERT_EQUAL_INT(hud::kTachFlatY, target.rects[1 + hud::kTachDiagonalBars].y);
 
-    // And the readouts exist, at the columns the layout proves: the speed under
-    // the gauge, the tower beside it, TIME and SCORE to the right.
-    TEST_ASSERT_EQUAL_INT(hud::kGearX, target.texts[findText(target, "LOW")].x);
-    TEST_ASSERT_EQUAL_INT(hud::kGearX, target.texts[findText(target, "HI")].x);
-    // The speed is drawn twice -- a shadow behind the digits -- so the reading
-    // is the red one, at the column the layout names.
-    int speed = -1;
-    for (std::size_t i = 0; i < target.texts.size(); ++i) {
-        if (target.texts[i].text == "0" && target.texts[i].ink == hud::Ink::Red) {
-            speed = static_cast<int>(i);
+    // And the readouts exist on their own cells: the gear words, TIME and
+    // SCORE, and the unit's two lines.
+    TEST_ASSERT_TRUE(hasCells(target, "LOW", hud::kGearX, hud::kLowLabelY));
+    TEST_ASSERT_TRUE(hasCells(target, "HI", hud::kGearX, hud::kHighLabelY));
+    // The unit is art, not text: some pixel of its block has to be drawn at the
+    // unit's column, and none of it may run past the block's own width.
+    int unitRuns = 0;
+    for (const RecordingTarget::Rect& rect : target.rects) {
+        if (rect.y < hud::kUnitY || rect.y >= hud::kUnitY + hud::kUnitHeight) {
+            continue;
+        }
+        if (rect.x < hud::kUnitX || rect.x + rect.w > hud::kUnitX + hud::kUnitWidth) {
+            continue;
+        }
+        if (rect.ink == hud::Ink::Cyan && rect.h == 1) {
+            ++unitRuns;
         }
     }
-    TEST_ASSERT_TRUE(speed >= 0);
-    TEST_ASSERT_EQUAL_INT(hud::kSpeedX, target.texts[speed].x);
-    TEST_ASSERT_EQUAL_INT(hud::kValueScale, target.texts[speed].scale);
-    TEST_ASSERT_EQUAL_INT(hud::kUnitX, target.texts[findText(target, "KM/H")].x);
-    TEST_ASSERT_TRUE(findText(target, "TIME") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "SCORE") >= 0);
-    TEST_ASSERT_TRUE(findText(target, "30") >= 0);
+    TEST_ASSERT_TRUE(unitRuns > 0);
+    TEST_ASSERT_TRUE(hasCells(target, "TIME", hud::kTimeLabelX, hud::kTimeLabelY));
+    TEST_ASSERT_TRUE(hasCells(target, "SCORE", hud::kScoreLabelX, hud::kScoreLabelY));
 }
 
 void test_hud_tachometer_lights_from_the_left_and_warms_at_the_top(void) {
@@ -904,118 +929,120 @@ void test_hud_tachometer_lights_from_the_left_and_warms_at_the_top(void) {
         } else if (ink == hud::Ink::Accent) {
             ++warm;
             // The warm zone is the top of the sweep, so it can only be trailing
-            // bars: one lit early would be a warning light, not a redline.
-            TEST_ASSERT_EQUAL_INT(hud::kTachScaleBars - 1, bar);
+            // bars; one lit early would be a warning light, not a redline.
+            TEST_ASSERT_TRUE(bar >= hud::kTachScaleBars - hud::kTachWarmBars);
         } else if (ink == hud::Ink::Gray) {
             ++dim;
         }
     }
     // The scale lights up to `kTachScaleBars`; the rest is the dark over-rev
-    // zone the reference shows even at full speed.
+    // zone the original shows even at full speed.
     TEST_ASSERT_EQUAL_INT(hud::kTachScaleBars - hud::kTachWarmBars, cyan);
     TEST_ASSERT_EQUAL_INT(hud::kTachWarmBars, warm);
     TEST_ASSERT_EQUAL_INT(hud::kTachBars - hud::kTachScaleBars, dim);
+}
 
-    TEST_ASSERT_TRUE(findText(target, "300") >= 0);
+void test_hud_speed_digits_are_two_tiles_tall_and_right_aligned(void) {
+    Race race;
+    race.start(gCircuit);
+    const GearBox box = gearedToTop();
+
+    RecordingTarget target;
+    hud::paintBand(target, 240, race, box);
+
+    // At the top of HI the reading is three digits, so all three columns carry a
+    // top segment; the leftmost digit starts where the layout's right edge minus
+    // three tiles lands.
+    int tops = 0;
+    for (const RecordingTarget::Rect& rect : target.rects) {
+        if (rect.y == hud::kSpeedY && rect.h == 2 && rect.w == 4 &&
+            rect.ink == hud::Ink::Orange) {
+            TEST_ASSERT_TRUE(rect.x >= hud::kSpeedRight - hud::kSpeedDigits * hud::kSpeedDigitWidth);
+            TEST_ASSERT_TRUE(rect.x < hud::kSpeedRight);
+            ++tops;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(hud::kSpeedDigits, tops);
+    // Two tiles tall, measured on the segment extremes: the top row and the
+    // bottom one are both drawn for a digit that has them.
+    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 2, hud::kSpeedY) != nullptr);
+    TEST_ASSERT_TRUE(findRect(target, hud::kSpeedRight - 8 + 2,
+                              hud::kSpeedY + hud::kSpeedDigitHeight - 2) != nullptr);
 }
 
 void test_hud_gear_tower_lights_the_gear_in_use(void) {
     Race race;
     race.start(gCircuit);
 
-    // Both gear words are always on the band in the reference; the lit block is
-    // what says which one is engaged.
+    // Both gear words are always on the band in the original; the lit trapezoid
+    // is what says which one is engaged.
     GearBox low;
     RecordingTarget lowTarget;
     hud::paintBand(lowTarget, 240, race, low);
 
-    // The tower is two triangles: the LOW one points down (its widest row is at
-    // the top, at the tower's own x) and the HI one points up (widest at the
-    // bottom). The lit one is red wherever it is.
+    // LOW's trapezoid points down: its widest row is at the top. The lit one is
+    // the salmon the original uses, not a generic red.
     const RecordingTarget::Rect* lowLit =
-        findRect(lowTarget, hud::kGearX, hud::kGearLowBlockY);
+        findRect(lowTarget, hud::kGearX, hud::kLowTrapezoidY);
     TEST_ASSERT_TRUE(lowLit != nullptr);
-    TEST_ASSERT_EQUAL_INT(hud::kGearWidth, lowLit->w);
-    TEST_ASSERT_EQUAL_INT(2, lowLit->h);
-    TEST_ASSERT_TRUE(lowLit->ink == hud::Ink::Red);
+    TEST_ASSERT_EQUAL_INT(hud::kTrapezoidWidest, lowLit->w);
+    TEST_ASSERT_EQUAL_INT(1, lowLit->h);
+    TEST_ASSERT_TRUE(lowLit->ink == hud::Ink::Orange);
+    // And it narrows row by row into a trapezoid, not a rectangle.
+    TEST_ASSERT_EQUAL_INT(hud::kTrapezoidWidest - 2,
+                          findRect(lowTarget, hud::kGearX + 1,
+                                   hud::kLowTrapezoidY + 1)->w);
 
-    bool lowHiDim = false;
-    bool lowHiLit = false;
+    bool highDim = false;
+    bool highLit = false;
     for (const RecordingTarget::Rect& rect : lowTarget.rects) {
-        if (rect.y < hud::kGearHighBlockY || rect.y >= hud::kGearHighBlockY + 6) {
+        if (rect.x < hud::kGearX || rect.x >= hud::kGearX + hud::kGearWidth) {
             continue;
         }
-        lowHiDim = lowHiDim || rect.ink == hud::Ink::Gray;
-        lowHiLit = lowHiLit || rect.ink == hud::Ink::Red;
+        if (rect.y < hud::kHighTrapezoidY ||
+            rect.y >= hud::kHighTrapezoidY + hud::kTrapezoidRows) {
+            continue;
+        }
+        highDim = highDim || rect.ink == hud::Ink::Gray;
+        highLit = highLit || rect.ink == hud::Ink::Orange;
     }
-    TEST_ASSERT_TRUE(lowHiDim);
-    TEST_ASSERT_FALSE(lowHiLit);
+    TEST_ASSERT_TRUE(highDim);
+    TEST_ASSERT_FALSE(highLit);
 
     const GearBox high = gearedToTop();
     RecordingTarget highTarget;
     hud::paintBand(highTarget, 240, race, high);
 
-    // The tower swaps when the gear does, and only the blocks move: the labels
-    // keep their rows, which is what keeps the column from jumping.
-    bool highLowDim = false;
-    bool highLowLit = false;
-    bool highHiLit = false;
+    bool lowDim = false;
+    bool lowLitHigh = false;
+    bool highLitNow = false;
     for (const RecordingTarget::Rect& rect : highTarget.rects) {
-        const bool inLow = rect.y >= hud::kGearLowBlockY && rect.y < hud::kGearLowBlockY + 6;
-        const bool inHigh = rect.y >= hud::kGearHighBlockY &&
-                            rect.y < hud::kGearHighBlockY + 6;
-        if (inLow) {
-            highLowDim = highLowDim || rect.ink == hud::Ink::Gray;
-            highLowLit = highLowLit || rect.ink == hud::Ink::Red;
-        }
-        if (inHigh) {
-            highHiLit = highHiLit || rect.ink == hud::Ink::Red;
-        }
-    }
-    TEST_ASSERT_TRUE(highLowDim);
-    TEST_ASSERT_FALSE(highLowLit);
-    TEST_ASSERT_TRUE(highHiLit);
-    TEST_ASSERT_EQUAL_INT(lowTarget.texts[findText(lowTarget, "LOW")].y,
-                          highTarget.texts[findText(highTarget, "LOW")].y);
-    TEST_ASSERT_EQUAL_INT(lowTarget.texts[findText(lowTarget, "HI")].y,
-                          highTarget.texts[findText(highTarget, "HI")].y);
-}
-
-void test_hud_speed_is_a_big_number_over_a_shadow(void) {
-    Race race;
-    race.start(gCircuit);
-    GearBox box;
-
-    RecordingTarget target;
-    hud::paintBand(target, 240, race, box);
-
-    int shadow = -1;
-    int number = -1;
-    for (std::size_t i = 0; i < target.texts.size(); ++i) {
-        const RecordingTarget::Text& text = target.texts[i];
-        if (text.text != "0" || text.scale != hud::kValueScale) {
+        if (rect.x < hud::kGearX || rect.x >= hud::kGearX + hud::kGearWidth) {
             continue;
         }
-        if (text.ink == hud::Ink::Black) {
-            shadow = static_cast<int>(i);
-        } else if (text.ink == hud::Ink::Red) {
-            number = static_cast<int>(i);
+        const bool inLow = rect.y >= hud::kLowTrapezoidY &&
+                           rect.y < hud::kLowTrapezoidY + hud::kTrapezoidRows;
+        const bool inHigh = rect.y >= hud::kHighTrapezoidY &&
+                            rect.y < hud::kHighTrapezoidY + hud::kTrapezoidRows;
+        if (inLow) {
+            lowDim = lowDim || rect.ink == hud::Ink::Gray;
+            lowLitHigh = lowLitHigh || rect.ink == hud::Ink::Orange;
+        }
+        if (inHigh) {
+            highLitNow = highLitNow || rect.ink == hud::Ink::Orange;
         }
     }
-    TEST_ASSERT_TRUE(shadow >= 0);
-    TEST_ASSERT_TRUE(number >= 0);
-    // The shadow is drawn first, one pixel down and right, so the digits cover
-    // it and only its edge shows: a shadow in front would be a second number.
-    TEST_ASSERT_TRUE(shadow < number);
-    TEST_ASSERT_EQUAL_INT(hud::kSpeedX, target.texts[number].x);
-    TEST_ASSERT_EQUAL_INT(hud::kSpeedY, target.texts[number].y);
-    TEST_ASSERT_EQUAL_INT(hud::kSpeedX + hud::kSpeedShadow, target.texts[shadow].x);
-    TEST_ASSERT_EQUAL_INT(hud::kSpeedY + hud::kSpeedShadow, target.texts[shadow].y);
+    TEST_ASSERT_TRUE(lowDim);
+    TEST_ASSERT_FALSE(lowLitHigh);
+    TEST_ASSERT_TRUE(highLitNow);
+    // Only the trapezoids move: the labels keep their rows.
+    TEST_ASSERT_TRUE(hasCells(highTarget, "LOW", hud::kGearX, hud::kLowLabelY));
+    TEST_ASSERT_TRUE(hasCells(highTarget, "HI", hud::kGearX, hud::kHighLabelY));
 }
 
 void test_hud_keeps_the_clock_at_zero_when_the_time_is_up(void) {
     // The band no longer says TIME UP -- the scene's banner does, as the
-    // reference does. What the band must still do is show the dead clock.
+    // original does. What the band must still do is show the dead clock.
     Race race;
     race.start(gCircuit);
     GearBox box;
@@ -1024,7 +1051,8 @@ void test_hud_keeps_the_clock_at_zero_when_the_time_is_up(void) {
 
     RecordingTarget target;
     hud::paint(target, 240, race, box, mapShape(), 0);
-    TEST_ASSERT_TRUE(findText(target, "00") >= 0);
+    TEST_ASSERT_TRUE(hasCells(target, "00", hud::kValueCentreX - hud::cellWidth(2) / 2,
+                              hud::kTimeValueY));
     TEST_ASSERT_EQUAL_INT(-1, findText(target, "TIME UP"));
 }
 
@@ -1032,14 +1060,14 @@ void test_hud_pause_covers_the_map(void) {
     const minimap::Shape map = mapShape();
 
     // PAUSE is drawn over the circuit, not over a readout: the map is the one
-    // thing the reference keeps silent, and covering it says "frozen" without
+    // thing the original keeps silent, and covering it says "frozen" without
     // hiding a number the driver might be watching.
     RecordingTarget paused;
     hud::paintMinimap(paused, 240, map, 0, true);
     const int pause = findText(paused, "PAUSE");
     TEST_ASSERT_TRUE(pause >= 0);
     TEST_ASSERT_TRUE(paused.texts[pause].x >= hud::mapX(240));
-    TEST_ASSERT_TRUE(paused.texts[pause].x + hud::cellWidth(5, 1) <=
+    TEST_ASSERT_TRUE(paused.texts[pause].x + hud::fontWidth(5, 1) <=
                      hud::mapX(240) + hud::mapWidth(240));
 
     RecordingTarget running;
@@ -1047,7 +1075,7 @@ void test_hud_pause_covers_the_map(void) {
     TEST_ASSERT_EQUAL_INT(-1, findText(running, "PAUSE"));
 }
 
-void test_hud_info_column_stays_put_on_a_wider_frame(void) {
+void test_hud_readouts_stay_put_on_a_wider_frame(void) {
     Race race;
     race.start(gCircuit);
     GearBox box;
@@ -1057,15 +1085,12 @@ void test_hud_info_column_stays_put_on_a_wider_frame(void) {
     hud::paint(narrow, 240, race, box, mapShape(), 0);
     hud::paint(wide, 320, race, box, mapShape(), 0);
 
-    // TIME and SCORE share one fixed column; the extra width goes to the gap
-    // between that column and the map.
-    const int narrowScore = findText(narrow, "SCORE");
-    const int wideScore = findText(wide, "SCORE");
-    TEST_ASSERT_TRUE(narrowScore >= 0);
-    TEST_ASSERT_TRUE(wideScore >= 0);
-    TEST_ASSERT_EQUAL_INT(hud::kInfoX, narrow.texts[narrowScore].x);
-    TEST_ASSERT_EQUAL_INT(hud::kInfoX, wide.texts[wideScore].x);
-    TEST_ASSERT_EQUAL_INT(hud::kInfoX, narrow.texts[findText(narrow, "TIME")].x);
+    // The readouts keep the original's columns; the extra width goes to the map,
+    // and then to the gap between the readouts and it.
+    TEST_ASSERT_TRUE(hasCells(wide, "SCORE", hud::kScoreLabelX, hud::kScoreLabelY));
+    TEST_ASSERT_TRUE(hasCells(wide, "TIME", hud::kTimeLabelX, hud::kTimeLabelY));
+    TEST_ASSERT_TRUE(hasCells(narrow, "SCORE", hud::kScoreLabelX, hud::kScoreLabelY));
+    TEST_ASSERT_TRUE(hasCells(narrow, "TIME", hud::kTimeLabelX, hud::kTimeLabelY));
 }
 
 // --- The map's finish line ---------------------------------------------------
@@ -1082,8 +1107,8 @@ void test_hud_minimap_marks_the_start_finish_line(void) {
     const int lineY = hud::mapRow(frame, map.y[0]);
 
     // A five-pixel bar ACROSS the lap, not a blob: the middle pixel and both
-    // ends are white, and the bar is perpendicular to the direction the lap
-    // leaves the line in.
+    // ends are cyan -- the original's own finish marker -- and the bar is
+    // perpendicular to the direction the lap leaves the line in.
     const minimap::StartMarker start = minimap::startMarker(map);
     const int alongX = start.dx == 0 ? 0 : (start.dx > 0 ? 1 : -1);
     const int alongY = start.dy == 0 ? 0 : (start.dy > 0 ? 1 : -1);
@@ -1093,15 +1118,16 @@ void test_hud_minimap_marks_the_start_finish_line(void) {
         TEST_ASSERT_TRUE(mark != nullptr);
         TEST_ASSERT_EQUAL_INT(1, mark->w);
         TEST_ASSERT_EQUAL_INT(1, mark->h);
-        TEST_ASSERT_TRUE(mark->ink == hud::Ink::White);
+        TEST_ASSERT_TRUE(mark->ink == hud::Ink::Cyan);
     }
 
-    // The car's dot is at its own outline point, and the loop is the band's orange.
+    // The car's dot is white at its own outline point, and the loop is the
+    // band's orange.
     const int dotX = hud::mapColumn(frame, map.x[7], 240);
     const int dotY = hud::mapRow(frame, map.y[7]);
     const RecordingTarget::Rect* dot = findRect(target, dotX - 1, dotY - 1);
     TEST_ASSERT_TRUE(dot != nullptr);
-    TEST_ASSERT_TRUE(dot->ink == hud::Ink::Cyan);
+    TEST_ASSERT_TRUE(dot->ink == hud::Ink::White);
     TEST_ASSERT_TRUE(!target.lines.empty());
     TEST_ASSERT_TRUE(target.lines[0].ink == hud::Ink::Orange);
 }
@@ -1145,18 +1171,18 @@ int main(int, char**) {
     RUN_TEST(test_every_tone_is_on_the_rgb332_grid_and_day_is_the_base);
     RUN_TEST(test_the_ten_circuits_spread_the_four_tones);
     RUN_TEST(test_the_rival_tiers_are_five_and_shrink_in_order);
-    RUN_TEST(test_the_car_frames_are_thirty_two_by_twenty_two_and_steer);
+    RUN_TEST(test_the_car_frames_are_forty_by_thirty_two_and_steer);
 
     RUN_TEST(test_hud_columns_fit_the_narrowest_canvas);
     RUN_TEST(test_hud_band_stays_above_the_road);
     RUN_TEST(test_hud_columns_still_fit_a_wide_canvas);
-    RUN_TEST(test_hud_paints_the_band_and_fifteen_thin_bars);
+    RUN_TEST(test_hud_paints_the_band_and_sixteen_bars);
     RUN_TEST(test_hud_tachometer_lights_from_the_left_and_warms_at_the_top);
     RUN_TEST(test_hud_gear_tower_lights_the_gear_in_use);
-    RUN_TEST(test_hud_speed_is_a_big_number_over_a_shadow);
+    RUN_TEST(test_hud_speed_digits_are_two_tiles_tall_and_right_aligned);
     RUN_TEST(test_hud_keeps_the_clock_at_zero_when_the_time_is_up);
     RUN_TEST(test_hud_pause_covers_the_map);
-    RUN_TEST(test_hud_info_column_stays_put_on_a_wider_frame);
+    RUN_TEST(test_hud_readouts_stay_put_on_a_wider_frame);
     RUN_TEST(test_hud_minimap_marks_the_start_finish_line);
 
     return UNITY_END();

@@ -27,11 +27,11 @@ struct Size {
 };
 
 inline constexpr Size kSizes[kTierCount] = {
-    {24, 16},  // level with the car: the whole car, wing and tyres
-    {20, 14},
-    {16, 11},
-    {12, 8},   // far enough that it is a body with a wing
-    {8, 5},    // a coloured mark at the horizon
+    {40, 32},  // level with the car: the whole car, exactly the player's size
+    {28, 22},
+    {20, 16},
+    {14, 11},  // far enough that it is a body with a wing
+    {10, 8},   // a coloured mark at the horizon
 };
 
 /**

@@ -489,8 +489,8 @@ void test_the_landscape_comes_from_the_circuit_s_own_tone(void) {
 
     SpanLog day;
     road::paint(day, projection, gStraightCircuit, camera, kWidth, kHeight);
-    TEST_ASSERT_TRUE(day.painted(palette::rgb(palette::Tone::Day, palette::Role::Sky)));
-    TEST_ASSERT_TRUE(day.painted(palette::rgb(palette::Tone::Day, palette::Role::Grass)));
+    TEST_ASSERT_TRUE(day.painted(palette::rgb(palette::Tone::Green, palette::Role::Sky)));
+    TEST_ASSERT_TRUE(day.painted(palette::rgb(palette::Tone::Green, palette::Role::Grass)));
 
     Circuit night = gStraightCircuit;
     night.tone = palette::Tone::Night;
@@ -500,8 +500,8 @@ void test_the_landscape_comes_from_the_circuit_s_own_tone(void) {
     TEST_ASSERT_TRUE(dark.painted(palette::rgb(palette::Tone::Night, palette::Role::Sky)));
     TEST_ASSERT_TRUE(dark.painted(palette::rgb(palette::Tone::Night, palette::Role::Grass)));
     // The day colours are gone from the frame, not merely added to it.
-    TEST_ASSERT_FALSE(dark.painted(palette::rgb(palette::Tone::Day, palette::Role::Sky)));
-    TEST_ASSERT_FALSE(dark.painted(palette::rgb(palette::Tone::Day, palette::Role::Grass)));
+    TEST_ASSERT_FALSE(dark.painted(palette::rgb(palette::Tone::Green, palette::Role::Sky)));
+    TEST_ASSERT_FALSE(dark.painted(palette::rgb(palette::Tone::Green, palette::Role::Grass)));
 }
 
 void test_the_roadside_marks_follow_the_segment_table(void) {

@@ -24,9 +24,20 @@
 #include "game/rules/Circuit.h"
 #include "game/rules/Palette.h"
 #include "game/rules/RoadMath.h"
+#include "game/rules/RoadSigns.h"
 #include "game/rules/Roadside.h"
 
 namespace f1::road {
+
+/// Narrowest verge that still carries a sign. A 16-px board beside a road that
+/// is 30 px wide would stand taller than the tarmac it marks, so the sign enters
+/// the frame only when the verge can hold it -- which is what a fixed-size sprite
+/// did on the console.
+constexpr int kSignMinHalfWidth = 45;
+
+/// Half width of the row a board stands on: the middle distance, where the verge
+/// is wide enough for a 16-px board and the board still reads at 240 px.
+constexpr int kSignBoardHalfWidth = 65;
 
 /// The far ridge: taller, bluer, and it moves half as much as the near one.
 constexpr int kRidgeFarAmplitude = 30;
@@ -131,38 +142,18 @@ void paintMark(Target& target, const Row& row, roadside::Kind kind, int side,
         }
         case roadside::Kind::Start:
         case roadside::Kind::Goal: {
-            // A checkered banner: the line, readable at any distance without a
-            // font. START and GOAL share the pattern and differ by which square
-            // is dark at the top, which is all the size allows and more than the
-            // eye needs.
-            // The banner may not be wider than the verge it stands on: near the
-            // camera the grass is only a fifth of the frame, and a board that
-            // does not fit would be clipped by the frame edge and read as part
-            // of the road.
-            const int room = side < 0 ? row.left() : frameWidth - row.right();
-            if (room < 4) {
+            // The original's START banner: 16x40 of sprite, white with red
+            // lettering. It is drawn at 1:1 -- sprites did not scale -- and only
+            // once the verge it stands on is wide enough for it to read, which
+            // is the same thing the console did by placing it as a sprite at a
+            // fixed size and letting it enter the frame.
+            if (row.halfWidth < kSignMinHalfWidth) {
                 return;
             }
-            const int w = clampInt(row.halfWidth / 5 + 4, 3, room - 1);
-            const int h = row.halfWidth / 8 + 4;
-            const int x = side < 0 ? row.left() - w - 1 : row.right() + 1;
-            const int y = row.y - h;
-            const palette::Rgb white = palette::rgb(Role::CentreLine);
-            const palette::Rgb ink = palette::rgb(Role::Ink);
-            const bool goal = kind == roadside::Kind::Goal;
-            target.fill(x, y, w, h, white);
-            const int cell = h >= 8 ? 2 : 1;
-            for (int cy = 0; cy < h; cy += cell) {
-                for (int cx = 0; cx < w; cx += cell) {
-                    const bool dark = (((cx / cell) + (cy / cell) + (goal ? 1 : 0)) & 1) != 0;
-                    // The board may be an odd number of pixels wide or tall: a
-                    // cell that does not fit is dropped, never clipped by the
-                    // frame edge one pixel over.
-                    if (dark && cx + cell <= w && cy + cell <= h) {
-                        target.fill(x + cx, y + cy, cell, cell, ink);
-                    }
-                }
-            }
+            const int x = side < 0 ? row.left() - roadside::kSignWidth - 1
+                                   : row.right() + 1;
+            roadside::paintStartSign(target, x, row.y + 1 - roadside::kSignHeight,
+                                     frameWidth);
             return;
         }
         case roadside::Kind::Arrow: {
@@ -207,40 +198,94 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
     target.fill(0, projection.horizon, width, height - projection.horizon,
                 palette::rgb(circuit.tone, Role::Grass));
 
-    // The last segment each verge has already shown, so a mark is painted when
-    // the walk reaches its segment and not on every row that shares it.
+    // A mark is painted once per segment, on the segment's NEAREST row: the walk
+    // runs from the horizon towards the camera, so the row a segment had before
+    // the next one appears is the one closest to the driver. Painting it on the
+    // far row instead would put every board at the horizon, where a fixed-size
+    // sign has no room and the perspective has already flattened it.
     std::uint16_t lastLeft = 0xFFFFu;
     std::uint16_t lastRight = 0xFFFFu;
+    Row nearestLeft{};
+    Row nearestRight{};
+    bool leftPending = false;
+    bool rightPending = false;
+
+    // The arrow is the one mark that needs the road's own data: it goes on the
+    // outside of the bend, and the sign of the curvature says which side that is.
+    // Everything else is a rule over the segment index.
+    auto paintSegment = [&](int side, std::uint16_t segment, const Row& row) {
+        const roadside::Kind kind = roadside::markAt(segment, circuit.count, side);
+        if (kind == roadside::Kind::None) {
+            return;
+        }
+        const std::int8_t curve = segmentAt(circuit, segment).curve;
+        if (kind == roadside::Kind::Arrow && (curve == 0 || side != (curve > 0 ? -1 : 1))) {
+            return;
+        }
+        paintMark(target, row, kind, side, width);
+    };
+
+    // The boards are the original's fixed-size sprites: they stand at one
+    // distance from the camera, not on whatever row their segment happens to
+    // own, so the walk only has to notice that one is in view and remember the
+    // row whose verge is wide enough to stand it on.
+    Row boardRow{};
+    bool haveBoardRow = false;
+    bool startInView = false;
+    bool goalInView = false;
 
     const WalkResult result = walk(projection, circuit, camera, [&](const Row& row) {
         paintRow(target, row);
 
-        // The marks are painted per segment, once, on the row that first shows
-        // it: rows near the horizon cover dozens of segments, and a post per row
-        // would be a post per hundred metres.
-        //
-        // The arrow is the one mark that needs the road's own data: it goes on
-        // the outside of the bend, and the sign of the curvature says which side
-        // that is. Everything else is a rule over the index.
-        const std::int8_t curve = segmentAt(circuit, row.segment).curve;
-        const int outsideOfBend = curve > 0 ? -1 : 1;
-        auto paintSide = [&](std::uint16_t& lastSegment, int side) {
-            if (row.segment == lastSegment) {
-                return;
+        const roadside::Kind leftKind = roadside::markAt(row.segment, circuit.count, -1);
+        startInView = startInView || leftKind == roadside::Kind::Start;
+        goalInView = goalInView || leftKind == roadside::Kind::Goal;
+        if (row.halfWidth >= kSignMinHalfWidth &&
+            (!haveBoardRow || row.halfWidth <= kSignBoardHalfWidth)) {
+            boardRow = row;
+            haveBoardRow = true;
+        }
+
+        auto track = [&](std::uint16_t& last, Row& nearest, bool& pending, int side) {
+            if (row.segment != last) {
+                if (pending && last != 0xFFFFu) {
+                    paintSegment(side, last, nearest);
+                }
+                last = row.segment;
+                pending = false;
             }
-            lastSegment = row.segment;
+            // A fixed-size board needs room outside the verge; the rows that have
+            // it are the middle distance, so those are the ones it may use. Other
+            // marks scale with their row and take the nearest one.
             const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, side);
-            if (kind == roadside::Kind::None) {
-                return;
+            if (kind == roadside::Kind::Start || kind == roadside::Kind::Goal) {
+                return;  // The boards are placed after the walk, at a fixed distance.
             }
-            if (kind == roadside::Kind::Arrow && (curve == 0 || side != outsideOfBend)) {
-                return;
-            }
-            paintMark(target, row, kind, side, width);
+            nearest = row;
+            pending = true;
         };
-        paintSide(lastLeft, -1);
-        paintSide(lastRight, 1);
+        track(lastLeft, nearestLeft, leftPending, -1);
+        track(lastRight, nearestRight, rightPending, 1);
     });
+
+    if (haveBoardRow) {
+        if (startInView) {
+            paintMark(target, boardRow, roadside::Kind::Start, -1, width);
+            paintMark(target, boardRow, roadside::Kind::Start, 1, width);
+        }
+        if (goalInView) {
+            paintMark(target, boardRow, roadside::Kind::Goal, -1, width);
+            paintMark(target, boardRow, roadside::Kind::Goal, 1, width);
+        }
+    }
+
+    // The segment the camera is standing on has no successor to flush it.
+    if (leftPending && lastLeft != 0xFFFFu) {
+        paintSegment(-1, lastLeft, nearestLeft);
+    }
+    if (rightPending && lastRight != 0xFFFFu) {
+        paintSegment(1, lastRight, nearestRight);
+    }
 
     // The sky and the ridges share a band with nothing else, so painting them
     // after the rows produces the same image as painting them first -- and it
@@ -256,7 +301,7 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
     // The clouds live between the band and the horizon, not in the middle of the
     // sky: the top of the frame is HUD, and a cloud behind it is a cloud nobody
     // ever sees.
-    const palette::Rgb cloud = palette::rgb(Role::CentreLine);
+    const palette::Rgb cloud = palette::rgb(circuit.tone, Role::Cloud);
     for (int i = 0; i < 2; ++i) {
         const int cloudX = (width * (i + 1)) / 3 - 18 + parallax / 3 +
                            ((i == 0) ? -12 : 10);
@@ -266,10 +311,13 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         target.fill(cloudX + 3, cloudY - 2, w - 8, 2, cloud);
         target.fill(cloudX + 2, cloudY + 2, w - 4, 1, cloud);
     }
+    // One mountain colour, two silhouettes: the ROM's mountain band is a single
+    // colour, and the two ridges only differ in depth and parallax.
+    const palette::Rgb hill = palette::rgb(circuit.tone, Role::Hill);
     paintRidge(target, projection.horizon, width, parallax / 2, kRidgeFarPeriod,
-               kRidgeFarAmplitude, palette::rgb(circuit.tone, Role::HillFar));
+               kRidgeFarAmplitude, hill);
     paintRidge(target, projection.horizon, width, parallax, kRidgeNearPeriod,
-               kRidgeNearAmplitude, palette::rgb(circuit.tone, Role::HillNear));
+               kRidgeNearAmplitude, hill);
 
     return result;
 }
