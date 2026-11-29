@@ -119,8 +119,11 @@ clock.
   stays in its band, the bend has the sign of the curve, and it grows with
   distance. The road does not slide: the car moves across it, and the car's
   column is a separate, separately tested function of the road's edge. The
-  painter writes through a two-method `Target`, so the same code renders into
-  the framebuffer and into a test that asserts no row escapes the frame.
+  nearest rows leave a verge and a kerb visible either side of the car — with
+  the tarmac running off both edges of the frame there is nothing to line the
+  car up against. The painter writes through a two-method `Target`, so the same
+  code renders into the framebuffer and into a test that asserts no row escapes
+  the frame.
 - **The bushes are not an asset.** The ridge on the horizon is a triangle wave
   evaluated per column, shifted by a fraction of the road's bend so the
   landscape lags the tarmac. It costs four constants and no data.
@@ -152,6 +155,15 @@ clock.
   source: index 0 is transparent, so the road shows through the gap under the
   wing, and the palette is five engine `Color`s, which keeps the sprite on the
   same RGB332 grid as everything else.
+- **The driving loop is a rule, and the suite runs it.** `Drive::step` takes the
+  pad, advances the gearbox, banks the distance, wraps the lap and moves the car
+  across the road — one frame at a time, no window and no engine. That is the
+  shape the demo learned the hard way: with the loop inside the scene, the day a
+  pedal was read as an edge instead of a level every rule test stayed green while
+  the car sat at 0 km/h. `test_drive` now runs a second of throttle at 60 and at
+  120 fps, checks that a held pedal is a second of thrust rather than a frame of
+  it, and drives the car into both kerbs to prove its column stays on the
+  tarmac.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
@@ -173,13 +185,14 @@ src/
 │   │   ├── RoadMath.h        per-row projection, the curvature walk, the car's column
 │   │   ├── RoadView.h        sky, ridges, tarmac, kerbs, dashes
 │   │   ├── Gears.h           LOW and HI: pull, ceilings, drag, edge-triggered shifts
-│   │   └── Race.h            clock, laps and score
+│   │   ├── Race.h            clock, laps and score
+│   │   └── Drive.h           the loop: pad levels → gearbox → lap → car column
 │   ├── render/
 │   │   ├── DirectSurface.h   the raw-pixel sink the road writes into
 │   │   ├── RoadRenderer.*    the road's path to the framebuffer
 │   │   ├── HudLayout.h       the band's geometry, proved by static_assert
 │   │   └── Hud.*             the band: tach, gear, speed, clock, score
-│   └── scenes/               RaceScene — road, car, HUD and the probe on Select
+│   └── scenes/               RaceScene — reads the pad and draws; the rules are in rules/
 tools/
 ├── generate_circuits.py      emits generated/circuits.h; refuses a lap that does not close
 ├── art_car.py                emits generated/car.h from the ASCII frames it holds
@@ -187,7 +200,8 @@ tools/
 test/
 ├── test_palette/             RGB332 exactness and packing
 ├── test_road/                closure, projection, bend, frame coverage, car column
-└── test_race/                gearbox, clock and laps, HUD geometry
+├── test_race/                gearbox, clock and laps, HUD geometry
+└── test_drive/               the driving loop: pad → gears → lap → camera
 ```
 
 ## Build

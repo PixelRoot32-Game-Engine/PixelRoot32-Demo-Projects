@@ -32,13 +32,6 @@ constexpr int kB = 5;
 constexpr int kStart = 6;
 constexpr int kSelect = 7;
 
-/// Lateral travel per second, in the same -256..256 units as `carXQ8_`: the
-/// full width of the road takes about 0.8 s, which is the weave the cabinet has
-/// -- quick enough to dodge a kerb, slow enough to aim. It is a rate, not a
-/// step per press: holding the direction is what moves the car.
-constexpr std::int32_t kSteerQ8 = 640;
-constexpr std::int32_t kMaxLateralQ8 = 256;
-
 /// The car sits this far above the bottom edge, so its tyres read as resting on
 /// the nearest road row rather than on the frame's border.
 constexpr int kCarFootingPx = 2;
@@ -66,11 +59,7 @@ void RaceScene::init() {
                renderer.getLogicalHeight());
     circuitIndex_ = 0;
     circuit_ = &circuits::kCircuits[circuitIndex_];
-    camera_ = road::Camera{};
-    carXQ8_ = 0;
-    steer_ = 0;
-    gears_.reset();
-    race_.start(*circuit_);
+    drive_.start(*circuit_);
 }
 
 void RaceScene::update(unsigned long deltaTime) {
@@ -81,60 +70,22 @@ void RaceScene::update(unsigned long deltaTime) {
 void RaceScene::drive(std::int32_t dt) {
     auto& input = engine.getInputManager();
 
-    // Up and Down are the gear lever, not the throttle: the whole point of the
-    // phase is that speed comes from two pedals and two gears.
-    //
-    // Every control here is a *level*, not an edge. `isButtonPressed` reports
-    // the single frame a button goes down, which for a pedal means one frame of
-    // thrust and then the drag rule pulling the car back to a standstill -- the
-    // car reads 0, tickles 1 km/h and drops to 0 again. The gearbox derives its
-    // own edges from these levels, so holding a shift still shifts once.
-    Driving request;
-    request.throttle = input.isButtonDown(kA);
-    request.brake = input.isButtonDown(kB);
-    request.shiftUp = input.isButtonDown(kUp);
-    request.shiftDown = input.isButtonDown(kDown);
+    // Six *levels*, not edges. `isButtonPressed` reports the single frame a
+    // button goes down, so a pedal wired to it gives one frame of thrust and the
+    // drag rule takes the car straight back to a standstill: the readout goes
+    // 0, 1 km/h, 0, and the road never moves. `Drive::step` derives the shift
+    // edges itself, and it is the whole loop the host suite runs.
+    PadState pad;
+    pad.up = input.isButtonDown(kUp);
+    pad.down = input.isButtonDown(kDown);
+    pad.left = input.isButtonDown(kLeft);
+    pad.right = input.isButtonDown(kRight);
+    pad.a = input.isButtonDown(kA);
+    pad.b = input.isButtonDown(kB);
 
-    int steer = 0;
-    if (input.isButtonDown(kLeft)) {
-        --steer;
-    }
-    if (input.isButtonDown(kRight)) {
-        ++steer;
-    }
-    steer_ = steer;
-    carXQ8_ += steer * kSteerQ8 * dt / 1000;
-    if (carXQ8_ > kMaxLateralQ8) {
-        carXQ8_ = kMaxLateralQ8;
-    }
-    if (carXQ8_ < -kMaxLateralQ8) {
-        carXQ8_ = -kMaxLateralQ8;
-    }
+    drive_.step(pad, dt, *circuit_);
 
-    // A stopped clock stops the car where it is: the pedals do nothing, the
-    // speed is zeroed and the gear is kept, so the next circuit still starts in
-    // LOW. Stepping the gearbox here as well would let a held throttle pull the
-    // car along a frozen lap.
-    if (race_.state != RaceState::Running) {
-        gears_.halt();
-    } else {
-        gears_.step(request, dt);
-    }
-
-    const std::int32_t travelledQ8 = gears_.speedQ8() * dt / 1000;
-    race_.advance(dt, travelledQ8);
-
-    if (travelledQ8 > 0 && circuit_ != nullptr) {
-        camera_.zQ8 += static_cast<std::uint32_t>(travelledQ8);
-        const std::uint32_t lapQ8 = static_cast<std::uint32_t>(circuit_->count) << 8;
-        while (camera_.zQ8 >= lapQ8) {
-            camera_.zQ8 -= lapQ8;
-            // Nothing else happens on the line: the car keeps its speed and the
-            // second lap starts from the same place.
-            race_.crossLine(*circuit_);
-        }
-    }
-
+    // Start and Select are toggles, so they are edges on purpose.
     const bool select = input.isButtonPressed(kSelect);
     if (select && !selectHeld_) {
         probe_ = !probe_;
@@ -154,11 +105,7 @@ void RaceScene::nextCircuit() {
     }
     circuitIndex_ = (circuitIndex_ + 1) % circuits::kCount;
     circuit_ = &circuits::kCircuits[circuitIndex_];
-    camera_.zQ8 = 0;
-    carXQ8_ = 0;
-    steer_ = 0;
-    gears_.reset();
-    race_.start(*circuit_);
+    drive_.start(*circuit_);
 }
 
 void RaceScene::draw(gfx::Renderer& renderer) {
@@ -175,7 +122,9 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     lastFrame_ = frameStart;
 #endif
 
-    road_.draw(*circuit_, camera_);
+    // The camera is just where the car is on the lap: the road itself never
+    // slides, the car moves across it.
+    road_.draw(*circuit_, road::Camera{drive_.zQ8});
 
 #if defined(PLATFORM_NATIVE)
     drawMsAccum_ +=
@@ -196,7 +145,7 @@ void RaceScene::draw(gfx::Renderer& renderer) {
 #endif
 
     drawCar(renderer);
-    hud_.draw(renderer, renderer.getLogicalWidth(), race_, gears_);
+    hud_.draw(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears);
 
     Scene::draw(renderer);
 
@@ -211,13 +160,13 @@ void RaceScene::drawCar(gfx::Renderer& renderer) {
     // of the road, so its edges are the ones the car has to stay between.
     const int halfBottom = projection.halfWidth(projection.rows - 1);
     const int x = road::carColumn(projection.centreX, halfBottom,
-                                  generated::kCarWidth / 2, carXQ8_);
+                                  generated::kCarWidth / 2, drive_.carXQ8);
     const int y = renderer.getLogicalHeight() - generated::kCarHeight - kCarFootingPx;
 
     const assets::Sprite4bpp* frame = &assets::kCarCentre;
-    if (steer_ < 0) {
+    if (drive_.steer < 0) {
         frame = &assets::kCarLeft;
-    } else if (steer_ > 0) {
+    } else if (drive_.steer > 0) {
         frame = &assets::kCarRight;
     }
     renderer.drawSprite(*frame, x, y);

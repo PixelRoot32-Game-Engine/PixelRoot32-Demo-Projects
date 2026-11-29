@@ -4,9 +4,12 @@
  *
  * F2 proved the projection. F3 puts a car in the middle of it and gives the
  * player something to do: two gears to work, a clock to beat, and a score that
- * is simply how far the clock let them get. The scene is the only place the
- * three rule sets meet -- it asks `GearBox` how fast the car goes, tells `Race`
- * how far it went, and lets `Hud` draw the answers.
+ * is simply how far the clock let them get.
+ *
+ * The scene no longer keeps the rules: `Drive` owns the gearbox, the clock and
+ * the car's place on the lap, and this class only reads the pad, hands the
+ * levels over and draws what came back. That split is what lets the host suite
+ * run the driving loop without a window -- see `rules/Drive.h`.
  */
 #pragma once
 
@@ -22,8 +25,7 @@
 #include "game/render/Hud.h"
 #include "game/render/RoadRenderer.h"
 #include "game/rules/Circuit.h"
-#include "game/rules/Gears.h"
-#include "game/rules/Race.h"
+#include "game/rules/Drive.h"
 #include "game/rules/RoadMath.h"
 
 namespace f1 {
@@ -48,18 +50,12 @@ private:
     void drawProbe(pixelroot32::graphics::Renderer& renderer);
 
     RoadRenderer road_;
-    road::Camera camera_;
     const Circuit* circuit_ = nullptr;
     int circuitIndex_ = 0;
 
-    GearBox gears_;
-    Race race_;
+    /// The gearbox, the clock and the car's place on the lap and across it.
+    Drive drive_;
     Hud hud_;
-
-    /// Where the car sits across the road: -256 left edge, 0 centre, 256 right.
-    std::int32_t carXQ8_ = 0;
-    /// Steering held this frame, for the car's frame: -1, 0 or 1.
-    int steer_ = 0;
 
     bool probe_ = false;
     bool selectHeld_ = false;
