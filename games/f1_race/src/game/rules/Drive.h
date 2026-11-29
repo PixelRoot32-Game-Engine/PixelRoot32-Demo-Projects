@@ -23,6 +23,7 @@
 #include "game/rules/Crash.h"
 #include "game/rules/Gears.h"
 #include "game/rules/Race.h"
+#include "game/rules/RoadMath.h"
 #include "game/rules/Traffic.h"
 
 namespace f1 {
@@ -89,6 +90,36 @@ struct Drive {
     /// times milliseconds, so the product below can be added up exactly.
     static constexpr std::int32_t kSkidStep = kSkidDivisor * 1000;
 
+    /**
+     * @brief How long the eye takes to catch up with the car's lateral position.
+     *
+     * The wheel is digital: at 30 fps one held frame moves the car 21 units, and
+     * with the eye taking most of that, the whole band would jump seven pixels on
+     * every tap -- a curve became a vibration instead of a sweep. The eye is a
+     * camera, not a copy of the car: it follows with this much lag (first order),
+     * so a tap becomes a glide and the road keeps sliding while a player corrects.
+     * Measured: the per-frame movement of the band's bottom edge in a curve falls
+     * from 7 px to under 2 px at 30 fps, and the sweep over a quarter-second is
+     * unchanged.
+     */
+    static constexpr std::int32_t kEyeLagMs = 160;
+
+    /**
+     * @brief The fastest the eye may slide, in Q8 car units per second.
+     *
+     * The original's band moves one pixel per frame at 60 Hz while a direction is
+     * held: the right edge of the tarmac walks one pixel every frame, measured
+     * frame by frame on the rig (eighteen pixels in forty frames). At the demo's
+     * bottom scale, a hundred pixels of half width for 256 units, that is 154
+     * units a second. Copying the lateral position faster than this is what made
+     * the dashes and the rivals strobe: a two-pixel dash moving six pixels a
+     * frame never reads as motion. The cap keeps the amplitude -- the band still
+     * follows 88 % of the car -- and gives it the original's speed, so a hard
+     * correction spends itself in the car's sprite and only the sustained part of
+     * a corner slides the world.
+     */
+    static constexpr std::int32_t kEyeMaxRateQ8 = 154 * 256;
+
     /// @brief A standing start in LOW, clock full, car on the centreline, lights on.
     /// @param endless True for a level's fifth circuit (see `Race::start`).
     void start(const Circuit& circuit, bool endless = false) {
@@ -101,6 +132,7 @@ struct Drive {
         paused = false;
         zQ8 = 0;
         carXQ8 = 0;
+        eyeQ8 = 0;
         steer = 0;
         skidAccum = 0;
     }
@@ -180,6 +212,10 @@ struct Drive {
             carXQ8 = -kVergeLimitQ8;
         }
 
+        // The eye follows the car rather than copying it: see `kEyeLagMs`. This is
+        // the only place it moves, because this is the only place the car does.
+        followEye(dtMs);
+
         // A stopped clock stops the car where it is: the pedals do nothing, the
         // speed is zeroed and the gear is kept, so the next circuit still starts
         // in LOW. Stepping the gearbox as well as halting it would let a held
@@ -245,10 +281,46 @@ struct Drive {
     int steer = 0;              ///< -1, 0 or 1: which way the wheel is turned.
     std::int32_t skidAccum = 0; ///< Sub-unit remainder of the corner's push.
 
+    /// @brief Where the camera sits across the road, -256..256 like the car.
+    ///
+    /// This is what the road's `Camera::xQ8` gets: not the car's position but the
+    /// eye's, which lags it. The scene draws the car against the road this eye
+    /// produces, so the difference between the two is exactly how far the car is
+    /// from the band's middle -- which is what a driver reads as being off line.
+    [[nodiscard]] std::int32_t cameraXQ8() const { return eyeQ8 >> 8; }
+
     /// The field is laid out from this, mixed with the circuit's length, so two
     /// races on the same circuit see the same traffic and a different circuit is
     /// a different field.
     static constexpr std::uint32_t kTrafficSeed = 0x5F3759DFu;
+
+private:
+    /**
+     * @brief One frame of the eye catching up with the car.
+     *
+     * First order: `eye += (target - eye) * dt / (lag + dt)`, kept in Q8 units so
+     * a slow approach does not round to a stop. The lag is in milliseconds and
+     * the division is by `lag + dt`, which is what makes the approach the same at
+     * 30 and at 120 frames a second.
+     */
+    void followEye(std::int32_t dtMs) {
+        const std::int32_t targetQ8 = eyeTargetQ8();
+        std::int32_t step = (targetQ8 - eyeQ8) * dtMs / (kEyeLagMs + dtMs);
+        const std::int32_t limit = kEyeMaxRateQ8 * dtMs / 1000;
+        if (step > limit) {
+            step = limit;
+        } else if (step < -limit) {
+            step = -limit;
+        }
+        eyeQ8 += step;
+    }
+
+    [[nodiscard]] std::int32_t eyeTargetQ8() const {
+        return road::eyeXQ8(carXQ8) * 256;
+    }
+
+    /// The eye's lateral position in Q8 units; `cameraXQ8` is its whole part.
+    std::int32_t eyeQ8 = 0;
 };
 
 } // namespace f1

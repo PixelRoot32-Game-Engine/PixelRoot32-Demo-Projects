@@ -290,7 +290,7 @@ void test_a_lap_that_turns_one_way_still_draws_a_closed_round_map(void) {
         circle[i].curve = static_cast<std::int8_t>(kLapTurnUnits / kLap);
         circle[i].hill = 0;
     }
-    Circuit round{circle, kLap, 41, 3, palette::Tone::Day};
+    Circuit round{circle, kLap, 41, 3, palette::Tone::Green};
     const minimap::Shape shape = buildShape(round);
 
     int minX = shape.x[0];

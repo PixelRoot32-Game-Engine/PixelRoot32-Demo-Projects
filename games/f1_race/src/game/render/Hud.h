@@ -38,6 +38,18 @@ public:
     /// @param paused Draws PAUSE over the map instead of the circuit.
     void drawMinimap(pixelroot32::graphics::Renderer& renderer, int width,
                      const minimap::Shape& map, int dot, bool paused);
+
+    /**
+     * @brief Draws the full-screen circuit presentation.
+     *
+     * The layout is in `CircuitScreen.h`, reconstructed from the retail capture;
+     * this is only the renderer adapter, so the preview paints the same screen.
+     *
+     * @param map The circuit's outline, built once per circuit by the scene.
+     * @param number 1-based circuit number.
+     */
+    void drawCircuitScreen(pixelroot32::graphics::Renderer& renderer, int width, int height,
+                           const minimap::Shape& map, int number);
 };
 
 } // namespace f1

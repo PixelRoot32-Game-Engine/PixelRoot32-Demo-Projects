@@ -82,9 +82,10 @@ START_STRAIGHT = 4
 # Rivals a circuit may put on the road at once; the demo's array is fixed.
 MAX_TRAFFIC = 6
 
-# The C++ names of the four tones, in `palette::Tone` order.
-TONES = ["day", "sunset", "night", "forest"]
-TONE_ENUM = ["Day", "Sunset", "Night", "Forest"]
+# The C++ names of the six tones, in `palette::Tone` order. They are the ROM's
+# six race palettes (see `Palette.h`), named after the landscape each one paints.
+TONES = ["green", "orange", "meadow", "crimson", "night", "desert"]
+TONE_ENUM = ["Green", "Orange", "Meadow", "Crimson", "Night", "Desert"]
 
 # --- The minimap -------------------------------------------------------------
 # These five constants and `outline()` mirror src/game/rules/Minimap.h. The host
@@ -128,27 +129,27 @@ CIRCUITS = [
         "kLongOval",
         "a long oval: two straights and one 180-degree cap per end",
         [(0, 80), (HALF_TURN, 96), (0, 80)],
-        1, 41, 3, "day",
+        1, 41, 3, "green",
     ),
     (
         "kSweeper",
         "a parallelogram: one long 45-degree sweeper against a 135-degree return",
         [(0, 32), (QUARTER // 2, 44), (0, 128), (QUARTER + QUARTER // 2, 20), (0, 32)],
-        1, 41, 3, "day",
+        1, 41, 3, "orange",
     ),
     (
         "kHourglass",
         "an hourglass: two 90s facing each other through a waist",
         [(0, 32), (QUARTER, 44), (0, 24), (QUARTER // 2, 36), (0, 8),
          (-QUARTER // 2, 44), (0, 32), (QUARTER, 16), (0, 20)],
-        -1, 40, 3, "sunset",
+        -1, 40, 3, "meadow",
     ),
     (
         "kBowtie",
         "a bowtie: the road crosses its own middle twice",
         [(0, 46), (-QUARTER // 2, 16), (0, 70), (QUARTER + QUARTER // 2, 36), (0, 28),
          (-QUARTER // 2, 36), (QUARTER + QUARTER // 2, 24)],
-        1, 39, 4, "sunset",
+        1, 39, 4, "crimson",
     ),
     (
         "kKeyhole",
@@ -162,35 +163,35 @@ CIRCUITS = [
         "a staircase: 90, 45, 135 and a reversal, like three flights of steps",
         [(0, 56), (QUARTER, 16), (0, 40), (QUARTER // 2, 8), (0, 48),
          (QUARTER + QUARTER // 2, 20), (0, 40), (-QUARTER, 12), (0, 16)],
-        -1, 38, 4, "night",
+        -1, 38, 4, "desert",
     ),
     (
         "kHook",
         "a hook: a long flat that turns back on itself at one end",
         [(0, 48), (-QUARTER, 44), (0, 32), (QUARTER + QUARTER // 2, 24), (0, 48),
          (QUARTER, 20), (0, 24), (QUARTER // 2, 16)],
-        -1, 37, 5, "forest",
+        -1, 37, 5, "green",
     ),
     (
         "kNotchedDiamond",
         "a notched diamond: 135-degree ends and one bite out of a side",
         [(0, 4), (-QUARTER, 16), (0, 32), (QUARTER + QUARTER // 2, 44), (0, 84),
          (QUARTER // 2, 32), (0, 20), (QUARTER, 20), (0, 4)],
-        -1, 36, 5, "forest",
+        -1, 36, 5, "orange",
     ),
     (
         "kRipple",
         "a ripple: four alternating turns, so the body waves",
         [(0, 16), (-QUARTER // 2, 16), (0, 56), (QUARTER + QUARTER // 2, 44), (0, 4),
          (QUARTER // 2, 32), (0, 72), (QUARTER // 2, 12), (0, 4)],
-        1, 35, 5, "night",
+        1, 35, 5, "meadow",
     ),
     (
         "kNeedle",
         "a needle: a long diagonal straight with a hook at its far end",
         [(0, 16), (QUARTER + QUARTER // 2, 44), (-QUARTER, 20), (0, 156),
          (QUARTER + QUARTER // 2, 20)],
-        -1, 34, 6, "sunset",
+        -1, 34, 6, "crimson",
     ),
 ]
 

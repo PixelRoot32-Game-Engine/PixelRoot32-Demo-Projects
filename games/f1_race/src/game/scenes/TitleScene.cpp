@@ -77,11 +77,8 @@ void TitleScene::update(unsigned long deltaTime) {
 }
 
 void TitleScene::draw(gfx::Renderer& renderer) {
-    const levels::Level& chosen = levels::kLevels[selected_];
-
     RendererTarget target{renderer};
-    title::paint(target, renderer.getLogicalWidth(), renderer.getLogicalHeight(), selected_,
-                 chosen.first, levels::last(chosen));
+    title::paint(target, renderer.getLogicalWidth(), renderer.getLogicalHeight(), selected_);
 
     Scene::draw(renderer);
 }

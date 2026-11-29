@@ -2,14 +2,13 @@
  * @file HudPainter.h
  * @brief The band's drawing, with no renderer in it.
  *
- * The HUD used to be a `.cpp` that only the demo could call, which meant nobody
- * had ever seen the band outside the panel and nothing could check what it drew.
- * Here it is a template over a surface, the same way `road::paint` is: the demo
- * forwards to `Renderer`, `tools/preview_road.cpp` forwards to a bitmap, and a
- * host test forwards to a recorder that asserts the commands.
+ * A template over a surface, the same way `road::paint` is: the demo forwards to
+ * `Renderer`, `tools/preview_road.cpp` forwards to a bitmap, and a host test
+ * forwards to a recorder that asserts the commands.
  *
  * Every position comes from `HudLayout.h`, so the compile-time checks and the
- * drawing cannot disagree about where a column is.
+ * drawing cannot disagree about where a column is, and the composition is the
+ * original's — see that file for the tile dump the numbers come from.
  */
 #pragma once
 
@@ -25,21 +24,159 @@ namespace f1::hud {
 
 /// The inks a surface-agnostic painter can ask for. Named rather than numbered
 /// so each surface maps them: the demo to engine `Color`s, the preview to RGB
-/// values, a test to strings. The band uses white for text and the start marker,
-/// cyan for the gauge's sweep and the car's dot, orange for the top of the rev
-/// range, red for the lit gear, the map and the speed, and grey for what is dim.
-/// The title keeps the red of its name and the accent that marks the chosen
-/// level.
-enum class Ink : std::uint8_t { Black, White, Gray, Cyan, Red, Orange, Accent };
+/// values, a test to strings. The band's own colours are the ROM's: cyan for the
+/// lit gauge and the unit, salmon for the lit gear and the map, white for text,
+/// grey for what is dim, and the accent for a reading the driver acts on.
+enum class Ink : std::uint8_t { Black, White, Gray, Cyan, Red, Orange, Accent, Green };
 
 /// Score wider than its column would run under the frame edge, so the display
 /// saturates instead: a number that stops climbing is honest, a clipped one is
 /// not.
 inline constexpr std::uint32_t kMaxScoreShown = 99999;
 
-/// Clock wider than its column (over 99 s) is a data problem, not a display one;
-/// the band shows the ceiling rather than overlapping the score.
+/// Clock wider than its column is a data problem, not a display one; the band
+/// shows the ceiling rather than overlapping the score.
 inline constexpr int kMaxSecondsShown = 99;
+
+/**
+ * @brief Draws `text` one character per tile cell.
+ *
+ * The original's band spaces its text on an 8-pixel grid; the engine's face
+ * advances five plus one, which would fit four characters where the dump has
+ * four tiles and eight where it has eight. Drawing a character at a time keeps
+ * the columns the layout proves.
+ */
+template <class Target>
+void paintCells(Target& target, const char* text, int x, int y, Ink ink) {
+    char glyph[2] = {'\0', '\0'};
+    int cell = 0;
+    for (const char* cursor = text; *cursor != '\0'; ++cursor, ++cell) {
+        glyph[0] = *cursor;
+        target.text(glyph, x + cell * kCellAdvance, y, 1, ink);
+    }
+}
+
+/**
+ * @brief The unit block, traced from the original's four tiles.
+ *
+ * 16 x 16, one bit per pixel, bit 15 leftmost: the ROM's tiles `$3D $3E` over
+ * `$3F $40` at the HUD's unit column, which spell `km` over `/h` in a face the
+ * engine's upper-case font does not have. Keeping it as art rather than text is
+ * what lets the band print the original's lower case without a second typeface.
+ */
+inline constexpr int kUnitWidth = 16;
+inline constexpr int kUnitHeight = 16;
+inline constexpr std::uint16_t kUnitRows[kUnitHeight] = {
+    0x0000, 0xC000, 0xD000, 0xD000, 0xE6C2, 0xF7C4, 0xD548, 0xD550,
+    0x0020, 0x0058, 0x0098, 0x011E, 0x021A, 0x041A, 0x081A, 0x0000,
+};
+
+/// @brief Draws the unit block with `ink`, one run per row.
+template <class Target>
+void paintUnit(Target& target, int x, int y, Ink ink) {
+    for (int row = 0; row < kUnitHeight; ++row) {
+        const std::uint16_t bits = kUnitRows[row];
+        if (bits == 0) {
+            continue;
+        }
+        int runStart = -1;
+        for (int col = 0; col <= kUnitWidth; ++col) {
+            const bool on = col < kUnitWidth && (bits & (0x8000u >> col)) != 0;
+            if (on && runStart < 0) {
+                runStart = col;
+            } else if (!on && runStart >= 0) {
+                target.rect(x + runStart, y + row, col - runStart, 1, ink);
+                runStart = -1;
+            }
+        }
+    }
+}
+
+/// @brief Drawn width of a number of `digits` in the band's cell grid.
+[[nodiscard]] constexpr int numberWidth(int digits) {
+    return digits * kCellAdvance;
+}
+
+/**
+ * @brief Draws one 8x16 readout digit out of seven two-pixel segments.
+ *
+ * The original's speed is two tiles tall and one tile wide per digit; a scaled
+ * copy of the 5x7 face would be sixteen wide and would not fit between the gear
+ * tower and the gauge. Segments are also what the ROM's own tiles look like.
+ */
+template <class Target>
+void paintDigit(Target& target, int x, int y, int digit, Ink ink) {
+    // Segment bits, MSB first: top, upper-right, lower-right, bottom,
+    // lower-left, upper-left, middle.
+    constexpr std::uint8_t kMasks[10] = {0x7Eu, 0x30u, 0x6Du, 0x79u, 0x33u,
+                                         0x5Bu, 0x5Fu, 0x70u, 0x7Fu, 0x7Bu};
+    const std::uint8_t mask = kMasks[digit % 10];
+    const auto on = [&](int bit) { return (mask & (0x40u >> bit)) != 0; };
+
+    // A seven-segment "1" is the right-hand stroke alone, which reads as the
+    // neighbour's left edge at this size; the original centres it, so this does
+    // too.
+    if (digit % 10 == 1) {
+        target.rect(x + 3, y, 2, kSpeedDigitHeight, ink);
+        return;
+    }
+
+    // One-pixel strokes: at eight pixels wide and sixteen tall a two-pixel
+    // stroke closes the counters and the digit reads as a block. This is the
+    // weight the original's own readout tiles use.
+    if (on(0)) {
+        target.rect(x + 1, y, 6, 1, ink);
+    }
+    if (on(1)) {
+        target.rect(x + 7, y + 1, 1, 6, ink);
+    }
+    if (on(2)) {
+        target.rect(x + 7, y + 9, 1, 6, ink);
+    }
+    if (on(3)) {
+        target.rect(x + 1, y + 15, 6, 1, ink);
+    }
+    if (on(4)) {
+        target.rect(x, y + 9, 1, 6, ink);
+    }
+    if (on(5)) {
+        target.rect(x, y + 1, 1, 6, ink);
+    }
+    if (on(6)) {
+        target.rect(x + 1, y + 7, 6, 1, ink);
+    }
+}
+
+/**
+ * @brief Draws `value` right-aligned against `right`, in the big readout digits.
+ *
+ * Saturated rather than clipped: a number that stops climbing is honest.
+ */
+template <class Target>
+void paintNumber(Target& target, int value, int right, int y, int digits, Ink ink) {
+    int limit = 1;
+    for (int i = 0; i < digits; ++i) {
+        limit *= 10;
+    }
+    const int shown = value > limit - 1 ? limit - 1 : (value < 0 ? 0 : value);
+    int divisor = 1;
+    for (int i = 1; i < digits; ++i) {
+        divisor *= 10;
+    }
+    for (int i = 0; i < digits; ++i) {
+        const int x = right - (digits - i) * kSpeedDigitWidth;
+        // A leading zero would read as a digit the driver is using; the original
+        // leaves the higher cells blank instead.
+        const bool blank = i == 0 && shown < divisor && digits > 1;
+        if (!blank) {
+            paintDigit(target, x, y, (shown / divisor) % 10, ink);
+        }
+        divisor /= 10;
+        if (divisor == 0) {
+            divisor = 1;
+        }
+    }
+}
 
 /**
  * @brief Draws the band's readouts, without the circuit map.
@@ -50,63 +187,66 @@ inline constexpr int kMaxSecondsShown = 99;
  */
 template <class Target>
 void paintBand(Target& target, int width, const Race& race, const GearBox& gears) {
-    target.rect(0, 0, width, kBandHeight, Ink::Black);
+    // The black field is inset: the original's runs from x=16 to x=239 of 256.
+    target.rect(bandLeft(width), kBandTop, bandWidth(width), kBandHeight, Ink::Black);
 
     // Tachometer: a share of HI's top, so the sweep means "how fast" rather than
-    // "how far into this gear". Only the scale lights; the bars past it are the
-    // over-rev zone the reference keeps dark. The last lit bar is the shift point.
+    // "how far into this gear". Only the scale lights; the bar past it is the
+    // over-rev zone the original keeps dark. The warm bars are the shift point.
     const int filled = gears.percentOfTop() * kTachScaleBars / 100;
     for (int bar = 0; bar < kTachBars; ++bar) {
         Ink ink = Ink::Gray;
         if (bar < filled) {
             ink = bar >= kTachScaleBars - kTachWarmBars ? Ink::Accent : Ink::Cyan;
         }
-        target.rect(kTachX + bar * (kTachBarWidth + kTachBarGap), tachBarY(bar),
-                    kTachBarWidth, kTachBarHeight, ink);
+        target.rect(column(width, kTachX) + bar * kTachPitch, tachBarY(bar), kTachBarWidth,
+                    kTachBarHeight, ink);
     }
 
-    // The tower: two triangles, as the reference draws them -- the LOW one points
-    // down, the HI one points up, and the gear in use is the lit one. Three
-    // stacked rows are a triangle at this size and need no primitive the band
-    // does not already have.
+    // Speed, right-aligned against the unit, in the two-tile readout digits.
+    // The original paints the speed in the same salmon as the map and the lit
+    // gear, which is what makes the band read as one instrument.
+    paintNumber(target, gears.kmh(), column(width, kSpeedRight), kSpeedY, kSpeedDigits,
+                Ink::Orange);
+    // The unit is the original's own four-tile block: "km" over "/h".
+    paintUnit(target, column(width, kUnitX), kUnitY, Ink::Cyan);
+
+    // The tower: the LOW label over a trapezoid that points down, the HI label
+    // under one that points up, and the gear in use lit.
     const bool high = gears.gear() == Gear::High;
-    target.text("LOW", kGearX, kGearY, 1, Ink::Cyan);
-    for (int row = 0; row < kGearTrapezoidRows; ++row) {
-        const int inset = row * (kGearWidth / 8);
-        target.rect(kGearX + inset, kGearLowBlockY + row * 2, kGearWidth - 2 * inset, 2,
-                    high ? Ink::Gray : Ink::Red);
+    paintCells(target, "LOW", column(width, kGearX), kLowLabelY, Ink::Cyan);
+    for (int row = 0; row < kTrapezoidRows; ++row) {
+        const int inset = row;
+        target.rect(column(width, kGearX) + inset, kLowTrapezoidY + row,
+                    kTrapezoidWidest - 2 * inset, 1, high ? Ink::Gray : Ink::Orange);
     }
-    for (int row = 0; row < kGearTrapezoidRows; ++row) {
-        const int inset = (kGearTrapezoidRows - 1 - row) * (kGearWidth / 8);
-        target.rect(kGearX + inset, kGearHighBlockY + row * 2, kGearWidth - 2 * inset, 2,
-                    high ? Ink::Red : Ink::Gray);
+    for (int row = 0; row < kTrapezoidRows; ++row) {
+        const int inset = kTrapezoidRows - 1 - row;
+        target.rect(column(width, kGearX) + inset, kHighTrapezoidY + row,
+                    kTrapezoidWidest - 2 * inset, 1, high ? Ink::Orange : Ink::Gray);
     }
-    target.text("HI", kGearX, kGearHighLabelY, 1, Ink::Cyan);
+    paintCells(target, "HI", column(width, kGearX), kHighLabelY, Ink::Cyan);
 
     // Wide enough for a 10-digit score plus its terminator.
     char buffer[12];
-    std::snprintf(buffer, sizeof(buffer), "%d", gears.kmh());
-    // The shadow first, so the digits cover it: a black copy one pixel down and
-    // to the right is what gives the number its weight on a lit surface.
-    target.text(buffer, kSpeedX + kSpeedShadow, kSpeedY + kSpeedShadow, kValueScale, Ink::Black);
-    target.text(buffer, kSpeedX, kSpeedY, kValueScale, Ink::Red);
-    // The engine font is upper case only: "KM/H" is the closest the band
-    // can get to the reference's "km/h" without inventing a second face.
-    target.text("KM/H", kUnitX, kUnitY, 1, Ink::Cyan);
 
-    // TIME above SCORE in one column, as the reference stacks them. That column
-    // is as wide as the score, which is what pays for the wide map beside it.
+    // TIME above SCORE, both values centred under their labels.
     const int seconds = race.secondsLeft();
     const int shownSeconds = seconds > kMaxSecondsShown ? kMaxSecondsShown : seconds;
     std::snprintf(buffer, sizeof(buffer), "%02d", shownSeconds);
-    target.text("TIME", kInfoX, kTimeLabelY, 1, Ink::White);
-    target.text(buffer, kInfoX, kTimeValueY, kValueScale, Ink::Accent);
+    paintCells(target, "TIME", column(width, kTimeLabelX), kTimeLabelY, Ink::White);
+    paintCells(target, buffer, column(width, kValueCentreX) - numberWidth(2) / 2,
+               kTimeValueY,
+               Ink::Accent);
 
     const std::uint32_t score = race.score();
     std::snprintf(buffer, sizeof(buffer), "%u",
                   static_cast<unsigned>(score > kMaxScoreShown ? kMaxScoreShown : score));
-    target.text("SCORE", kInfoX, kScoreLabelY, 1, Ink::White);
-    target.text(buffer, kInfoX, kScoreValueY, kValueScale, Ink::Accent);
+    paintCells(target, "SCORE", column(width, kScoreLabelX), kScoreLabelY, Ink::White);
+    const int scoreDigits = static_cast<int>(std::snprintf(nullptr, 0, "%u",
+        static_cast<unsigned>(score > kMaxScoreShown ? kMaxScoreShown : score)));
+    paintCells(target, buffer, column(width, kValueCentreX) - numberWidth(scoreDigits) / 2,
+               kScoreValueY, Ink::Accent);
 }
 
 /**
@@ -119,18 +259,12 @@ void paintBand(Target& target, int width, const Race& race, const GearBox& gears
  * The line is point 0 of the walk: `Minimap.h` samples before stepping, so index
  * 0 is where the lap starts and where it comes back to. `startMarker` also hands
  * the lap's direction there, and the band draws a five-pixel bar ACROSS that
- * direction -- a finish line, not another dot; the car's own cyan dot already
- * occupies the "something is here" job.
+ * direction -- a finish line, not another dot.
  *
- * The loop is orange rather than the reference's salmon: on the 8bpp frame the
- * palette's red narrows to a dark crimson that a thirty-pixel loop loses against
- * the black band, and a map nobody can trace is not a map.
+ * The inks are the original's: the loop in the salmon the ROM paints its own
+ * course line, the finish in cyan (the ROM's second marker colour) and the car
+ * in white, so the two markers cannot be confused at a glance.
  */
-/// The scaling a shape gets on the band: one factor per axis, taken from the
-/// shape's own extent, so the loop FILLS its box the way the reference's does.
-/// `Minimap.h` already keeps the aspect; this is the deliberate stretch into a
-/// wide window, and doing it per axis is what makes an oval look like an oval
-/// instead of a lens.
 struct MapFrame {
     int left;   ///< Column of the shape's origin.
     int top;    ///< Row of the shape's origin.
@@ -176,29 +310,30 @@ void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot,
         previousY = y;
     }
 
-    // The finish line: the walk's origin and the direction the lap leaves it in.
-    // The bar is perpendicular to that direction, which is what makes it read as
-    // a line across the track at any orientation of the map.
+    // The finish: the walk's origin and the direction the lap leaves it in, drawn
+    // as a bar across that direction so it reads as a line across the track at
+    // any orientation of the map.
     const minimap::StartMarker start = minimap::startMarker(map);
     const int lineX = mapColumn(frame, start.x, width);
     const int lineY = mapRow(frame, start.y);
     const int alongX = start.dx == 0 ? 0 : (start.dx > 0 ? 1 : -1);
     const int alongY = start.dy == 0 ? 0 : (start.dy > 0 ? 1 : -1);
     for (int step = -2; step <= 2; ++step) {
-        target.rect(lineX - alongY * step, lineY + alongX * step, 1, 1, Ink::White);
+        target.rect(lineX - alongY * step, lineY + alongX * step, 1, 1, Ink::Cyan);
     }
 
     // The car last, so it stays visible on the frame it is sitting on the line.
     const int car = dot < 0 ? 0 : (dot >= minimap::kPoints ? minimap::kPoints - 1 : dot);
     target.rect(mapColumn(frame, map.x[car], width) - 1, mapRow(frame, map.y[car]) - 1, 3, 3,
-                Ink::Cyan);
+                Ink::White);
 
     if (paused) {
         // PAUSE is drawn over the map, not over the readouts: the map is the one
-        // thing the reference keeps silent, and covering it says "frozen" without
+        // thing the original keeps silent, and covering it says "frozen" without
         // hiding a number the driver might be watching.
         target.rect(mapX(width), kMapY, mapWidth(width), kMapHeight, Ink::Black);
-        target.text("PAUSE", mapX(width) + (mapWidth(width) - cellWidth(5, 1)) / 2,
+        const int pauseWidth = cellWidth(5);
+        target.text("PAUSE", mapX(width) + (mapWidth(width) - pauseWidth) / 2,
                     kMapY + kMapHeight / 2 - kGlyphHeight / 2, 1, Ink::White);
     }
 }
@@ -207,8 +342,8 @@ void paintMinimap(Target& target, int width, const minimap::Shape& map, int dot,
  * @brief Draws the whole band at the top of a frame `width` px wide.
  *
  * The order is band then map, and nothing between them can overlap: the
- * compile-time checks in `HudLayout.h` keep the map off the readouts and off
- * the `TIME UP` line at the narrowest canvas.
+ * compile-time checks in `HudLayout.h` keep the map off the readouts at the
+ * narrowest canvas.
  */
 template <class Target>
 void paint(Target& target, int width, const Race& race, const GearBox& gears,

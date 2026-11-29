@@ -42,38 +42,88 @@ std::uint8_t engineNarrowRgb565(std::uint16_t rgb565) {
 void setUp(void) {}
 void tearDown(void) {}
 
+/// Every role, under every tone: the grid, the engine's narrowing, a stable
+/// round trip, and the ROM code it claims to be.
 void test_every_role_is_rgb332_exact(void) {
-    for (int i = 0; i < kRoleCount; ++i) {
-        TEST_ASSERT_TRUE_MESSAGE(isRgb332Exact(kRoles[i]), "role is off the RGB332 grid");
-        const Rgb back = fromRgb332(toRgb332(kRoles[i]));
-        TEST_ASSERT_EQUAL_UINT8(kRoles[i].r, back.r);
-        TEST_ASSERT_EQUAL_UINT8(kRoles[i].g, back.g);
-        TEST_ASSERT_EQUAL_UINT8(kRoles[i].b, back.b);
+    for (int tone = 0; tone < kToneCount; ++tone) {
+        for (int i = 0; i < kRoleCount; ++i) {
+            const Rgb colour = rgb(static_cast<Tone>(tone), static_cast<Role>(i));
+            TEST_ASSERT_TRUE_MESSAGE(isRgb332Exact(colour), "role is off the RGB332 grid");
+            const Rgb back = fromRgb332(toRgb332(colour));
+            TEST_ASSERT_EQUAL_UINT8(colour.r, back.r);
+            TEST_ASSERT_EQUAL_UINT8(colour.g, back.g);
+            TEST_ASSERT_EQUAL_UINT8(colour.b, back.b);
+        }
+    }
+}
+
+/// The table is the ROM's, not a chosen set: each landscape slot has to equal the
+/// NES code the tag in `kLandscapes` names.
+void test_landscape_slots_are_the_rom_codes(void) {
+    TEST_ASSERT_EQUAL_HEX8(0x2A, kLandscapes[static_cast<int>(Tone::Green)].grass);
+    TEST_ASSERT_EQUAL_HEX8(0x21, kLandscapes[static_cast<int>(Tone::Green)].sky);
+    TEST_ASSERT_EQUAL_HEX8(0x01, kLandscapes[static_cast<int>(Tone::Green)].kerb);
+    TEST_ASSERT_EQUAL_HEX8(0x1C, kLandscapes[static_cast<int>(Tone::Green)].hill);
+    TEST_ASSERT_EQUAL_HEX8(0x16, kLandscapes[static_cast<int>(Tone::Crimson)].grass);
+    TEST_ASSERT_EQUAL_HEX8(0x01, kLandscapes[static_cast<int>(Tone::Night)].sky);
+    TEST_ASSERT_EQUAL_HEX8(0x28, kLandscapes[static_cast<int>(Tone::Desert)].grass);
+    for (int tone = 0; tone < kToneCount; ++tone) {
+        const Tone value = static_cast<Tone>(tone);
+        const Landscape& landscape = kLandscapes[tone];
+        TEST_ASSERT_EQUAL_UINT8(nes(landscape.grass).r, rgb(value, Role::Grass).r);
+        TEST_ASSERT_EQUAL_UINT8(nes(landscape.sky).g, rgb(value, Role::Sky).g);
+        TEST_ASSERT_EQUAL_UINT8(nes(landscape.kerb).b, rgb(value, Role::Kerb).b);
+        TEST_ASSERT_EQUAL_UINT8(nes(landscape.hill).r, rgb(value, Role::Hill).r);
+    }
+}
+
+/// A landscape whose four slots did not differ would be a flat picture.
+void test_each_tone_keeps_its_slots_apart(void) {
+    for (int tone = 0; tone < kToneCount; ++tone) {
+        const Tone value = static_cast<Tone>(tone);
+        const Rgb slots[4] = {rgb(value, Role::Sky), rgb(value, Role::Grass),
+                              rgb(value, Role::Kerb), rgb(value, Role::Hill)};
+        for (int i = 0; i < 4; ++i) {
+            for (int j = i + 1; j < 4; ++j) {
+                TEST_ASSERT_NOT_EQUAL(toRgb332(slots[i]), toRgb332(slots[j]));
+            }
+        }
     }
 }
 
 void test_known_rgb332_bytes(void) {
+    // White: the centre line is the ROM's `$30` in every variant.
     TEST_ASSERT_EQUAL_UINT8(0xFF, toRgb332(rgb(Role::CentreLine)));
+    // `$0F` is black, so ink narrows to zero.
     TEST_ASSERT_EQUAL_UINT8(0x00, toRgb332(rgb(Role::Ink)));
-    // Sky = (73,146,255): 3-bit indices 2/4, 2-bit index 3 -> 010 100 11.
-    TEST_ASSERT_EQUAL_UINT8(0x53, toRgb332(rgb(Role::Sky)));
-    // Grass = (73,182,0): 2/5/0 -> 010 101 00.
-    TEST_ASSERT_EQUAL_UINT8(0x54, toRgb332(rgb(Role::Grass)));
-    // Player car = (219,36,0): 6/1/0 -> 110 001 00.
-    TEST_ASSERT_EQUAL_UINT8(0xC4, toRgb332(rgb(Role::PlayerCar)));
+    // `$00` is the universal background, mid grey: 3/3/1 -> 011 011 01.
+    TEST_ASSERT_EQUAL_UINT8(0x6D, toRgb332(rgb(Role::Asphalt)));
+    // The player's livery is `$16`: (255,73,0) on the grid -> 7/2/0.
+    TEST_ASSERT_EQUAL_UINT8(0xE8, toRgb332(rgb(Role::PlayerCar)));
+    // Green circuit's grass is `$2A`: (73,218,85) -> 2/6/1 -> 010 110 01.
+    TEST_ASSERT_EQUAL_UINT8(0x59, toRgb332(rgb(Tone::Green, Role::Grass)));
 }
 
 void test_engine_narrowing_agrees_with_this_pack(void) {
-    for (int i = 0; i < kRoleCount; ++i) {
-        TEST_ASSERT_EQUAL_UINT8(toRgb332(kRoles[i]),
-                                engineNarrowRgb565(toRgb565(kRoles[i])));
+    for (int tone = 0; tone < kToneCount; ++tone) {
+        for (int i = 0; i < kRoleCount; ++i) {
+            const Rgb colour = rgb(static_cast<Tone>(tone), static_cast<Role>(i));
+            TEST_ASSERT_EQUAL_UINT8(toRgb332(colour), engineNarrowRgb565(toRgb565(colour)));
+        }
     }
 }
 
-void test_no_two_roles_share_a_byte(void) {
-    for (int i = 0; i < kRoleCount; ++i) {
-        for (int j = i + 1; j < kRoleCount; ++j) {
-            TEST_ASSERT_NOT_EQUAL(toRgb332(kRoles[i]), toRgb332(kRoles[j]));
+void test_no_two_tones_paint_the_same_landscape(void) {
+    for (int a = 0; a < kToneCount; ++a) {
+        for (int b = a + 1; b < kToneCount; ++b) {
+            bool differs = false;
+            for (int i = 0; i < kRoleCount; ++i) {
+                const Rgb left = rgb(static_cast<Tone>(a), static_cast<Role>(i));
+                const Rgb right = rgb(static_cast<Tone>(b), static_cast<Role>(i));
+                differs = differs || left.r != right.r || left.g != right.g ||
+                          left.b != right.b;
+            }
+            TEST_ASSERT_TRUE(differs);
         }
     }
 }
@@ -85,7 +135,7 @@ void test_rgb565_extremes(void) {
 
 void test_rgb332_roundtrip_is_stable(void) {
     for (int i = 0; i < kRoleCount; ++i) {
-        const std::uint8_t packed = toRgb332(kRoles[i]);
+        const std::uint8_t packed = toRgb332(rgb(static_cast<Role>(i)));
         TEST_ASSERT_EQUAL_UINT8(packed, toRgb332(fromRgb332(packed)));
     }
 }
@@ -94,9 +144,11 @@ int main(void) {
     UNITY_BEGIN();
 
     RUN_TEST(test_every_role_is_rgb332_exact);
+    RUN_TEST(test_landscape_slots_are_the_rom_codes);
+    RUN_TEST(test_each_tone_keeps_its_slots_apart);
     RUN_TEST(test_known_rgb332_bytes);
     RUN_TEST(test_engine_narrowing_agrees_with_this_pack);
-    RUN_TEST(test_no_two_roles_share_a_byte);
+    RUN_TEST(test_no_two_tones_paint_the_same_landscape);
     RUN_TEST(test_rgb565_extremes);
     RUN_TEST(test_rgb332_roundtrip_is_stable);
 

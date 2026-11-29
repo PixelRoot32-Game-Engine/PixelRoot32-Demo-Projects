@@ -2,6 +2,7 @@
 
 #include <graphics/Color.h>
 
+#include "game/render/CircuitScreen.h"
 #include "game/render/HudPainter.h"
 #include "game/render/InkColor.h"
 
@@ -42,6 +43,12 @@ void Hud::drawMinimap(gfx::Renderer& renderer, int width, const minimap::Shape& 
                       int dot, bool paused) {
     RendererTarget target{renderer};
     hud::paintMinimap(target, width, map, dot, paused);
+}
+
+void Hud::drawCircuitScreen(gfx::Renderer& renderer, int width, int height,
+                           const minimap::Shape& map, int number) {
+    RendererTarget target{renderer};
+    screen::paint(target, width, height, map, number);
 }
 
 } // namespace f1

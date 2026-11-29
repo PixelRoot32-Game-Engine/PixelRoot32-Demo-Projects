@@ -1,25 +1,17 @@
 #!/usr/bin/env python3
-"""Emit src/generated/rivals.h -- the rivals' cars at five sizes.
+"""Emit src/generated/rivals.h -- the rivals, reduced from the player's car.
 
-The engine cannot scale a 4bpp sprite, and a rival has to shrink with distance,
-so a rival is not one picture but five: one per size the road can show. They are
-drawn here as ASCII, as the left half of each frame -- the tool mirrors it -- so
-the field is symmetric by construction and every row above the middle already
-says what the car looks like.
+The original ROM has one car picture: 40x32, sixteen 8x8 sprites, three colour
+indices. Rivals in the demo are that same picture, because that is the only car
+art the source data has; what changes between them is the sprite subpalette
+(`assets/Rival.h`), exactly as it would on the NES.
 
-The look follows the reference screenshot at every size that has room for it: a
-light wing over dark endplates, a cockpit between the shoulders, and tyres
-standing outside the body. What changes between the tiers is only how much of
-that fits: at 8x5 the car is a wing and two tyres, which is what a rival at the
-horizon is.
-
-All five share one palette of four slots -- body, wing, tyre, cockpit -- so the
-same pixels can be painted with the original's red, light orange or dark blue by
-`assets/Rival.h`. That is why these frames carry no colour of their own: the
-colour is a descriptor argument, not art.
-
-The sizes here are the contract `rules/RivalTiers.h` places on the road, and the
-host suite checks the two agree, so a tier cannot shrink without its art.
+`Sprite4bpp` cannot scale, so the demo keeps five sizes and picks one per row of
+the road. Those five are sampled down from the 40x32 frame with nearest
+neighbour; when the sampled pixel is transparent the sampler takes the first
+opaque pixel in the same block, so a distant car keeps its silhouette instead of
+dissolving into holes. No colour is invented and nothing is blended: every output
+pixel is a pixel of the source art.
 
 Usage:
     python3 tools/art_rivals.py            # write src/generated/rivals.h
@@ -31,126 +23,72 @@ from __future__ import annotations
 import pathlib
 import sys
 
-# Slots, matching assets/Rival.h. '.' is transparent, which the 4bpp blitter
-# skips; the rest are the four the three palettes repaint.
-PALETTE = {".": 0, "B": 1, "W": 2, "K": 3, "D": 4}
+import art_car
 
-# Tier 0 is a rival at the nearest row of the road; tier 4 is one at the horizon.
-# Each entry is (width in pixels, left half in ASCII): the half is mirrored, so
-# its length is half the width and the tool checks that before packing.
-FRAMES = [
-    (
-        24,
-        [
-            "........WWWW",
-            "......KKWWWW",
-            "......KKWWWW",
-            "......BBBBBB",
-            "......BBBDDD",
-            "..KK..BBBDDD",
-            ".KKKK.BBDDDD",
-            ".KKKK.BBBBBB",
-            ".KKKK.BBBBBB",
-            ".KKKKBBBBBBB",
-            "..KK..BBBBBB",
-            "......BBBBBB",
-            "......BBBBBB",
-            ".......BBBBB",
-            "........BBBB",
-            "........BBBB",
-        ],
-    ),
-    (
-        20,
-        [
-            "......WWWW",
-            "....KKWWWW",
-            "....KKWWWW",
-            "....BBBBBB",
-            "...K.BBBBB",
-            "..KK.BBDDD",
-            "..KK.BBDDD",
-            "..KK.BBBBB",
-            "..KK.BBBBB",
-            "...K.BBBBB",
-            "....BBBBBB",
-            "....BBBBBB",
-            ".....BBBBB",
-            ".....BBBBB",
-        ],
-    ),
-    (
-        16,
-        [
-            ".....WWW",
-            "...KKWWW",
-            "...BBBBB",
-            ".K.BBDDD",
-            ".K.BBDDD",
-            "KK.BBBBB",
-            "KK.BBBBB",
-            ".K.BBBBB",
-            "...BBBBB",
-            "....BBBB",
-            "....BBBB",
-        ],
-    ),
-    (
-        12,
-        [
-            "....WW",
-            "..KKWW",
-            "..BBBB",
-            ".BBDDD",
-            "K.BBBB",
-            "K.BBBB",
-            "..BBBB",
-            "...BBB",
-        ],
-    ),
-    (
-        8,
-        [
-            "..WW",
-            "KBBB",
-            "KBBB",
-            ".BBB",
-            ".BBB",
-        ],
-    ),
-]
+# Widths are even: the frame format packs two pixels per byte.
+TIERS = [(40, 32), (28, 22), (20, 16), (14, 11), (10, 8)]
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "rivals.h"
 
 
-def full_frame(width: int, half: list[str], name: str) -> list[str]:
-    """The mirrored frame, validated against its declared width."""
-    assert width % 2 == 0, f"{name}: an odd width has no clean middle"
-    assert len(half[0]) == width // 2, f"{name}: half of {len(half[0])}, expected {width // 2}"
-    frame = [row + row[::-1] for row in half]
-    for row in frame:
-        assert len(row) == width, f"{name}: row of {len(row)}, expected {width}"
-    return frame
+def sample(source: list[list[int]], width: int, height: int) -> list[list[int]]:
+    """Nearest neighbour, with an opaque fallback inside the same block."""
+    src_h = len(source)
+    src_w = len(source[0])
+    out = [[0] * width for _ in range(height)]
+    for y in range(height):
+        y0 = y * src_h // height
+        y1 = max(y0 + 1, (y + 1) * src_h // height)
+        for x in range(width):
+            x0 = x * src_w // width
+            x1 = max(x0 + 1, (x + 1) * src_w // width)
+            value = source[y0][x0]
+            if value == 0:
+                for sy in range(y0, min(y1, src_h)):
+                    for sx in range(x0, min(x1, src_w)):
+                        if source[sy][sx]:
+                            value = source[sy][sx]
+                            break
+                    if value:
+                        break
+            out[y][x] = value
+    return out
 
 
-def pack(width: int, frame: list[str], name: str) -> list[int]:
-    """Two pixels per byte, low nibble first -- the engine's 4bpp order."""
-    data: list[int] = []
+def pack(frame: list[list[int]]) -> list[int]:
+    assert len(frame[0]) % 2 == 0, "the frame format needs an even width"
+    data = []
     for row in frame:
-        assert len(row) == width, f"{name}: row of {len(row)}, expected {width}"
-        values = [PALETTE[cell] for cell in row]
-        for col in range(0, width, 2):
-            data.append(values[col] | (values[col + 1] << 4))
+        for x in range(0, len(row), 2):
+            data.append(row[x] | (row[x + 1] << 4))
     return data
 
 
-def emit(frames: list[tuple[int, int, list[int]]]) -> str:
-    lines = [
+def emit(pixels: list[int]) -> str:
+    lines = []
+    for i in range(0, len(pixels), 12):
+        chunk = ", ".join(str(value) for value in pixels[i:i + 12])
+        lines.append("    " + chunk + ",")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    art_car.validate()
+    base = art_car.grid()
+    frames = []
+    for index, (width, height) in enumerate(TIERS):
+        frame = base if (width, height) == (art_car.WIDTH, art_car.HEIGHT) else sample(
+            base, width, height)
+        assert len(frame) == height and len(frame[0]) == width
+        frames.append(frame)
+
+    header = [
         "// Generated by tools/art_rivals.py -- do not edit by hand.",
         "//",
-        "// Five 4bpp frames, one per distance tier, two pixels per byte, low",
-        "// nibble first, palette index 0 transparent. The ASCII source is in the",
-        "// tool; assets/Rival.h paints them with three palettes.",
+        "// Five sizes of the one car the ROM draws (see tools/art_car.py), sampled",
+        "// down with nearest neighbour. 4bpp, two pixels per byte, low nibble first;",
+        "// index 0 transparent, 1 dark, 2 livery, 3 light. The palettes live in",
+        "// assets/Rival.h.",
         "",
         "#pragma once",
         "",
@@ -158,55 +96,33 @@ def emit(frames: list[tuple[int, int, list[int]]]) -> str:
         "",
         "namespace f1::generated {",
         "",
-        f"inline constexpr int kRivalTiers = {len(frames)};",
+        f"inline constexpr int kRivalTiers = {len(TIERS)};",
         "",
         "inline constexpr int kRivalWidth[kRivalTiers] = {"
-        + ", ".join(str(width) for width, _, _ in frames)
-        + "};",
+        + ", ".join(str(width) for width, _ in TIERS) + "};",
         "inline constexpr int kRivalHeight[kRivalTiers] = {"
-        + ", ".join(str(height) for _, height, _ in frames)
-        + "};",
+        + ", ".join(str(height) for _, height in TIERS) + "};",
         "",
     ]
-    for tier, (width, data) in enumerate((f[0], f[2]) for f in frames):
-        lines.append(f"inline constexpr std::uint8_t kRival{tier}[] = {{")
-        per_line = 12
-        for start in range(0, len(data), per_line):
-            chunk = ", ".join(str(b) for b in data[start : start + per_line])
-            lines.append(f"    {chunk},")
-        lines.append("};")
-        lines.append("")
-    lines.append("} // namespace f1::generated")
-    lines.append("")
-    return "\n".join(lines)
+    for index, frame in enumerate(frames):
+        header.append(f"inline constexpr std::uint8_t kRival{index}[] = {{")
+        header.append(emit(pack(frame)))
+        header.append("};")
+        header.append("")
+    header.append("} // namespace f1::generated")
+    text = "\n".join(header) + "\n"
 
-
-def main(argv: list[str]) -> int:
-    frames: list[tuple[int, int, list[int]]] = []
-    previous = None
-    for tier, (width, half) in enumerate(FRAMES):
-        assert len(half) > 0, f"tier {tier}: empty frame"
-        # Detail has to go before the shape does: every tier must be smaller than
-        # the one in front of it, or two rows of the road would show the same car
-        # at different distances.
-        if previous is not None:
-            assert width < previous, f"tier {tier}: {width} px is not smaller than {previous}"
-        previous = width
-        frame = full_frame(width, half, f"tier{tier}")
-        data = pack(width, frame, f"tier{tier}")
-        assert len(data) == width * len(frame) // 2
-        frames.append((width, len(frame), data))
-        print(f"tier {tier}: {width}x{len(frame)}  {len(data)} bytes")
-
-    if "--check" in argv:
+    if "--check" in sys.argv:
+        current = OUT.read_text() if OUT.exists() else ""
+        if current != text:
+            print("rivals.h is stale", file=sys.stderr)
+            return 1
+        print("rivals.h is current")
         return 0
-
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    text = emit(frames)
-    OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT.relative_to(OUT.parent.parent.parent)} ({len(text)} bytes)")
+    OUT.write_text(text)
+    print(f"wrote {OUT} ({len(frames)} tiers)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

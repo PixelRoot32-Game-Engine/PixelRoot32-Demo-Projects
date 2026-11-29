@@ -38,6 +38,88 @@ struct RivalPlan {
     int count;
 };
 
+/// A car ahead of the camera that is not a rival: the finished car driving away.
+struct AheadPlacement {
+    bool visible;      ///< False when the road cannot show it any more.
+    std::uint8_t tier; ///< Which of the five rival sizes it is worth here.
+    std::int16_t x;    ///< Left column of its sprite.
+    std::int16_t y;    ///< Top row of its sprite.
+};
+
+/**
+ * @brief Places a car `aheadQ8` in front of the camera on `xQ8`.
+ *
+ * The same row search and the same size tiers the rivals use, because the car
+ * that drives away at the end of a circuit is not a new kind of object: it is
+ * the player's own picture on a road that keeps narrowing it. Reusing this is
+ * what makes the car vanish without a fade -- as it recedes its top row climbs
+ * past the horizon, and above the horizon there is only sky.
+ *
+ * `visible` is false in two cases, and both are the end of the sequence: no row
+ * is at least that far away (the car is past the drawn road), or the row is so
+ * near the horizon that the sprite would stand above it (the car has gone over
+ * the hill of the projection).
+ *
+ * @param projection The frame's row tables, built once per resolution.
+ * @param circuit The road being walked: the bend decides the row's centre.
+ * @param camera Where the eye is. Frozen while the car drives away.
+ * @param aheadQ8 Distance ahead of the camera, Q8 segments.
+ * @param xQ8 Lateral position across the road, -256..256 like the car's.
+ * @return The placement, with `visible` false when it must not be drawn.
+ */
+inline AheadPlacement placeAhead(const Projection& projection, const Circuit& circuit,
+                                 const Camera& camera, std::uint32_t aheadQ8,
+                                 std::int32_t xQ8) {
+    AheadPlacement placement{false, 0, 0, 0};
+    if (projection.rows <= 0) {
+        return placement;
+    }
+
+    struct Found {
+        bool hit = false;
+        int centre = 0;
+        int halfWidth = 0;
+        int y = 0;
+    };
+
+    Found found;
+    // Rows come near-first, so the first row at least as far away as the car is
+    // the row the car stands on: the same walk `planRivals` uses.
+    walk(projection, circuit, camera, [&](const Row& row) {
+        if (found.hit) {
+            return;
+        }
+        const std::int32_t rowDistanceQ8 =
+            static_cast<std::int32_t>(projection.distanceQ6[row.y - projection.horizon]) * 4;
+        if (rowDistanceQ8 < static_cast<std::int32_t>(aheadQ8)) {
+            return;
+        }
+        found.hit = true;
+        found.centre = row.centre;
+        found.halfWidth = row.halfWidth;
+        found.y = row.y;
+    });
+
+    if (!found.hit) {
+        return placement;
+    }
+
+    const int halfBottom = projection.halfWidth(projection.rows - 1);
+    const int percent = halfBottom > 0 ? found.halfWidth * 100 / halfBottom : 0;
+    const int tier = rival::tierFor(percent);
+    const rival::Size size = rival::kSizes[tier];
+    const int x = laneColumn(found.centre, found.halfWidth, size.width / 2, xQ8);
+    const int y = found.y - size.height;
+
+    placement.tier = static_cast<std::uint8_t>(tier);
+    placement.x = static_cast<std::int16_t>(x);
+    placement.y = static_cast<std::int16_t>(y);
+    // Above the horizon is sky: the car has driven over the top of the road and
+    // the sequence has nothing left to draw.
+    placement.visible = y >= projection.horizon;
+    return placement;
+}
+
 /**
  * @brief Places every rival the projection can see, far first.
  *

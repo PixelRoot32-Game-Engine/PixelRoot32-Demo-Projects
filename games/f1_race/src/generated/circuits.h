@@ -24,7 +24,7 @@
 namespace f1::circuits {
 
 // a long oval: two straights and one 180-degree cap per end;
-// half a lap of 256 segments, day sky.
+// half a lap of 256 segments, green sky.
 inline constexpr Segment kLongOval[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -61,7 +61,7 @@ inline constexpr Segment kLongOval[] = {
 };
 
 // a parallelogram: one long 45-degree sweeper against a 135-degree return;
-// half a lap of 256 segments, day sky.
+// half a lap of 256 segments, orange sky.
 inline constexpr Segment kSweeper[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -98,7 +98,7 @@ inline constexpr Segment kSweeper[] = {
 };
 
 // an hourglass: two 90s facing each other through a waist;
-// half a lap of 256 segments, sunset sky.
+// half a lap of 256 segments, meadow sky.
 inline constexpr Segment kHourglass[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -135,7 +135,7 @@ inline constexpr Segment kHourglass[] = {
 };
 
 // a bowtie: the road crosses its own middle twice;
-// half a lap of 256 segments, sunset sky.
+// half a lap of 256 segments, crimson sky.
 inline constexpr Segment kBowtie[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -209,7 +209,7 @@ inline constexpr Segment kKeyhole[] = {
 };
 
 // a staircase: 90, 45, 135 and a reversal, like three flights of steps;
-// half a lap of 256 segments, night sky.
+// half a lap of 256 segments, desert sky.
 inline constexpr Segment kStaircase[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -246,7 +246,7 @@ inline constexpr Segment kStaircase[] = {
 };
 
 // a hook: a long flat that turns back on itself at one end;
-// half a lap of 256 segments, forest sky.
+// half a lap of 256 segments, green sky.
 inline constexpr Segment kHook[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -283,7 +283,7 @@ inline constexpr Segment kHook[] = {
 };
 
 // a notched diamond: 135-degree ends and one bite out of a side;
-// half a lap of 256 segments, forest sky.
+// half a lap of 256 segments, orange sky.
 inline constexpr Segment kNotchedDiamond[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0}, {64, 0},
     {64, 0}, {64, 0}, {64, 0}, {64, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
@@ -320,7 +320,7 @@ inline constexpr Segment kNotchedDiamond[] = {
 };
 
 // a ripple: four alternating turns, so the body waves;
-// half a lap of 256 segments, night sky.
+// half a lap of 256 segments, meadow sky.
 inline constexpr Segment kRipple[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0}, {-32, 0},
@@ -357,7 +357,7 @@ inline constexpr Segment kRipple[] = {
 };
 
 // a needle: a long diagonal straight with a hook at its far end;
-// half a lap of 256 segments, sunset sky.
+// half a lap of 256 segments, crimson sky.
 inline constexpr Segment kNeedle[] = {
     {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
     {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0}, {-35, 0},
@@ -395,16 +395,16 @@ inline constexpr Segment kNeedle[] = {
 
 /// Indexable by the demo's circuit selector.
 inline constexpr Circuit kCircuits[] = {
-    {kLongOval, 512, 41, 3, palette::Tone::Day},
-    {kSweeper, 512, 41, 3, palette::Tone::Day},
-    {kHourglass, 512, 40, 3, palette::Tone::Sunset},
-    {kBowtie, 512, 39, 4, palette::Tone::Sunset},
+    {kLongOval, 512, 41, 3, palette::Tone::Green},
+    {kSweeper, 512, 41, 3, palette::Tone::Orange},
+    {kHourglass, 512, 40, 3, palette::Tone::Meadow},
+    {kBowtie, 512, 39, 4, palette::Tone::Crimson},
     {kKeyhole, 512, 38, 4, palette::Tone::Night},
-    {kStaircase, 512, 38, 4, palette::Tone::Night},
-    {kHook, 512, 37, 5, palette::Tone::Forest},
-    {kNotchedDiamond, 512, 36, 5, palette::Tone::Forest},
-    {kRipple, 512, 35, 5, palette::Tone::Night},
-    {kNeedle, 512, 34, 6, palette::Tone::Sunset},
+    {kStaircase, 512, 38, 4, palette::Tone::Desert},
+    {kHook, 512, 37, 5, palette::Tone::Green},
+    {kNotchedDiamond, 512, 36, 5, palette::Tone::Orange},
+    {kRipple, 512, 35, 5, palette::Tone::Meadow},
+    {kNeedle, 512, 34, 6, palette::Tone::Crimson},
 };
 
 inline constexpr int kCount = 10;

@@ -13,9 +13,10 @@
  *   /tmp/preview_road --circuit 0 --z 96 --x 0 -o /tmp/road.bmp
  *
  * `--z` is in segments, `--size WxH` sets the canvas (240x240 and 320x240 are
- * the two real ones) and `--x` is the car's lateral position in -256..256: since
- * F3 the road is always centred and the car moves across it, so `--x` places the
- * car -- `--frame centre|left|right` picks the steering frame. The tiles are
+ * the two real ones) and `--x` is the car's lateral position in -256..256. The
+ * eye follows 88 % of that, exactly as the scene does, so the road shears under
+ * the car; `--eye` overrides the eye's own position when a frame needs the two
+ * separated. `--frame centre|left|right` picks the steering frame. The tiles are
  * blitted from `src/generated/car.h`, the same bytes the demo uploads, with a
  * local colour table because the engine's palette is not available outside the
  * engine.
@@ -36,6 +37,11 @@
  * minimap, so `--z` moves the dot as well as the camera.
  *
  *   --rivals N | --no-rivals   override the circuit's own field
+ *   --ahead N                  draw the car N segments down the road (the
+ *                              finish sequence's receding car) instead of at
+ *                              the bottom
+ *   --screen N                 draw the full-screen circuit presentation for
+ *                              circuit N instead of the road
  *   --seed N                   lay the field out from another seed
  *   --tone day|sunset|night|forest  repaint this circuit's sky
  *   --title | --level N        draw the title screen instead of the road
@@ -50,6 +56,7 @@
 #include <string>
 #include <vector>
 
+#include "game/render/CircuitScreen.h"
 #include "game/render/HudPainter.h"
 #include "game/render/TitlePainter.h"
 #include "game/rules/Circuit.h"
@@ -171,6 +178,8 @@ constexpr PreviewGlyph kGlyphs[] = {
     {'A', {".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"}},
     {'D', {"####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."}},
     {'-', {".....", ".....", ".....", "#####", ".....", ".....", "....."}},
+    {'.', {".....", ".....", ".....", ".....", ".....", ".....", "..#.."}},
+    {'o', {".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."}},
     {'/', {"....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."}},
     {'C', {".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."}},
     {'E', {"#####", "#....", "#....", "####.", "#....", "#....", "#####"}},
@@ -215,6 +224,8 @@ f1::palette::Rgb inkColor(f1::hud::Ink ink) {
             return {255, 159, 28};    // Color::Orange, PR32 0xFCE3
         case f1::hud::Ink::Accent:
             return {255, 213, 0};     // Color::Yellow, PR32 0xFEA0
+        case f1::hud::Ink::Green:
+            return {0, 228, 54};      // Color::Green, PR32 0x0707
         case f1::hud::Ink::Black:
         default:
             return {0, 0, 0};
@@ -338,6 +349,9 @@ int main(int argc, char** argv) {
     int circuitIndex = 0;
     int zSegments = 96;
     int lateral = 0;
+    int eye = -1000000;                          // unset: follow the car
+    int ahead = -1;                              // unset: car at the bottom
+    int screenNumber = 0;                        // 0: no presentation
     int width = 240;
     int height = 240;
     const char* frameName = "centre";
@@ -364,6 +378,12 @@ int main(int argc, char** argv) {
             zSegments = std::atoi(argv[++i]);
         } else if (arg == "--x" && hasNext) {
             lateral = std::atoi(argv[++i]);
+        } else if (arg == "--eye" && hasNext) {
+            eye = std::atoi(argv[++i]);
+        } else if (arg == "--ahead" && hasNext) {
+            ahead = std::atoi(argv[++i]);
+        } else if (arg == "--screen" && hasNext) {
+            screenNumber = std::atoi(argv[++i]);
         } else if (arg == "--frame" && hasNext) {
             frameName = argv[++i];
         } else if (arg == "--kmh" && hasNext) {
@@ -425,15 +445,28 @@ int main(int argc, char** argv) {
                          f1::levels::kLevelCount - 1);
             return 2;
         }
-        const f1::levels::Level& chosen = f1::levels::kLevels[level];
         Canvas canvas(width, height);
         CanvasTarget target{canvas};
-        f1::title::paint(target, width, height, level, chosen.first, f1::levels::last(chosen));
+        f1::title::paint(target, width, height, level);
         if (!writeBmp(canvas, out)) {
             return 1;
         }
-        std::printf("title %d x %d, level %d runs circuits %d-%d\n", width, height, level + 1,
-                    chosen.first + 1, f1::levels::last(chosen) + 1);
+        std::printf("title %d x %d, level %d selected\n", width, height, level + 1);
+        std::printf("wrote %s\n", out);
+        return 0;
+    }
+
+    if (screenNumber > 0) {
+        Canvas canvas(width, height);
+        CanvasTarget target{canvas};
+        f1::minimap::Shape map{};
+        f1::minimap::build(f1::circuits::kCircuits[(screenNumber - 1) % f1::circuits::kCount],
+                           map);
+        f1::screen::paint(target, width, height, map, screenNumber);
+        if (!writeBmp(canvas, out)) {
+            return 1;
+        }
+        std::printf("circuit screen No.%d, %d x %d\n", screenNumber, width, height);
         std::printf("wrote %s\n", out);
         return 0;
     }
@@ -443,6 +476,7 @@ int main(int argc, char** argv) {
 
     f1::road::Camera camera;
     camera.zQ8 = static_cast<std::uint32_t>(zSegments) << 8;
+    camera.xQ8 = eye == -1000000 ? f1::road::eyeXQ8(lateral) : eye;
 
     Canvas canvas(width, height);
     // A copy: `--tone` repaints this circuit's sky without touching the table.
@@ -492,11 +526,34 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const int carX = f1::road::carColumn(projection.centreX,
-                                        projection.halfWidth(projection.rows - 1),
-                                        f1::generated::kCarWidth / 2, lateral);
-    const int carY = height - f1::generated::kCarHeight - 2;
-    blitCar(canvas, frame, carX, carY);
+    int carX = 0;
+    int carY = 0;
+    if (ahead >= 0) {
+        // The finish sequence's receding car: the same placement the scene uses.
+        const f1::road::AheadPlacement placed = f1::road::placeAhead(
+            projection, circuit, camera, static_cast<std::uint32_t>(ahead) << 8, lateral);
+        if (placed.visible) {
+            const int tier = placed.tier;
+            const std::uint8_t* data = nullptr;
+            switch (tier) {
+                case 0: data = f1::generated::kRival0; break;
+                case 1: data = f1::generated::kRival1; break;
+                case 2: data = f1::generated::kRival2; break;
+                case 3: data = f1::generated::kRival3; break;
+                default: data = f1::generated::kRival4; break;
+            }
+            blitSprite(canvas, data, f1::generated::kRivalWidth[tier],
+                       f1::generated::kRivalHeight[tier], kRivalInks[0], placed.x, placed.y);
+            carX = placed.x;
+            carY = placed.y;
+        }
+    } else {
+        carX = f1::road::carColumn(f1::road::bottomCentre(projection, camera),
+                                   projection.halfWidth(projection.rows - 1),
+                                   f1::generated::kCarWidth / 2, lateral);
+        carY = height - f1::generated::kCarHeight - 2;
+        blitCar(canvas, frame, carX, carY);
+    }
 
     // The band, drawn by the demo's own painter. The box is wound up to the
     // requested speed through the real gear rules, so the tachometer and the
@@ -538,6 +595,8 @@ int main(int argc, char** argv) {
                        f1::minimap::indexAt(circuit, camera.zQ8));
     }
 
+
+
     if (!writeBmp(canvas, out)) {
         return 1;
     }
@@ -563,7 +622,8 @@ int main(int argc, char** argv) {
                 projection.rows, projection.halfWidth(projection.rows - 1));
     std::printf("far bend %d px; centre far/middle/near: %d/%d/%d\n", result.farBend, centreTop,
                 centreMiddle, centreBottom);
-    std::printf("car %s frame at %d,%d for x=%d/256\n", frameName, carX, carY, lateral);
+    std::printf("car %s frame at %d,%d for x=%d/256, eye %d/256\n", frameName, carX, carY,
+                lateral, camera.xQ8);
     if (drawRivals) {
         std::printf("rivals %d of seed 0x%08X:", field.count(),
                     static_cast<unsigned>(seed));

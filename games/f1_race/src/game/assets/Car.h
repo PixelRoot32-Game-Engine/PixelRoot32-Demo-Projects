@@ -30,15 +30,15 @@ namespace f1::assets {
 using pixelroot32::graphics::Color;
 using pixelroot32::graphics::Sprite4bpp;
 
-/// Slots named by the art tool: 0 transparent, 1 body, 2 wing, 3 tyres,
-/// 4 body shadow, 5 rims and the wing's stripe.
-inline constexpr Color kCarPalette[6] = {
-    Color::Black,    // 0: never drawn, the blitter treats 0 as transparent
-    Color::Red,      // 1: body
-    Color::White,    // 2: rear wing and endplates
-    Color::Black,    // 3: tyres, intake and cockpit
-    Color::DarkRed,  // 4: the shadow under the wing and along the flanks
-    Color::Gray,     // 5: wheel rims and the wing's stripe
+/// Slots named by the art tool: 0 transparent, 1 dark, 2 livery, 3 light. That is
+/// the NES sprite subpalette shape -- one dark slot, one body slot, one highlight
+/// -- which is why the player and the rivals share the frames and differ only
+/// here. The player's livery is the ROM's subpalette 4 body, `$16`.
+inline constexpr Color kCarPalette[4] = {
+    Color::Black,  // 0: never drawn, the blitter treats 0 as transparent
+    Color::Black,  // 1: tyres, endplates, outlines ($0F)
+    Color::Red,    // 2: livery ($16)
+    Color::White,  // 3: wing, cockpit highlight ($30)
 };
 
 inline constexpr Sprite4bpp kCarCentre{generated::kCarCentre, kCarPalette,

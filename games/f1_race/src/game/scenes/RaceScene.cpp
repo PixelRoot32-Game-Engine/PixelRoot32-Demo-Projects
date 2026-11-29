@@ -77,7 +77,10 @@ void RaceScene::init() {
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
     drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
-    drive_.race.armCountdown();
+    // The circuit introduces itself before the lights: the race clock and the
+    // countdown are both held until the presentation ends.
+    outro_.clear();
+    intro_.start();
     lastBeepSecond_ = -1;
     goMs_ = 0;
 
@@ -96,6 +99,27 @@ void RaceScene::update(unsigned long deltaTime) {
 void RaceScene::drive(std::int32_t dt) {
     auto& input = engine.getInputManager();
 
+    // START is an edge, and it is read once here so the presentation, the
+    // departure and the pause cannot disagree about what it meant this frame.
+    const bool start = input.isButtonPressed(controls::kStart);
+    const bool startEdge = start && !startHeld_;
+    startHeld_ = start;
+
+    if (intro_.active()) {
+        // The presentation owns the screen: no clock, no car, no pedals. START
+        // says "seen it", and the frame the hold ends is the frame the lights arm
+        // on, so the countdown is never spent behind the map.
+        if (startEdge) {
+            intro_.skip();
+        }
+        intro_.step(dt);
+        if (!intro_.active()) {
+            drive_.race.armCountdown();
+        }
+        AudioDirector::instance().update(dt > 0 ? static_cast<unsigned long>(dt) : 0UL);
+        return;
+    }
+
     // One line decides how a button is read, and it reads a *held* state. This
     // is the seam that bit once: with `isButtonPressed` here, held A produced a
     // single frame of thrust, the car sat at 0 km/h and the road never moved,
@@ -113,7 +137,19 @@ void RaceScene::drive(std::int32_t dt) {
     const std::uint8_t lapBefore = drive_.race.lap;
     const RaceState stateBefore = drive_.race.state;
 
-    drive_.step(pad, dt, *circuit_);
+    if (outro_.active()) {
+        // The circuit is over: nothing drives any more. The frame's time goes to
+        // the sequence instead, which is what freezes the camera on the line
+        // while the car recedes -- the drive's step also owns the clock, the
+        // traffic and the crash timer, and none of those belong to a car that is
+        // no longer racing.
+        outro_.step(dt);
+    } else {
+        drive_.step(pad, dt, *circuit_);
+        if (stateBefore == RaceState::Running && drive_.race.state == RaceState::Finished) {
+            outro_.start();
+        }
+    }
 
     auto& audio = AudioDirector::instance();
     audio.update(dt > 0 ? static_cast<unsigned long>(dt) : 0UL);
@@ -175,25 +211,30 @@ void RaceScene::drive(std::int32_t dt) {
     }
     selectHeld_ = select;
 
-    const bool start = input.isButtonPressed(controls::kStart);
-    if (start && !startHeld_) {
-        // One button, two meanings, split by whether there is a race to pause:
-        // a finished circuit has nothing to freeze, and F5's "Start moves on"
-        // is the only way out of the results-less end screen.
+    if (startEdge) {
+        // One button, three meanings, split by what the race is doing: a dead
+        // clock leaves the level, the end-of-circuit departure skips ahead, and a
+        // race that is still being run is paused.
         if (drive_.race.state == RaceState::TimedOut) {
             // Time up is the end of the level, not a step to the next circuit:
             // the original sends you back to the menu, and the fifth circuit's
             // endless clock only ever ends here.
             drive_.paused = false;
             returnToTitle();
-        } else if (drive_.race.state == RaceState::Finished) {
-            drive_.paused = false;
-            nextCircuit();
+        } else if (outro_.active()) {
+            // One press moves the departure on; the next circuit's screen still
+            // gets its time, because it is the circuit naming itself.
+            outro_.skip();
         } else {
             drive_.paused = !drive_.paused;
         }
     }
-    startHeld_ = start;
+
+    // The car is past the horizon: the next circuit opens on its own screen.
+    if (outro_.done()) {
+        outro_.clear();
+        nextCircuit();
+    }
 }
 
 void RaceScene::nextCircuit() {
@@ -216,7 +257,10 @@ void RaceScene::nextCircuit() {
     circuit_ = &circuits::kCircuits[circuitIndex_];
     buildMap();
     drive_.start(*circuit_, isLastOfLevel(circuitIndex_));
-    drive_.race.armCountdown();
+    // The circuit introduces itself before the lights: the race clock and the
+    // countdown are both held until the presentation ends.
+    outro_.clear();
+    intro_.start();
     lastBeepSecond_ = -1;
     goMs_ = 0;
     // A cooldown earned on the last circuit must not silence this one.
@@ -264,6 +308,15 @@ void RaceScene::draw(gfx::Renderer& renderer) {
         return;
     }
 
+    if (intro_.active()) {
+        // The circuit's own screen, before anything else exists: no road, no
+        // band, no car. It is what the driver is looking at while the countdown
+        // has not been armed yet.
+        hud_.drawCircuitScreen(renderer, renderer.getLogicalWidth(),
+                               renderer.getLogicalHeight(), map_, circuitIndex_ + 1);
+        return;
+    }
+
 #if defined(PLATFORM_NATIVE)
     const ProfileClock::time_point frameStart = ProfileClock::now();
     if (profileFrames_ > 0) {
@@ -273,9 +326,11 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     lastFrame_ = frameStart;
 #endif
 
-    // The camera is just where the car is on the lap: the road itself never
-    // slides, the car moves across it.
-    const road::Camera camera{drive_.zQ8};
+    // The camera is where the car is on the lap, and most of where it is across
+    // the road: the eye takes the lateral travel with it and the road slides
+    // under the car, which is what makes a corner sweep past instead of sitting
+    // at the horizon.
+    const road::Camera camera{drive_.zQ8, drive_.cameraXQ8()};
     road_.draw(*circuit_, camera);
 
     // Traffic goes on the road it belongs to -- same walk, same rows, same bend
@@ -327,7 +382,20 @@ void RaceScene::draw(gfx::Renderer& renderer) {
     }
 #endif
 
-    drawCar(renderer);
+    if (outro_.active()) {
+        // The car that just crossed the line is not the driver's car any more:
+        // it is a picture on a road that is narrowing under it, so it is placed
+        // with the rivals' own tiers -- palette 0 is the player's red livery --
+        // and simply not drawn once its top row is above the horizon.
+        const road::AheadPlacement receding =
+            road::placeAhead(road_.projection(), *circuit_, camera, outro_.carAheadQ8(),
+                             drive_.carXQ8);
+        if (receding.visible) {
+            renderer.drawSprite(assets::rivalSprite(0, receding.tier), receding.x, receding.y);
+        }
+    } else {
+        drawCar(renderer);
+    }
 
     Scene::draw(renderer);
 
@@ -337,8 +405,6 @@ void RaceScene::draw(gfx::Renderer& renderer) {
         drawGo(renderer);
     } else if (drive_.race.state == RaceState::TimedOut) {
         drawBanner(renderer, "GAME OVER", "PRESS START");
-    } else if (drive_.race.state == RaceState::Finished) {
-        drawBanner(renderer, "COURSE CLEAR", "PRESS START");
     }
 
     if (probe_) {
@@ -397,9 +463,12 @@ void RaceScene::drawBanner(gfx::Renderer& renderer, const char* text, const char
 void RaceScene::drawCar(gfx::Renderer& renderer) {
     const road::Projection& projection = road_.projection();
     // The car is placed against the nearest road row: that is the widest point
-    // of the road, so its edges are the ones the car has to stay between.
+    // of the road, so its edges are the ones the car has to stay between. The
+    // row's centre already carries the eye's shear, so the car is drawn against
+    // the tarmac it is actually on rather than against the frame's middle.
     const int halfBottom = projection.halfWidth(projection.rows - 1);
-    const int x = road::carColumn(projection.centreX, halfBottom,
+    const road::Camera camera{drive_.zQ8, drive_.cameraXQ8()};
+    const int x = road::carColumn(road::bottomCentre(projection, camera), halfBottom,
                                   generated::kCarWidth / 2, drive_.carXQ8);
     const int y = renderer.getLogicalHeight() - generated::kCarHeight - kCarFootingPx;
 

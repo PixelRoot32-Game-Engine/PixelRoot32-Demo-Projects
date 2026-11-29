@@ -26,7 +26,9 @@
 #include "game/render/RoadRenderer.h"
 #include "game/rules/Circuit.h"
 #include "game/rules/Drive.h"
+#include "game/rules/Intro.h"
 #include "game/rules/Minimap.h"
+#include "game/rules/Outro.h"
 #include "game/rules/RoadMath.h"
 
 namespace f1 {
@@ -76,7 +78,7 @@ private:
     /// The GO flash, for the moment after the lights go out.
     void drawGo(pixelroot32::graphics::Renderer& renderer);
 
-    /// A black bar with a title and a hint: GAME OVER, COURSE CLEAR.
+    /// A black bar with a title and a hint: GAME OVER.
     void drawBanner(pixelroot32::graphics::Renderer& renderer, const char* text,
                     const char* hint);
 
@@ -101,6 +103,19 @@ private:
 
     /// The gearbox, the clock and the car's place on the lap and across it.
     Drive drive_;
+
+    /// @brief The car's departure between two circuits.
+    ///
+    /// The scene holds it and not `Drive`, because the camera has to freeze the
+    /// moment the line is crossed: the drive's own step is what advances it, and
+    /// during the sequence that step does not run.
+    Outro outro_;
+
+    /// @brief The circuit's own screen, shown before every countdown.
+    ///
+    /// The first circuit opens with it and every circuit after a finish does too,
+    /// so the two paths share one clock instead of one holding a second copy.
+    Intro intro_;
     Hud hud_;
 
     /// The circuit as the band draws it: built once per circuit, not per frame.
