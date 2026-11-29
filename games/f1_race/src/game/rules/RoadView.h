@@ -152,8 +152,7 @@ void paintMark(Target& target, const Row& row, roadside::Kind kind, int side,
             target.fill(x, row.y - 2, w, 2, palette::rgb(Role::PlayerCar));
             return;
         }
-        case roadside::Kind::Start:
-        case roadside::Kind::Goal: {
+        case roadside::Kind::Start: {
             // The original's START banner: 16x40 of sprite, white with red
             // lettering. It stands on its own row and is drawn a whole division
             // smaller for each band of distance, so a board forty segments away
@@ -246,8 +245,6 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
     const std::uint32_t cameraSegment = (camera.zQ8 >> 8) & mask;
     const std::uint32_t startDistance =
         (static_cast<std::uint32_t>(0) - cameraSegment) & mask;
-    const std::uint32_t goalDistance =
-        ((static_cast<std::uint32_t>(circuit.count) / 2u) - cameraSegment) & mask;
 
     struct BoardSlot {
         Row row{};
@@ -257,12 +254,9 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         bool hasNearest = false;
     };
     BoardSlot start;
-    BoardSlot goal;
     start.wanted = startDistance;
-    goal.wanted = goalDistance;
 
     const bool startWanted = boardVisible(start.wanted);
-    const bool goalWanted = boardVisible(goal.wanted);
 
     auto place = [&](BoardSlot& slot, bool wanted, const Row& row) {
         if (!wanted) {
@@ -282,7 +276,6 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         paintRow(target, row);
 
         place(start, startWanted, row);
-        place(goal, goalWanted, row);
 
         auto track = [&](std::uint16_t& last, Row& nearest, bool& pending, int side) {
             if (row.segment != last) {
@@ -296,8 +289,8 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
             // it are the middle distance, so those are the ones it may use. Other
             // marks scale with their row and take the nearest one.
             const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, side);
-            if (kind == roadside::Kind::Start || kind == roadside::Kind::Goal) {
-                return;  // The boards are placed after the walk, at a fixed distance.
+            if (kind == roadside::Kind::Start) {
+                return;  // The board is placed after the walk, at a fixed distance.
             }
             nearest = row;
             pending = true;
@@ -346,8 +339,8 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
     paintRidge(target, projection.horizon, width, parallax, kRidgeNearPeriod,
                kRidgeNearAmplitude, hill);
 
-    // The boards stand in front of everything: they are sprites in the original
-    // and their tops reach into the sky the ridges just painted. A board whose
+    // The board stands in front of everything: it is a sprite in the original
+    // and its top reaches into the sky the ridges just painted. A board whose
     // distance is past every row falls back to the nearest one, so it leaves the
     // frame with the road instead of blinking out one segment early.
     auto drawBoard = [&](BoardSlot& slot, roadside::Kind kind) {
@@ -363,7 +356,6 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         paintMark(target, row, kind, 1, width, divide);
     };
     drawBoard(start, roadside::Kind::Start);
-    drawBoard(goal, roadside::Kind::Goal);
 
     return result;
 }

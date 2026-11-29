@@ -9,8 +9,8 @@
  *
  * Rules instead of data on purpose: a stored mark would need a side, a kind and
  * a length per segment, which is more data than the road itself, for something
- * whose whole job is to make speed and distance readable. The start and the
- * goal are the exception, and they are already implied by the lap.
+ * whose whole job is to make speed and distance readable. The start line is the
+ * exception, and it is already implied by the lap.
  *
  * This header has no engine dependency and is checked on the host.
  */
@@ -26,7 +26,6 @@ enum class Kind : std::uint8_t {
     Post,     ///< A white post with a red cap, one verge at a time.
     Barrier,  ///< A short guard rail, on the verge the posts are not using.
     Start,    ///< The line: a checkered banner on both sides at segment 0.
-    Goal,     ///< The halfway banner, both sides, at `count / 2`.
     Arrow,    ///< A corner board, on the outside of a bend.
 };
 
@@ -60,12 +59,12 @@ constexpr std::uint16_t kBarrierOffset = 9;
 
     const std::uint32_t lap = segment & static_cast<std::uint32_t>(count - 1);
 
-    // The two boards are landmarks, not decoration: both verges, once.
+    // The line is a landmark, not decoration: both verges, once per lap. There
+    // is no second banner at `count / 2` -- the tables are half a lap repeated,
+    // so the halfway point is the far side of the circuit, not another start
+    // line, and the original shows one banner per lap.
     if (lap == 0) {
         return Kind::Start;
-    }
-    if (lap == static_cast<std::uint32_t>(count / 2)) {
-        return Kind::Goal;
     }
 
     if (lap % kPostSpacing == 0) {

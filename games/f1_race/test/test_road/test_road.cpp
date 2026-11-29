@@ -643,13 +643,17 @@ void test_the_roadside_marks_follow_the_segment_table(void) {
     // furniture on the verge.
     const std::uint16_t count = 512;
 
-    // The line and the halfway board are the two the player must see, and both
-    // sides get one.
+    // The line is the only banner, and both sides get one. Halfway is the far
+    // side of a table that is half a lap repeated, not a second start line: a
+    // banner there made the player think the lap had restarted.
     for (int side = -1; side <= 1; side += 2) {
         TEST_ASSERT_TRUE(roadside::markAt(0, count, side) == roadside::Kind::Start);
-        TEST_ASSERT_TRUE(roadside::markAt(0, count, side) == roadside::Kind::Start);
-        TEST_ASSERT_TRUE(roadside::markAt(count / 2, count, side) == roadside::Kind::Goal);
+        TEST_ASSERT_TRUE(roadside::markAt(count / 2, count, side) != roadside::Kind::Start);
         TEST_ASSERT_TRUE(roadside::markAt(7, count, side) == roadside::Kind::None);
+        // Exactly one banner per lap, on both verges.
+        for (std::uint16_t segment = 1; segment < count; ++segment) {
+            TEST_ASSERT_TRUE(roadside::markAt(segment, count, side) != roadside::Kind::Start);
+        }
     }
 
     // Posts alternate sides and keep their spacing: every 16 segments one side,
@@ -660,9 +664,6 @@ void test_the_roadside_marks_follow_the_segment_table(void) {
         const roadside::Kind onLeft = roadside::markAt(segment, count, -1);
         const roadside::Kind onRight = roadside::markAt(segment, count, 1);
         const bool isPost = onLeft == roadside::Kind::Post || onRight == roadside::Kind::Post;
-        if (segment == count / 2) {
-            continue;   // the goal board owns its segment
-        }
         TEST_ASSERT_EQUAL_INT(isPost, segment % roadside::kPostSpacing == 0);
         if (isPost) {
             TEST_ASSERT_TRUE((onLeft == roadside::Kind::Post) != (onRight == roadside::Kind::Post));
@@ -671,9 +672,8 @@ void test_the_roadside_marks_follow_the_segment_table(void) {
         }
     }
     TEST_ASSERT_TRUE(left > 0);
-    // The two boards each swallow the post that would have fallen on them, and
-    // both of those are right-side posts in this table: a spread of two is the
-    // rule being right, not a miscount.
+    // The one board swallows the right-side post that would have fallen on it in
+    // this table, so a spread of one is the rule being right, not a miscount.
     TEST_ASSERT_INT_WITHIN(2, left, right);
 }
 
@@ -685,8 +685,7 @@ void test_every_mark_is_painted_on_its_verge_and_inside_the_frame(void) {
     for (int side = -1; side <= 1; side += 2) {
         const roadside::Kind kinds[] = {roadside::Kind::Post,
                                               roadside::Kind::Barrier,
-                                              roadside::Kind::Start,
-                                              roadside::Kind::Goal};
+                                              roadside::Kind::Start};
         for (roadside::Kind kind : kinds) {
             SpanLog log;
             road::paintMark(log, row, kind, side, kWidth);
@@ -776,6 +775,10 @@ void test_the_start_board_is_painted_near_the_line_and_not_far_away(void) {
 
     TEST_ASSERT_FALSE(boardRowsAt(lap, 128 - 4).empty());
     TEST_ASSERT_TRUE(boardRowsAt(lap, 128 - road::kBoardMaxDistance - 4).empty());
+    // And nowhere else on the lap: the halfway point of a half-lap-repeated
+    // table is the far side of the circuit, not a second line.
+    TEST_ASSERT_TRUE(boardRowsAt(lap, 64 - 4).empty());
+    TEST_ASSERT_TRUE(boardRowsAt(lap, 64).empty());
 }
 
 void test_the_start_board_arrives_when_the_lap_wraps(void) {

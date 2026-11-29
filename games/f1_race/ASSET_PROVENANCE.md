@@ -62,6 +62,11 @@ not shipped. It is what makes the claims below observable rather than remembered
   segment boundaries: with whole segments the centre of a row jumped two pixels and
   came back every time the car crossed a boundary, which is what made the dashes
   and the rivals shimmer.
+- **One banner per lap.** The circuit tables are half a lap repeated, so their
+  halfway point is the far side of the circuit, not a second start line. An earlier
+  phase put a "goal" banner there; once the art became the ROM's START sign, it read
+  as the lap restarting mid-circuit. The mark is gone and the line is drawn once per
+  lap, at segment 0, on both verges — which is what the ROM's OAM shows.
 - **Board scale.** The original's banner is a fixed 16x40 sprite because its
   roadside scrolls instead of converging; the demo's road is a projection, where
   a fixed 40-pixel board thirty segments away would stand as tall as the whole
