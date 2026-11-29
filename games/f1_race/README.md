@@ -14,18 +14,22 @@
 > experimental, or deliberately simplified to keep one idea in focus.
 
 **A rear-view Formula 1 arcade racer on a 240×240 panel, where the circuit is a
-table of curvatures rather than a map.** The same segment vector will draw the
-asphalt in perspective, place the traffic, decide the collisions and plot the
-minimap: ten circuits of two bytes per segment, no tilemap, no texture, no
+table of curvatures rather than a map.** The same segment vector draws the
+asphalt in perspective, and will place the traffic, decide the collisions and
+plot the minimap: circuits of two bytes per segment, no tilemap, no texture, no
 asset file.
 
-**This repository state is phase F1.** The road renderer is not here yet. What
-is here is the skeleton — three build environments plus a host suite — and a
-**colour probe** that proves the contract the road will depend on: raw spans
-written straight into the driver's framebuffer and the engine's own primitives
-land in the same buffer, in the same colour space, on both backends. The probe
-draws each palette role twice and reads the raw ones back; the on-screen
-`PASS n/n` is the result of that read-back, not a decoration.
+**This repository state is phase F3.** The car is on the road: two gears to
+work, a clock per lap and a score that is simply how far the clock let you get,
+under a HUD whose geometry is proved at compile time. The road itself is F2's —
+three circuits, a projection built one screen row at a time, tarmac written as
+raw spans — and the car is a 4bpp sprite drawn through the engine's renderer, so
+the frame still has exactly two writers and they still agree.
+
+Select on a board still opens the **colour probe** from phase F1: it draws each
+palette role twice, reads the raw ones back and reports `PASS n/n`. That is the
+contract the road renderer depends on, and it is worth re-checking on real
+hardware rather than trusting a simulator.
 
 Language: C++17  
 Engine: `gperez88/PixelRoot32-Game-Engine@^1.15.0`  
@@ -66,11 +70,22 @@ left/right to steer, up/down to shift, A to accelerate, B to brake.
 
 | Action | Native | ESP32 |
 |--------|--------|-------|
-| Steer | Left / Right arrows | D-pad left / right |
-| Shift LOW / HI | Up / Down arrows | D-pad up / down |
-| Accelerate | Space (A) | A |
+| Steer the car across the road | Left / Right arrows | D-pad left / right |
+| Throttle | Space (A) | A |
 | Brake | S (B) | B |
-| Swap the probe's swatch order (F1 only) | Space (A) | A |
+| Shift up / down | Up / Down arrows | D-pad up / down |
+| Next circuit | Escape (Start) | Start |
+| Colour probe | — (no Select pin) | Select |
+
+Up and Down are the gear lever, not the throttle — the two-speed box is the
+point of this phase. LOW tops out at 135 km/h and pulls twice as hard as HI,
+which is the only way past 135, and a downshift at speed drops the car back to
+LOW's ceiling instead of letting it brake gradually.
+
+Each circuit is two laps. The clock gives 41 s per lap: the first lap refills
+it, the second clears the circuit, and when it runs out the car stops where it
+is. The score is one point per ten world units covered, so it stops with the
+clock.
 
 ## What it demonstrates (so far)
 
@@ -85,6 +100,45 @@ left/right to steer, up/down to shift, A to accelerate, B to brake.
   narrowing is lossless, and both writers then agree without a LUT. The host
   suite asserts that property for every role, and reproduces the engine's
   three-shift packing to check the two paths compute the same byte.
+- **A circuit is a curvature table.** 1 KB per circuit: two bytes per segment,
+  one of signed curvature and one reserved for hills. There is no map,
+  no tile and no coordinate — the camera's position is one scalar along the lap
+  plus a lateral offset, so a lap is a sum, the table wraps with a mask instead
+  of a modulo, and the traffic of F4 will be placed by the same index.
+- **A projection you can test.** `road::walk` turns a row's distance into a
+  road centre, a width, a kerb and a dash, and it is engine-free integer maths,
+  so the suite checks the properties that matter without a display: every row
+  stays in its band, the bend has the sign of the curve, and it grows with
+  distance. The road does not slide: the car moves across it, and the car's
+  column is a separate, separately tested function of the road's edge. The
+  painter writes through a two-method `Target`, so the same code renders into
+  the framebuffer and into a test that asserts no row escapes the frame.
+- **The bushes are not an asset.** The ridge on the horizon is a triangle wave
+  evaluated per column, shifted by a fraction of the road's bend so the
+  landscape lags the tarmac. It costs four constants and no data.
+- **Two gears, checked at frame rate.** `GearBox` is 20 lines of arithmetic:
+  half the pull in HI, a ceiling per gear, drag when nothing is held, and a
+  downshift that clamps to the lower gear's top. Shifts are edge-triggered
+  *inside* the rule, so “a held button shifts once” is a line in the host suite
+  rather than something you can only find by leaning on the D-pad.
+- **The clock is a rule, not a loop.** `Race` owns the time left, the lap and the
+  distance; the scene tells it how far the car went and nothing else. A lap,
+  a timeout and a finished circuit are three integers moving, which is why the
+  suite can run a whole race — including the refill on lap one and the freeze
+  after the flag — in microseconds and without a road.
+- **A HUD layout the compiler checks.** Every column of the band is a
+  `constexpr` in [`HudLayout.h`](src/game/render/HudLayout.h), and a
+  `static_assert` per column proves the labels, the tachometer, the gear, the
+  speed, the clock and the score all fit a 240-px frame without touching each
+  other — and that the band stays above the horizon. The wider canvas gets the
+  extra pixels as gap, because the right cluster is placed from the frame's
+  right edge.
+- **The car is a sprite in the engine's format.** Three 24×16 4bpp frames (a
+  straight one and its mirror for the turn) packed by
+  [`tools/art_car.py`](tools/art_car.py) from ASCII art that is the actual
+  source: index 0 is transparent, so the road shows through the gap under the
+  wing, and the palette is five engine `Color`s, which keeps the sprite on the
+  same RGB332 grid as everything else.
 - **A design that fits the compiler.** An off-grid colour fails
   `static_assert` in [`Palette.h`](src/game/rules/Palette.h); an environment
   that drops the 4bpp sprites fails to link them.
@@ -95,12 +149,32 @@ left/right to steer, up/down to shift, A to accelerate, B to brake.
 src/
 ├── main.cpp                  platform selector
 ├── platforms/                backend wiring per target
+├── generated/
+│   ├── circuits.h            curvature tables, emitted by tools/
+│   └── car.h                 the car's 4bpp frames, emitted by tools/
 ├── game/
-│   ├── rules/                engine-free: the palette and its contract
-│   ├── render/               DirectSurface, the only writer of raw pixels
-│   └── scenes/               RaceScene — the colour probe
+│   ├── assets/               Car.h: the sprite descriptors and their palette
+│   ├── rules/                engine-free: everything the host suite can reach
+│   │   ├── Palette.h         the roles, all on the RGB332 grid
+│   │   ├── Circuit.h         segments, lap length, mask wrap
+│   │   ├── RoadMath.h        per-row projection, the curvature walk, the car's column
+│   │   ├── RoadView.h        sky, ridges, tarmac, kerbs, dashes
+│   │   ├── Gears.h           LOW and HI: pull, ceilings, drag, edge-triggered shifts
+│   │   └── Race.h            clock, laps and score
+│   ├── render/
+│   │   ├── DirectSurface.h   the raw-pixel sink the road writes into
+│   │   ├── RoadRenderer.*    the road's path to the framebuffer
+│   │   ├── HudLayout.h       the band's geometry, proved by static_assert
+│   │   └── Hud.*             the band: tach, gear, speed, clock, score
+│   └── scenes/               RaceScene — road, car, HUD and the probe on Select
+tools/
+├── generate_circuits.py      emits generated/circuits.h; refuses a lap that does not close
+├── art_car.py                emits generated/car.h from the ASCII frames it holds
+└── preview_road.cpp          renders one frame to a BMP with the demo's own code
 test/
-└── test_palette/             host suite: RGB332 exactness and packing
+├── test_palette/             RGB332 exactness and packing
+├── test_road/                closure, projection, bend, frame coverage, car column
+└── test_race/                gearbox, clock and laps, HUD geometry
 ```
 
 ## Build
@@ -117,6 +191,42 @@ pio test -e host_test
 The `native` environment links SDL2; the ESP32 ones do not, and the host suite
 links neither.
 
+## Preview without a board
+
+`tools/preview_road.cpp` paints a frame with the same `Projection`, the same
+curvature table and the same `road::paint` the demo runs — only the sink
+changes — and writes a BMP:
+
+```bash
+c++ -std=c++17 -O2 -I src tools/preview_road.cpp -o /tmp/preview_road
+/tmp/preview_road --circuit 0 --z 200 -o /tmp/road.bmp
+```
+
+`--z` is the position on the lap in segments and `--size WxH` the canvas.
+`--x` is the car's lateral position (-256..256) and `--frame centre|left|right`
+picks the steering frame, so the preview shows the same car the demo would blit
+in that state. It prints the far bend — the number that says whether the
+projection is doing anything at all — and where the car landed relative to the
+road's edge.
+
+## Profiling (native)
+
+The native build times its own road draw with `std::chrono` and prints, every
+120 frames, the draw cost, the frame period and the share of the frame the road
+takes:
+
+```text
+f1 profile: road draw 0.03 ms, frame 8.33 ms (120.0 fps), road is 0.3% of the frame
+```
+
+That sample is a 320x240 SDL2 window on a 120 Hz panel: the frame is pinned by
+vsync, and the road costs 0.02-0.03 ms of it, so drawing is nowhere near the
+budget. On the panel the constraint is the bus time, not this loop -- which is
+F7's measurement, not F2's.
+
+The profiler is compiled only into `native`: the engine's
+`PIXELROOT32_PROFILE_*` macros are no-ops in 1.16.0 unless physics is built.
+
 ## Upload (ESP32)
 
 ```bash
@@ -130,8 +240,10 @@ Source code: [MIT](../../LICENSE).
 
 | Asset | Source | License |
 |-------|--------|---------|
-| Palette and `DirectSurface` | This repository | MIT — original code, no third-party data |
-| Cars, roadside props, circuits | Not present yet (F4/F5) | Will be CC0 1.0, generated by `tools/` scripts committed here |
+| Palette, `DirectSurface` and the projection | This repository | MIT — original code, no third-party data |
+| Circuit curvature tables (`src/generated/circuits.h`) | `tools/generate_circuits.py` | CC0 1.0 — layouts generated here, nothing taken from the original |
+| The player's car (`src/generated/car.h`) | `tools/art_car.py`, whose ASCII frames are the source | CC0 1.0 — drawn here, nothing traced or transcribed |
+| Rival cars, roadside props | Not present yet (F4) | Will be CC0 1.0, generated by `tools/` scripts committed here |
 
 No image, sprite sheet, note or circuit from the original game is included or
 derived from. The palette is an original set of flat colours chosen for a

@@ -1,0 +1,42 @@
+/**
+ * @file Car.h
+ * @brief The player's car: three 4bpp frames and the palette they index.
+ *
+ * The frames come from `tools/art_car.py`, which owns the ASCII art; this file
+ * is the engine-facing half -- the descriptors and the colours -- so the
+ * generated header stays free of engine types and can sit in `generated/` with
+ * the circuits.
+ *
+ * Palette index 0 is the transparent one: the blitter skips it, which is what
+ * lets the road show through the gap under the wing. Every other slot is an
+ * engine `Color`, so the car goes through the same RGB332 narrowing as the rest
+ * of the frame and needs no palette of its own beyond these five entries.
+ */
+#pragma once
+
+#include <graphics/Renderer.h>
+
+#include "generated/car.h"
+
+namespace f1::assets {
+
+using pixelroot32::graphics::Color;
+using pixelroot32::graphics::Sprite4bpp;
+
+/// Slots named by the art tool: 0 transparent, 1 body, 2 wing, 3 tyres, 4 rims.
+inline constexpr Color kCarPalette[5] = {
+    Color::Black,   // 0: never drawn, the blitter treats 0 as transparent
+    Color::Red,     // 1: body
+    Color::White,   // 2: rear wing and endplates
+    Color::Black,   // 3: tyres and cockpit
+    Color::Gray,    // 4: wheel rims
+};
+
+inline constexpr Sprite4bpp kCarCentre{generated::kCarCentre, kCarPalette,
+                                       generated::kCarWidth, generated::kCarHeight, 5};
+inline constexpr Sprite4bpp kCarLeft{generated::kCarLeft, kCarPalette,
+                                     generated::kCarWidth, generated::kCarHeight, 5};
+inline constexpr Sprite4bpp kCarRight{generated::kCarRight, kCarPalette,
+                                      generated::kCarWidth, generated::kCarHeight, 5};
+
+} // namespace f1::assets
