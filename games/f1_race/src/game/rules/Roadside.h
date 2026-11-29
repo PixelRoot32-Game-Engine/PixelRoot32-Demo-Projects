@@ -25,9 +25,16 @@ enum class Kind : std::uint8_t {
     None,
     Post,     ///< A white post with a red cap, one verge at a time.
     Barrier,  ///< A short guard rail, on the verge the posts are not using.
-    Start,    ///< The line: a board on both sides at segment 0.
-    Goal,     ///< The halfway board, both sides, at `count / 2`.
+    Start,    ///< The line: a checkered banner on both sides at segment 0.
+    Goal,     ///< The halfway banner, both sides, at `count / 2`.
+    Arrow,    ///< A corner board, on the outside of a bend.
 };
+
+/// One arrow every this many segments. Offsets land on ODD segments on purpose:
+/// posts own the even ones (`kPostSpacing` is two), so the three marks never
+/// fight for the same segment.
+constexpr std::uint16_t kArrowSpacing = 24;
+constexpr std::uint16_t kArrowOffset = 15;
 
 /// One post every this many segments, alternating verges.
 ///
@@ -37,10 +44,10 @@ enum class Kind : std::uint8_t {
 /// and thins out with distance, which is what makes speed readable.
 constexpr std::uint16_t kPostSpacing = 2;
 
-/// One barrier every this many segments, offset so it never lands on a post
-/// (any multiple of `kPostSpacing` would be claimed by the post first).
+/// One barrier every this many segments, on an odd index so it never lands on a
+/// post (posts own the even ones).
 constexpr std::uint16_t kBarrierSpacing = 24;
-constexpr std::uint16_t kBarrierOffset = 2;
+constexpr std::uint16_t kBarrierOffset = 9;
 
 /// @brief The mark on one verge of one segment, if any.
 ///
@@ -66,6 +73,12 @@ constexpr std::uint16_t kBarrierOffset = 2;
         // a corner instead of as a wall of posts.
         const bool left = ((lap / kPostSpacing) & 1u) != 0;
         return (side < 0) == left ? Kind::Post : Kind::None;
+    }
+
+    if (lap % kArrowSpacing == kArrowOffset) {
+        // Both verges: the bend decides which one is "outside", and that is a
+        // decision the road makes (it has the curvature), not this table.
+        return Kind::Arrow;
     }
 
     if (lap % kBarrierSpacing == kBarrierOffset) {

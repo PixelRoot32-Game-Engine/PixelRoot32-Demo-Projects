@@ -3,14 +3,20 @@
 
 The engine cannot scale a 4bpp sprite, and a rival has to shrink with distance,
 so a rival is not one picture but five: one per size the road can show. They are
-drawn here as ASCII, at the same 2:1-ish proportions the player's car has (rear
-wing, endplates, intake, two tyres) so the field reads as the same kind of car;
-what changes between them is only how much detail fits.
+drawn here as ASCII, as the left half of each frame -- the tool mirrors it -- so
+the field is symmetric by construction and every row above the middle already
+says what the car looks like.
+
+The look follows the reference screenshot at every size that has room for it: a
+light wing over dark endplates, a cockpit between the shoulders, and tyres
+standing outside the body. What changes between the tiers is only how much of
+that fits: at 8x5 the car is a wing and two tyres, which is what a rival at the
+horizon is.
 
 All five share one palette of four slots -- body, wing, tyre, cockpit -- so the
-same pixels can be painted amber, blue or green by `assets/Rival.h`. That is why
-these frames carry no colour of their own: the colour is a descriptor argument,
-not art.
+same pixels can be painted with the original's red, light orange or dark blue by
+`assets/Rival.h`. That is why these frames carry no colour of their own: the
+colour is a descriptor argument, not art.
 
 The sizes here are the contract `rules/RivalTiers.h` places on the road, and the
 host suite checks the two agree, so a tier cannot shrink without its art.
@@ -30,90 +36,101 @@ import sys
 PALETTE = {".": 0, "B": 1, "W": 2, "K": 3, "D": 4}
 
 # Tier 0 is a rival at the nearest row of the road; tier 4 is one at the horizon.
-# Every row is the frame's width, checked below.
+# Each entry is (width in pixels, left half in ASCII): the half is mirrored, so
+# its length is half the width and the tool checks that before packing.
 FRAMES = [
     (
         24,
         [
-            "........WWWWWWWW........",
-            "......KKWWWWWWWWKK......",
-            "......KKWWWWWWWWKK......",
-            ".......BBBBBBBBBB.......",
-            ".......BBBBBBBBBB.......",
-            "..BB...BBBKKKKBBB...BB..",
-            ".BBBB..BBKKKKKKBB..BBBB.",
-            ".BBBB..BBKKKKKKBB..BBBB.",
-            ".BBBB..BBBKKKKBBB..BBBB.",
-            ".BBBB..BBBBBBBBBB..BBBB.",
-            ".BBBB..BBBBBBBBBB..BBBB.",
-            "..BB...BBBBBBBBBB...BB..",
-            ".......BBBBBBBBBB.......",
-            ".......BBBBBBBBBB.......",
-            "........BBBBBBBB........",
-            "........BBBBBBBB........",
+            "........WWWW",
+            "......KKWWWW",
+            "......KKWWWW",
+            "......BBBBBB",
+            "......BBBDDD",
+            "..KK..BBBDDD",
+            ".KKKK.BBDDDD",
+            ".KKKK.BBBBBB",
+            ".KKKK.BBBBBB",
+            ".KKKKBBBBBBB",
+            "..KK..BBBBBB",
+            "......BBBBBB",
+            "......BBBBBB",
+            ".......BBBBB",
+            "........BBBB",
+            "........BBBB",
         ],
     ),
     (
         20,
         [
-            "......WWWWWWWW......",
-            "....KKWWWWWWWWKK....",
-            "....KKWWWWWWWWKK....",
-            ".....BBBBBBBBBB.....",
-            "..B..BBBKKKKBBB..B..",
-            ".BBB.BBKKKKKKBB.BBB.",
-            ".BBB.BBKKKKKKBB.BBB.",
-            ".BBB.BBBKKKKBBB.BBB.",
-            ".BBB.BBBBBBBBBB.BBB.",
-            "..B..BBBBBBBBBB..B..",
-            ".....BBBBBBBBBB.....",
-            ".....BBBBBBBBBB.....",
-            "......BBBBBBBB......",
-            "......BBBBBBBB......",
+            "......WWWW",
+            "....KKWWWW",
+            "....KKWWWW",
+            "....BBBBBB",
+            "...K.BBBBB",
+            "..KK.BBDDD",
+            "..KK.BBDDD",
+            "..KK.BBBBB",
+            "..KK.BBBBB",
+            "...K.BBBBB",
+            "....BBBBBB",
+            "....BBBBBB",
+            ".....BBBBB",
+            ".....BBBBB",
         ],
     ),
     (
         16,
         [
-            ".....WWWWWW.....",
-            "...KKWWWWWWKK...",
-            "....BBBBBBBB....",
-            ".BB.BBKKKKBB.BB.",
-            ".BB.BBKKKKBB.BB.",
-            ".BB.BBBBBBBB.BB.",
-            ".BB.BBBBBBBB.BB.",
-            "....BBBBBBBB....",
-            "....BBBBBBBB....",
-            ".....BBBBBB.....",
-            ".....BBBBBB.....",
+            ".....WWW",
+            "...KKWWW",
+            "...BBBBB",
+            ".K.BBDDD",
+            ".K.BBDDD",
+            "KK.BBBBB",
+            "KK.BBBBB",
+            ".K.BBBBB",
+            "...BBBBB",
+            "....BBBB",
+            "....BBBB",
         ],
     ),
     (
         12,
         [
-            "....WWWW....",
-            "..KKWWWWKK..",
-            "...BBBBBB...",
-            ".B.BBBBBB.B.",
-            ".B.BBBBBB.B.",
-            "...BBBBBB...",
-            "...BBBBBB...",
-            "....BBBB....",
+            "....WW",
+            "..KKWW",
+            "..BBBB",
+            ".BBDDD",
+            "K.BBBB",
+            "K.BBBB",
+            "..BBBB",
+            "...BBB",
         ],
     ),
     (
         8,
         [
-            "..WWWW..",
-            "KKBBBBKK",
-            "KKBBBBKK",
-            ".BBBBBB.",
-            ".BBBBBB.",
+            "..WW",
+            "KBBB",
+            "KBBB",
+            ".BBB",
+            ".BBB",
         ],
     ),
 ]
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "generated" / "rivals.h"
+
+
+def full_frame(width: int, half: list[str], name: str) -> list[str]:
+    """The mirrored frame, validated against its declared width."""
+    assert width % 2 == 0, f"{name}: an odd width has no clean middle"
+    assert len(half[0]) == width // 2, f"{name}: half of {len(half[0])}, expected {width // 2}"
+    frame = [row + row[::-1] for row in half]
+    for row in frame:
+        assert len(row) == width, f"{name}: row of {len(row)}, expected {width}"
+    return frame
 
 
 def pack(width: int, frame: list[str], name: str) -> list[int]:
@@ -122,7 +139,6 @@ def pack(width: int, frame: list[str], name: str) -> list[int]:
     for row in frame:
         assert len(row) == width, f"{name}: row of {len(row)}, expected {width}"
         values = [PALETTE[cell] for cell in row]
-        assert width % 2 == 0, f"{name}: an odd width has no clean packing"
         for col in range(0, width, 2):
             data.append(values[col] | (values[col + 1] << 4))
     return data
@@ -168,14 +184,15 @@ def emit(frames: list[tuple[int, int, list[int]]]) -> str:
 def main(argv: list[str]) -> int:
     frames: list[tuple[int, int, list[int]]] = []
     previous = None
-    for tier, (width, frame) in enumerate(FRAMES):
-        assert len(frame) > 0, f"tier {tier}: empty frame"
+    for tier, (width, half) in enumerate(FRAMES):
+        assert len(half) > 0, f"tier {tier}: empty frame"
         # Detail has to go before the shape does: every tier must be smaller than
         # the one in front of it, or two rows of the road would show the same car
         # at different distances.
         if previous is not None:
             assert width < previous, f"tier {tier}: {width} px is not smaller than {previous}"
         previous = width
+        frame = full_frame(width, half, f"tier{tier}")
         data = pack(width, frame, f"tier{tier}")
         assert len(data) == width * len(frame) // 2
         frames.append((width, len(frame), data))

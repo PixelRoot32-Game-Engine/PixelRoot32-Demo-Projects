@@ -14,6 +14,14 @@
  * with the loop's own aspect kept, so the band can scale it to any rectangle
  * without stretching the circuit.
  *
+ * The box is never rotated, only turned a quarter when the loop comes out
+ * taller than it is wide, so the outline's orientation is a function of the
+ * table alone: the same circuit lands in the same place on every frame, in
+ * every session. The lap starts at index 0 and the walk samples before it
+ * steps, so outline point 0 *is* the start/finish line -- `startMarker` hands
+ * the band that point and the direction the lap leaves it in, and the band
+ * paints the marker the reference has without holding a copy of the circuit.
+ *
  * Nothing here needs a renderer, so the host suite can check that the outline
  * closes, stays inside its box and that a lap position maps to the same point
  * twice.
@@ -37,6 +45,10 @@ inline constexpr int kSteps = 32;
 /// Extent of a normalised outline on each axis.
 inline constexpr int kScale = 100;
 
+/// Index of the start/finish line in every outline: point 0, because the walk
+/// samples lap index 0 before it takes its first step.
+inline constexpr int kStartIndex = 0;
+
 /// Cosine of each step, scaled to 127. The sine is a quarter turn along it.
 inline constexpr std::int8_t kTurn[kSteps] = {
     127,  125,  117,  106,  90,   71,   49,   25,   0,    -25,  -49,  -71,  -90,  -106, -117, -125,
@@ -59,6 +71,34 @@ struct Shape {
 };
 
 /**
+ * @brief Where the start/finish line is on the map, and which way the lap runs.
+ *
+ * `x`/`y` are the line's own point of the outline, so a marker painted there
+ * cannot drift off the loop. `dx`/`dy` are one sampling step of the walk, which
+ * is the lap's direction at the line: a band that wants a line *across* the
+ * road, the way the reference draws it, crosses this vector instead of guessing
+ * an angle from two points of a 26-pixel loop.
+ */
+struct StartMarker {
+    int x;   ///< Column of the start/finish line in the -100..100 box.
+    int y;   ///< Row of the start/finish line in the -100..100 box.
+    int dx;  ///< Column change over the first sampling step.
+    int dy;  ///< Row change over the first sampling step.
+};
+
+/**
+ * @brief The start/finish line of a built outline.
+ * @param shape An outline from `build`.
+ * @return The line's point and the lap's direction there.
+ */
+[[nodiscard]] inline StartMarker startMarker(const Shape& shape) {
+    const int next = (kStartIndex + 1) % kPoints;
+    return StartMarker{shape.x[kStartIndex], shape.y[kStartIndex],
+                       shape.x[next] - shape.x[kStartIndex],
+                       shape.y[next] - shape.y[kStartIndex]};
+}
+
+/**
  * @brief Walks `circuit` into a `Shape`, once per circuit.
  *
  * The shape is the road's own profile: a circuit whose table closes does not
@@ -75,14 +115,18 @@ inline void build(const Circuit& circuit, Shape& shape) {
         return;
     }
 
-    // A lap turns exactly once, so the sum of |curve| over the table is a whole
-    // circle and doubles as the divisor that turns curvature into steps.
-    std::int32_t totalTurn = 0;
+    // The heading is measured against the lap's own full circle, which
+    // `validate()` in the generator proves every table closes on. Summing the
+    // *unsigned* curvature would be the same number for a convex lap and a
+    // bigger one for a lap that reverses -- and a divisor that grows with the
+    // reversals bends the drawing away from the road it is supposed to be, to
+    // the point where the outline no longer meets itself.
+    std::int32_t signedTurn = 0;
     for (int i = 0; i < circuit.count; ++i) {
-        const std::int8_t curve = circuit.segments[i].curve;
-        totalTurn += curve < 0 ? -curve : curve;
+        signedTurn += circuit.segments[i].curve;
     }
-    if (totalTurn <= 0) {
+    if (signedTurn == 0) {
+        // A table that turns neither way is not a loop; the band keeps its dot.
         return;
     }
 
@@ -103,7 +147,7 @@ inline void build(const Circuit& circuit, Shape& shape) {
             ++next;
         }
         heading += circuit.segments[i].curve;
-        const int step = static_cast<int>(heading * kSteps / totalTurn);
+        const int step = static_cast<int>(heading * kSteps / kLapTurnUnits);
         x += cosOf(step);
         y += sinOf(step);
     }

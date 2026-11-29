@@ -11,6 +11,14 @@
  * sharpest corner the car can take, and the second byte holds the hill
  * profile, reserved so the table format does not change when F6 adds one.
  *
+ * Every shipped table is **half a lap repeated**: the second half of the lap is
+ * the first half again, which is the same road seen from the other side of the
+ * lap. That is what makes closure a property instead of a hope -- each half
+ * turns half a circle, so the heading closes, and the second half's
+ * displacement is the first half's rotated by 180 degrees, so the position
+ * cancels to the last bit. The generator checks it; the host suite re-checks
+ * the shipped tables.
+ *
  * This header has no engine dependency: the whole rules layer is testable on a
  * bare host, and the host suite checks the data the generator emits.
  */
@@ -55,6 +63,15 @@ constexpr std::int32_t kSegmentLength = 200;
 
 /// Turn units in a full circle. A closed lap sums to exactly this.
 constexpr std::int32_t kLapTurnUnits = 4096;
+
+/**
+ * @brief Segment the lap starts and finishes on.
+ *
+ * The start line is the table's first row, which is why the road's START board
+ * (`roadside::markAt`), the minimap's first sample and the car's lap
+ * bookkeeping all agree without a second number to keep in step.
+ */
+constexpr std::uint32_t kStartSegment = 0;
 
 /**
  * @brief Wrap mask for a circuit's table.

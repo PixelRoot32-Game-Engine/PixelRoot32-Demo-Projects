@@ -7,6 +7,13 @@
  * generated header stays free of engine types and can sit in `generated/` with
  * the circuits.
  *
+ * The drawing follows the reference screenshot: a white rear wing over black
+ * endplates, the black air intake and cockpit beneath it, a red engine cover
+ * with a white stripe down the middle, and two black tyres with grey rims. The
+ * palette below is the six inks that drawing spends, unchanged since the F5
+ * asset pass because the six are what make the car readable at 32x22: `DarkRed`
+ * separates the flanks from the tyres where black alone would not.
+ *
  * Palette index 0 is the transparent one: the blitter skips it, which is what
  * lets the road show through the gap under the wing. Every other slot is an
  * engine `Color`, so the car goes through the same RGB332 narrowing as the rest

@@ -110,7 +110,8 @@ void paintRidge(Target& target, int baseY, int width, int offset, int period, in
  * nothing is stored. Only the palette roles the demo already owns are used.
  */
 template <typename Target>
-void paintMark(Target& target, const Row& row, roadside::Kind kind, int side) {
+void paintMark(Target& target, const Row& row, roadside::Kind kind, int side,
+               int frameWidth) {
     using palette::Role;
 
     switch (kind) {
@@ -130,20 +131,57 @@ void paintMark(Target& target, const Row& row, roadside::Kind kind, int side) {
         }
         case roadside::Kind::Start:
         case roadside::Kind::Goal: {
-            const int w = row.halfWidth / 6 + 3;
-            const int h = row.halfWidth / 12 + 2;
-            const int x = clampInt(side < 0 ? row.left() - w - 1 : row.right() + 1, 0, 1024);
-            const int y = row.y - h;
-            target.fill(x, y, w, h, palette::rgb(Role::CentreLine));
-            if (kind == roadside::Kind::Start) {
-                // One ink band: a board, not a flag.
-                target.fill(x + 1, y + h / 2, w > 2 ? w - 2 : 1, 1, palette::rgb(Role::Ink));
-            } else {
-                // Two squares per row: the checkered line.
-                const int half = w / 2;
-                target.fill(x, y, half, h / 2 > 0 ? h / 2 : 1, palette::rgb(Role::Ink));
-                target.fill(x + half, y + h / 2, half, h - h / 2, palette::rgb(Role::Ink));
+            // A checkered banner: the line, readable at any distance without a
+            // font. START and GOAL share the pattern and differ by which square
+            // is dark at the top, which is all the size allows and more than the
+            // eye needs.
+            // The banner may not be wider than the verge it stands on: near the
+            // camera the grass is only a fifth of the frame, and a board that
+            // does not fit would be clipped by the frame edge and read as part
+            // of the road.
+            const int room = side < 0 ? row.left() : frameWidth - row.right();
+            if (room < 4) {
+                return;
             }
+            const int w = clampInt(row.halfWidth / 5 + 4, 3, room - 1);
+            const int h = row.halfWidth / 8 + 4;
+            const int x = side < 0 ? row.left() - w - 1 : row.right() + 1;
+            const int y = row.y - h;
+            const palette::Rgb white = palette::rgb(Role::CentreLine);
+            const palette::Rgb ink = palette::rgb(Role::Ink);
+            const bool goal = kind == roadside::Kind::Goal;
+            target.fill(x, y, w, h, white);
+            const int cell = h >= 8 ? 2 : 1;
+            for (int cy = 0; cy < h; cy += cell) {
+                for (int cx = 0; cx < w; cx += cell) {
+                    const bool dark = (((cx / cell) + (cy / cell) + (goal ? 1 : 0)) & 1) != 0;
+                    // The board may be an odd number of pixels wide or tall: a
+                    // cell that does not fit is dropped, never clipped by the
+                    // frame edge one pixel over.
+                    if (dark && cx + cell <= w && cy + cell <= h) {
+                        target.fill(x + cx, y + cy, cell, cell, ink);
+                    }
+                }
+            }
+            return;
+        }
+        case roadside::Kind::Arrow: {
+            // A blue board with a white arrow. Two rects read as an arrow at
+            // this size; the bend's own side is chosen by the caller.
+            const int room = side < 0 ? row.left() : frameWidth - row.right();
+            if (room < 4) {
+                return;
+            }
+            const int w = clampInt(row.halfWidth / 7 + 4, 3, room - 1);
+            const int h = w;
+            const int x = side < 0 ? row.left() - w - 1 : row.right() + 1;
+            const int y = row.y - h;
+            target.fill(x, y, w, h, palette::rgb(Role::Kerb));
+            const palette::Rgb white = palette::rgb(Role::CentreLine);
+            const int centre = h / 2;
+            const int head = w / 3 > 0 ? w / 3 : 1;
+            target.fill(x + 1, y + centre, head, 1, white);
+            target.fill(x + head, y + centre - 1, 1, 3, white);
             return;
         }
         default:
@@ -180,20 +218,28 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
         // The marks are painted per segment, once, on the row that first shows
         // it: rows near the horizon cover dozens of segments, and a post per row
         // would be a post per hundred metres.
-        if (row.segment != lastLeft) {
-            lastLeft = row.segment;
-            const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, -1);
-            if (kind != roadside::Kind::None) {
-                paintMark(target, row, kind, -1);
+        //
+        // The arrow is the one mark that needs the road's own data: it goes on
+        // the outside of the bend, and the sign of the curvature says which side
+        // that is. Everything else is a rule over the index.
+        const std::int8_t curve = segmentAt(circuit, row.segment).curve;
+        const int outsideOfBend = curve > 0 ? -1 : 1;
+        auto paintSide = [&](std::uint16_t& lastSegment, int side) {
+            if (row.segment == lastSegment) {
+                return;
             }
-        }
-        if (row.segment != lastRight) {
-            lastRight = row.segment;
-            const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, 1);
-            if (kind != roadside::Kind::None) {
-                paintMark(target, row, kind, 1);
+            lastSegment = row.segment;
+            const roadside::Kind kind = roadside::markAt(row.segment, circuit.count, side);
+            if (kind == roadside::Kind::None) {
+                return;
             }
-        }
+            if (kind == roadside::Kind::Arrow && (curve == 0 || side != outsideOfBend)) {
+                return;
+            }
+            paintMark(target, row, kind, side, width);
+        };
+        paintSide(lastLeft, -1);
+        paintSide(lastRight, 1);
     });
 
     // The sky and the ridges share a band with nothing else, so painting them
@@ -204,6 +250,22 @@ WalkResult paint(Target& target, const Projection& projection, const Circuit& ci
     // The landscape lags the road: a sixth of the far bend, clamped, so a
     // hairpin swings the hills a little instead of flinging them off-screen.
     const int parallax = clampInt(result.farBend / 6, -40, 40);
+
+    // Two cloud banks, drawn with three fills each and no asset. They move with
+    // the far ridge, so the sky has depth without a third table.
+    // The clouds live between the band and the horizon, not in the middle of the
+    // sky: the top of the frame is HUD, and a cloud behind it is a cloud nobody
+    // ever sees.
+    const palette::Rgb cloud = palette::rgb(Role::CentreLine);
+    for (int i = 0; i < 2; ++i) {
+        const int cloudX = (width * (i + 1)) / 3 - 18 + parallax / 3 +
+                           ((i == 0) ? -12 : 10);
+        const int cloudY = projection.horizon - (i == 0 ? 30 : 20);
+        const int w = i == 0 ? 18 : 14;
+        target.fill(cloudX, cloudY, w, 2, cloud);
+        target.fill(cloudX + 3, cloudY - 2, w - 8, 2, cloud);
+        target.fill(cloudX + 2, cloudY + 2, w - 4, 1, cloud);
+    }
     paintRidge(target, projection.horizon, width, parallax / 2, kRidgeFarPeriod,
                kRidgeFarAmplitude, palette::rgb(circuit.tone, Role::HillFar));
     paintRidge(target, projection.horizon, width, parallax, kRidgeNearPeriod,

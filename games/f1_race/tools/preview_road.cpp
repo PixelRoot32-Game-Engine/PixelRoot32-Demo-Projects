@@ -115,12 +115,13 @@ constexpr f1::palette::Rgb kCarInks[6] = {
     {141, 141, 141}, // 5 rims: Color::Gray, PR32 0x8C71 (#8D8D8D)
 };
 
-/// The rivals' three palettes, in `Rival::palette` order: the same slots, the
-/// same engine colours the assets name (Orange, Blue and Green in PR32).
+/// The rivals' three palettes, in `Traffic::palette` order: the original's set
+/// of red, light orange and dark blue, resolved through the engine colours
+/// `assets/Rival.h` names.
 constexpr f1::palette::Rgb kRivalInks[3][5] = {
-    {{0, 0, 0}, {255, 159, 28}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}}, // amber
+    {{0, 0, 0}, {193, 18, 31}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}},   // red
+    {{0, 0, 0}, {255, 159, 28}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}},  // orange
     {{0, 0, 0}, {0, 71, 255}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}},   // blue
-    {{0, 0, 0}, {46, 204, 64}, {255, 255, 255}, {0, 0, 0}, {141, 141, 141}}, // green
 };
 
 /// Blits one 4bpp frame: two pixels per byte, low nibble is the left pixel.
@@ -206,10 +207,14 @@ f1::palette::Rgb inkColor(f1::hud::Ink ink) {
             return {255, 255, 255};
         case f1::hud::Ink::Gray:
             return {141, 141, 141};
+        case f1::hud::Ink::Cyan:
+            return {0, 194, 255};     // Color::Cyan, PR32 0x061F
         case f1::hud::Ink::Red:
             return {193, 18, 31};     // Color::Red, PR32 0xB884
+        case f1::hud::Ink::Orange:
+            return {255, 159, 28};    // Color::Orange, PR32 0xFCE3
         case f1::hud::Ink::Accent:
-            return {255, 163, 0};     // Color::Yellow, PR32 0xFD00
+            return {255, 213, 0};     // Color::Yellow, PR32 0xFEA0
         case f1::hud::Ink::Black:
         default:
             return {0, 0, 0};

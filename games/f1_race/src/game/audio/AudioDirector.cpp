@@ -69,6 +69,9 @@ void AudioDirector::playCue(audio_cues::Cue cue) {
             play(cue_sfx::kFinishLead);
             play(cue_sfx::kFinishBody);
             break;
+        case audio_cues::Cue::Beep:
+            play(cue_sfx::kBeep);
+            break;
         case audio_cues::Cue::Engine:
             // Never reached through this path: the engine is paced by the
             // gearbox and has an entry point of its own (`driveEngine`).

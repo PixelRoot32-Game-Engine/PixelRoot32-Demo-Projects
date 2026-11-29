@@ -36,6 +36,7 @@ enum class Cue : std::uint8_t {
     Crash,        ///< Essential: a rival has just cost the player four seconds.
     Lap,          ///< Essential: the line was crossed.
     Finish,       ///< Essential: both laps are done.
+    Beep,         ///< Essential: one second of the start lights.
     Count
 };
 
@@ -123,6 +124,7 @@ inline std::uint16_t cooldownMsFor(Cue cue) {
         /* Crash  */ 300,
         /* Lap    */ 250,
         /* Finish */ 1000,
+        /* Beep   */ 200,
     };
     const std::uint8_t index = static_cast<std::uint8_t>(cue);
     // Clamped, not asserted: a cue no caller can produce still has to answer
@@ -154,6 +156,7 @@ inline CuePriority priorityOf(Cue cue) {
         /* Crash  */ CuePriority::Essential,
         /* Lap    */ CuePriority::Essential,
         /* Finish */ CuePriority::Essential,
+        /* Beep   */ CuePriority::Essential,
     };
     const std::uint8_t index = static_cast<std::uint8_t>(cue);
     if (index >= static_cast<std::uint8_t>(Cue::Count)) {

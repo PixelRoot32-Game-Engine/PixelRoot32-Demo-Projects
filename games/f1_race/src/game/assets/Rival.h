@@ -4,8 +4,13 @@
  *
  * The five sizes come from `tools/art_rivals.py`; the three colours are here,
  * because they are descriptors rather than pixels. One frame and three palettes
- * is how the field gets six distinct cars out of five pictures: the amber, blue
- * and green slots repaint the same body.
+ * is how the field gets distinct cars out of five pictures: the red, light
+ * orange and dark blue slots repaint the same body.
+ *
+ * Those three are the original's field colours, not a chosen set: the demo's
+ * rivals have to read as the same traffic the reference shows. The names stay
+ * positional (palette 0, 1, 2 in `Traffic`) -- a rival's colour is an index the
+ * traffic rules own, and the table here only says what each index paints.
  *
  * Index 0 is transparency, so every palette spends its first slot on `Black` and
  * its body on slot 1 -- the same scheme `Car.h` uses, which is what lets the
@@ -25,48 +30,53 @@ using pixelroot32::graphics::Color;
 using pixelroot32::graphics::Sprite4bpp;
 
 /// Slots named by the art tool: 0 transparent, 1 body, 2 wing, 3 tyres, 4 cockpit.
-inline constexpr Color kRivalAmber[5] = {Color::Black, Color::Orange, Color::White,
-                                         Color::Black, Color::Gray};
+inline constexpr Color kRivalRed[5] = {Color::Black, Color::Red, Color::White,
+                                       Color::Black, Color::Gray};
+/// Light orange: the engine's `Orange` is exactly that shade, not the dark one.
+inline constexpr Color kRivalOrange[5] = {Color::Black, Color::Orange, Color::White,
+                                          Color::Black, Color::Gray};
+/// Dark blue. `Navy` would be the literal match, but PR32's `Navy` is #1B1F3B,
+/// which narrows to black on the RGB332 frame: the car would lose its body
+/// against its own tyres. `Blue` is the darkest blue that survives the narrowing
+/// and still reads as blue on the tarmac.
 inline constexpr Color kRivalBlue[5] = {Color::Black, Color::Blue, Color::White,
                                         Color::Black, Color::Gray};
-inline constexpr Color kRivalGreen[5] = {Color::Black, Color::Green, Color::White,
-                                         Color::Black, Color::Gray};
 
 inline constexpr Sprite4bpp kRivalSprites[Traffic::kPalettes][rival::kTierCount] = {
     {
-        {generated::kRival0, kRivalAmber, generated::kRivalWidth[0],
+        {generated::kRival0, kRivalRed, generated::kRivalWidth[0],
          generated::kRivalHeight[0], 5},
-        {generated::kRival1, kRivalAmber, generated::kRivalWidth[1],
+        {generated::kRival1, kRivalRed, generated::kRivalWidth[1],
          generated::kRivalHeight[1], 5},
-        {generated::kRival2, kRivalAmber, generated::kRivalWidth[2],
+        {generated::kRival2, kRivalRed, generated::kRivalWidth[2],
          generated::kRivalHeight[2], 5},
-        {generated::kRival3, kRivalAmber, generated::kRivalWidth[3],
+        {generated::kRival3, kRivalRed, generated::kRivalWidth[3],
          generated::kRivalHeight[3], 5},
-        {generated::kRival4, kRivalAmber, generated::kRivalWidth[4],
+        {generated::kRival4, kRivalRed, generated::kRivalWidth[4],
          generated::kRivalHeight[4], 5},
     },
     {
-        {generated::kRival0, kRivalBlue, generated::kRivalWidth[0], generated::kRivalHeight[0],
-         5},
-        {generated::kRival1, kRivalBlue, generated::kRivalWidth[1], generated::kRivalHeight[1],
-         5},
-        {generated::kRival2, kRivalBlue, generated::kRivalWidth[2], generated::kRivalHeight[2],
-         5},
-        {generated::kRival3, kRivalBlue, generated::kRivalWidth[3], generated::kRivalHeight[3],
-         5},
-        {generated::kRival4, kRivalBlue, generated::kRivalWidth[4], generated::kRivalHeight[4],
-         5},
+        {generated::kRival0, kRivalOrange, generated::kRivalWidth[0],
+         generated::kRivalHeight[0], 5},
+        {generated::kRival1, kRivalOrange, generated::kRivalWidth[1],
+         generated::kRivalHeight[1], 5},
+        {generated::kRival2, kRivalOrange, generated::kRivalWidth[2],
+         generated::kRivalHeight[2], 5},
+        {generated::kRival3, kRivalOrange, generated::kRivalWidth[3],
+         generated::kRivalHeight[3], 5},
+        {generated::kRival4, kRivalOrange, generated::kRivalWidth[4],
+         generated::kRivalHeight[4], 5},
     },
     {
-        {generated::kRival0, kRivalGreen, generated::kRivalWidth[0],
+        {generated::kRival0, kRivalBlue, generated::kRivalWidth[0],
          generated::kRivalHeight[0], 5},
-        {generated::kRival1, kRivalGreen, generated::kRivalWidth[1],
+        {generated::kRival1, kRivalBlue, generated::kRivalWidth[1],
          generated::kRivalHeight[1], 5},
-        {generated::kRival2, kRivalGreen, generated::kRivalWidth[2],
+        {generated::kRival2, kRivalBlue, generated::kRivalWidth[2],
          generated::kRivalHeight[2], 5},
-        {generated::kRival3, kRivalGreen, generated::kRivalWidth[3],
+        {generated::kRival3, kRivalBlue, generated::kRivalWidth[3],
          generated::kRivalHeight[3], 5},
-        {generated::kRival4, kRivalGreen, generated::kRivalWidth[4],
+        {generated::kRival4, kRivalBlue, generated::kRivalWidth[4],
          generated::kRivalHeight[4], 5},
     },
 };

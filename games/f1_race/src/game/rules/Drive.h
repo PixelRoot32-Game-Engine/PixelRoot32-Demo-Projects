@@ -89,10 +89,11 @@ struct Drive {
     /// times milliseconds, so the product below can be added up exactly.
     static constexpr std::int32_t kSkidStep = kSkidDivisor * 1000;
 
-    /// @brief A standing start in LOW, clock full, car on the centreline.
-    void start(const Circuit& circuit) {
+    /// @brief A standing start in LOW, clock full, car on the centreline, lights on.
+    /// @param endless True for a level's fifth circuit (see `Race::start`).
+    void start(const Circuit& circuit, bool endless = false) {
         gears.reset();
-        race.start(circuit);
+        race.start(circuit, endless);
         traffic.start(circuit.traffic, kTrafficSeed ^ static_cast<std::uint32_t>(circuit.count));
         crash.clear();
         // A new race is never paused: resuming a paused circuit into the next one
@@ -122,6 +123,15 @@ struct Drive {
         // is set: no clock, no traffic, no crash timer, no pedal -- otherwise
         // pausing would be a way to lose a race slowly.
         if (paused) {
+            return;
+        }
+
+        // The start lights hold everything: rivals included, so the player's
+        // three seconds do not cost a place on the grid. When they go out, this
+        // same frame returns and the step below runs as usual.
+        if (race.countdownStep(dtMs)) {
+            steer = 0;
+            gears.halt();
             return;
         }
 
