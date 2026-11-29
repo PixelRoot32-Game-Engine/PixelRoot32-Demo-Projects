@@ -32,10 +32,16 @@ struct RendererTarget {
 
 } // namespace
 
-void Hud::draw(gfx::Renderer& renderer, int width, const Race& race, const GearBox& gears,
-               const minimap::Shape& map, int dot) {
+void Hud::drawBand(gfx::Renderer& renderer, int width, const Race& race,
+                   const GearBox& gears) {
     RendererTarget target{renderer};
-    hud::paint(target, width, race, gears, map, dot);
+    hud::paintBand(target, width, race, gears);
+}
+
+void Hud::drawMinimap(gfx::Renderer& renderer, int width, const minimap::Shape& map,
+                      int dot) {
+    RendererTarget target{renderer};
+    hud::paintMinimap(target, width, map, dot);
 }
 
 } // namespace f1

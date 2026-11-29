@@ -61,6 +61,9 @@ private:
     /// level's fifth circuit is behind the car.
     void nextCircuit();
 
+    /// Walks the circuit's table into the band's map, once per circuit.
+    void buildMap();
+
     /// Draws the car at its place across the road, leaning into the steering.
     void drawCar(pixelroot32::graphics::Renderer& renderer);
 
@@ -98,9 +101,13 @@ private:
     /// are no-ops in 1.16.0 unless the physics system is built, and on the panel
     /// the figure that matters is the bus time rather than a stopwatch -- so
     /// this measures the one environment where draw and frame are both visible.
+    /// The band and the map are billed apart because the map is the one thing
+    /// drawn into the band that is not a readout.
     using ProfileClock = std::chrono::steady_clock;
     ProfileClock::time_point lastFrame_{};
     double drawMsAccum_ = 0.0;
+    double hudUsAccum_ = 0.0;
+    double mapUsAccum_ = 0.0;
     double frameMsAccum_ = 0.0;
     int profileFrames_ = 0;
 #endif

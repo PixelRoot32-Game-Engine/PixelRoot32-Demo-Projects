@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include <core/Engine.h>
+#include <core/Log.h>
 #include <graphics/Color.h>
 
 #include "game/assets/Car.h"
@@ -23,6 +24,7 @@ namespace f1 {
 
 namespace gfx = pr32::graphics;
 using gfx::Color;
+namespace logging = pr32::core::logging;
 
 namespace {
 
@@ -67,7 +69,7 @@ void RaceScene::init() {
     // two circuits because that is what the manual describes.
     circuitIndex_ = levels::kLevels[level_].first;
     circuit_ = &circuits::kCircuits[circuitIndex_];
-    minimap::build(*circuit_, map_);
+    buildMap();
     drive_.start(*circuit_);
 }
 
@@ -124,8 +126,27 @@ void RaceScene::nextCircuit() {
 
     circuitIndex_ = levels::circuitIndex(window, static_cast<std::uint8_t>(slot + 1));
     circuit_ = &circuits::kCircuits[circuitIndex_];
-    minimap::build(*circuit_, map_);
+    buildMap();
     drive_.start(*circuit_);
+}
+
+void RaceScene::buildMap() {
+#if defined(PLATFORM_NATIVE)
+    // Once per circuit, not per frame: the walk is 512 segments sampled into 96
+    // points, and it lands on the frame where the circuit changes, so its cost
+    // is a hitch rather than a rate. Billed here so the hitch is a number.
+    const ProfileClock::time_point start = ProfileClock::now();
+#endif
+    minimap::build(*circuit_, map_);
+#if defined(PLATFORM_NATIVE)
+    const double us = std::chrono::duration<double, std::micro>(ProfileClock::now() - start)
+                          .count();
+    // Through the engine's logger, not printf: native defines
+    // PIXELROOT32_DEBUG_MODE, and with it off the demo says nothing rather than
+    // writing outside the engine's one output path.
+    logging::log(logging::LogLevel::Profiling,
+                 "minimap built for circuit %d in %.1f us", circuitIndex_ + 1, us);
+#endif
 }
 
 void RaceScene::draw(gfx::Renderer& renderer) {
@@ -158,27 +179,45 @@ void RaceScene::draw(gfx::Renderer& renderer) {
                             placed.y);
     }
 
+    const int dot = minimap::indexAt(*circuit_, drive_.zQ8);
+
 #if defined(PLATFORM_NATIVE)
+    const ProfileClock::time_point hudStart = ProfileClock::now();
     drawMsAccum_ +=
-        std::chrono::duration<double, std::milli>(ProfileClock::now() - frameStart).count();
+        std::chrono::duration<double, std::milli>(hudStart - frameStart).count();
+#endif
+    hud_.drawBand(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears);
+#if defined(PLATFORM_NATIVE)
+    const ProfileClock::time_point mapStart = ProfileClock::now();
+#endif
+    hud_.drawMinimap(renderer, renderer.getLogicalWidth(), map_, dot);
+#if defined(PLATFORM_NATIVE)
+    const ProfileClock::time_point hudEnd = ProfileClock::now();
+    mapUsAccum_ += std::chrono::duration<double, std::micro>(hudEnd - mapStart).count();
+    hudUsAccum_ += std::chrono::duration<double, std::micro>(hudEnd - hudStart).count();
     if (++profileFrames_ >= kProfileFrames) {
-        const double drawMs = drawMsAccum_ / kProfileFrames;
+        const double roadMs = drawMsAccum_ / kProfileFrames;
+        const double hudMs = hudUsAccum_ / kProfileFrames / 1000.0;
+        const double mapUs = mapUsAccum_ / kProfileFrames;
         const double frameMs =
             profileFrames_ > 1 ? frameMsAccum_ / (profileFrames_ - 1) : 0.0;
-        std::printf("f1 profile: road draw %.2f ms, frame %.2f ms (%.1f fps), "
-                    "road is %.1f%% of the frame\n",
-                    drawMs, frameMs, frameMs > 0.0 ? 1000.0 / frameMs : 0.0,
-                    frameMs > 0.0 ? 100.0 * drawMs / frameMs : 0.0);
-        std::fflush(stdout);
+        logging::log(logging::LogLevel::Profiling,
+                     "f1 profile: road draw %.2f ms, hud %.3f ms, of which the map "
+                     "is %.2f us (%.3f%% of the frame), frame %.2f ms (%.1f fps), "
+                     "road+hud is %.1f%% of the frame",
+                     roadMs, hudMs, mapUs,
+                     frameMs > 0.0 ? 0.1 * mapUs / frameMs : 0.0, frameMs,
+                     frameMs > 0.0 ? 1000.0 / frameMs : 0.0,
+                     frameMs > 0.0 ? 100.0 * (roadMs + hudMs) / frameMs : 0.0);
         drawMsAccum_ = 0.0;
+        hudUsAccum_ = 0.0;
+        mapUsAccum_ = 0.0;
         frameMsAccum_ = 0.0;
         profileFrames_ = 0;
     }
 #endif
 
     drawCar(renderer);
-    hud_.draw(renderer, renderer.getLogicalWidth(), drive_.race, drive_.gears, map_,
-              minimap::indexAt(*circuit_, drive_.zQ8));
 
     Scene::draw(renderer);
 

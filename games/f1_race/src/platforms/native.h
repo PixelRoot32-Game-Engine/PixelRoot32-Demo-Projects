@@ -10,6 +10,9 @@
 #include <drivers/native/SDL2_AudioBackend.h>
 #endif
 
+#include <core/Log.h>
+
+#include "game/rules/Launch.h"
 #include "game/scenes/RaceScene.h"
 #include "game/scenes/TitleScene.h"
 
@@ -46,16 +49,25 @@ f1::RaceScene raceScene;
 f1::TitleScene titleScene;
 
 int main(int argc, char* argv[]) {
-    (void)argc;
-    (void)argv;
+    const f1::launch::Request request =
+        f1::launch::parse(argc, const_cast<const char* const*>(argv));
 
     engine.init();
 
     // The demo opens on the title: three levels, and the race starts on the
-    // first circuit of the one that gets picked.
+    // first circuit of the one that gets picked. `--race` / `--level N` skip
+    // that step, which is the only way a script can get the profile window to
+    // run: the title is a menu and a menu needs a press.
     titleScene.setRaceScene(&raceScene);
     raceScene.setTitleScene(&titleScene);
-    engine.setScene(&titleScene);
+    if (request.race) {
+        pr32::core::logging::log("f1: starting level %d directly from the command line",
+                                 request.level + 1);
+        raceScene.beginLevel(request.level);
+        engine.setScene(&raceScene);
+    } else {
+        engine.setScene(&titleScene);
+    }
 
     engine.run();
 
