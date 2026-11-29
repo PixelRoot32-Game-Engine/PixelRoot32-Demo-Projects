@@ -3,6 +3,7 @@
 #include <graphics/Color.h>
 
 #include "game/render/HudPainter.h"
+#include "game/render/InkColor.h"
 
 namespace f1 {
 
@@ -16,24 +17,12 @@ namespace {
 struct RendererTarget {
     gfx::Renderer& renderer;
 
-    static gfx::Color colorOf(hud::Ink ink) {
-        switch (ink) {
-            case hud::Ink::White:
-                return gfx::Color::White;
-            case hud::Ink::Gray:
-                return gfx::Color::Gray;
-            case hud::Ink::Black:
-            default:
-                return gfx::Color::Black;
-        }
-    }
-
     void rect(int x, int y, int w, int h, hud::Ink ink) {
-        renderer.drawFilledRectangle(x, y, w, h, colorOf(ink));
+        renderer.drawFilledRectangle(x, y, w, h, render::colorOf(ink));
     }
 
     void text(const char* text, int x, int y, int scale, hud::Ink ink) {
-        renderer.drawText(text, x, y, colorOf(ink), scale);
+        renderer.drawText(text, x, y, render::colorOf(ink), scale);
     }
 };
 

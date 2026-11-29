@@ -17,9 +17,12 @@
 
 #include "game/render/HudLayout.h"
 #include "game/render/HudPainter.h"
+#include "game/render/TitlePainter.h"
 #include "game/rules/Circuit.h"
 #include "game/rules/Gears.h"
+#include "game/rules/Levels.h"
 #include "game/rules/Race.h"
+#include "game/rules/Traffic.h"
 #include "generated/circuits.h"
 
 namespace {
@@ -350,35 +353,13 @@ void test_every_generated_circuit_has_a_startable_clock(void) {
     }
 }
 
-// --- The HUD's geometry ------------------------------------------------------
+// --- Recording what a painter draws ------------------------------------------
+//
+// The band and the title screen are both templates over a surface with `rect`
+// and `text`, so the suite can assert what the panel would receive without a
+// panel. One recorder serves both.
 
-void test_hud_columns_fit_the_narrowest_canvas(void) {
-    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth - hud::kMargin, hud::kScoreX + hud::kScoreWidth);
-    TEST_ASSERT_TRUE(hud::kTimeX + hud::kTimeWidth < hud::kScoreX);
-    TEST_ASSERT_TRUE(hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1) < hud::kTimeX);
-    TEST_ASSERT_TRUE(hud::kTachX + hud::kTachWidth <= hud::kGearX);
-}
-
-void test_hud_band_stays_above_the_road(void) {
-    TEST_ASSERT_TRUE(hud::kBandHeight < hud::kNarrowestHeight * road::kHorizonPercent / 100);
-    TEST_ASSERT_TRUE(hud::kStateY + hud::kGlyphHeight <= hud::kBandHeight);
-    TEST_ASSERT_TRUE(hud::kValueY + hud::kGlyphHeight * hud::kValueScale <= hud::kStateY);
-}
-
-void test_hud_columns_still_fit_a_wide_canvas(void) {
-    // The right cluster is placed from the frame's right edge, so a wider frame
-    // only ever adds gap; the left cluster never moves.
-    constexpr int kWide = 320;
-    const int scoreX = kWide - hud::kMargin - hud::kScoreWidth;
-    const int timeX = scoreX - hud::kColumnGap - hud::kTimeWidth;
-    TEST_ASSERT_TRUE(timeX > hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1));
-    TEST_ASSERT_EQUAL_INT(kWide - hud::kMargin, scoreX + hud::kScoreWidth);
-}
-
-// --- What the band actually draws -------------------------------------------
-
-/// A surface that records commands instead of pixels: the band's drawing is now
-/// engine-free, so the suite can assert what the panel would receive.
+/// A surface that records commands instead of pixels.
 struct RecordingTarget {
     struct Rect {
         int x, y, w, h;
@@ -408,6 +389,184 @@ int findText(const RecordingTarget& target, const char* value) {
     }
     return -1;
 }
+
+// --- The levels and the circuits behind them ---------------------------------
+
+void test_the_three_levels_run_five_circuits_each_and_overlap(void) {
+    TEST_ASSERT_EQUAL_INT(3, levels::kLevelCount);
+
+    for (int i = 0; i < levels::kLevelCount; ++i) {
+        const levels::Level& level = levels::kLevels[i];
+        TEST_ASSERT_EQUAL_INT(5, static_cast<int>(level.count));
+        // Every circuit a level names has to exist.
+        TEST_ASSERT_TRUE(static_cast<int>(level.first) + level.count <= circuits::kCount);
+        TEST_ASSERT_EQUAL_INT(level.first, static_cast<int>(levels::circuitIndex(level, 0)));
+        TEST_ASSERT_EQUAL_INT(levels::last(level),
+                              static_cast<int>(levels::circuitIndex(level, level.count - 1)));
+    }
+
+    // 1-5, 3-7 and 6-10, which is the manual's structure printed 1-based.
+    TEST_ASSERT_EQUAL_INT(1, levels::kLevels[0].first + 1);
+    TEST_ASSERT_EQUAL_INT(5, levels::last(levels::kLevels[0]) + 1);
+    TEST_ASSERT_EQUAL_INT(3, levels::kLevels[1].first + 1);
+    TEST_ASSERT_EQUAL_INT(7, levels::last(levels::kLevels[1]) + 1);
+    TEST_ASSERT_EQUAL_INT(6, levels::kLevels[2].first + 1);
+    TEST_ASSERT_EQUAL_INT(10, levels::last(levels::kLevels[2]) + 1);
+
+    int inTwoLevels = 0;
+    for (int circuit = 0; circuit < circuits::kCount; ++circuit) {
+        int in = 0;
+        for (const levels::Level& level : levels::kLevels) {
+            if (levels::contains(level, static_cast<std::uint8_t>(circuit))) {
+                ++in;
+            }
+        }
+        TEST_ASSERT_TRUE_MESSAGE(in >= 1, "every circuit has to be reachable from some level");
+        if (in == 2) {
+            ++inTwoLevels;
+        }
+    }
+    // 3, 4, 5 and 6, 7: the overlap is five circuits, two levels each.
+    TEST_ASSERT_EQUAL_INT(5, inTwoLevels);
+}
+
+void test_a_circuit_s_slot_inside_a_level_is_where_the_race_starts_from(void) {
+    const levels::Level& second = levels::kLevels[1];
+
+    TEST_ASSERT_TRUE(levels::contains(second, 2));    // circuit 3 opens level 2
+    TEST_ASSERT_EQUAL_INT(0, levels::slotOf(second, 2));
+    TEST_ASSERT_EQUAL_INT(4, levels::slotOf(second, 6));   // and 7 closes it
+    TEST_ASSERT_EQUAL_INT(-1, levels::slotOf(second, 1));  // circuit 2 is behind it
+    TEST_ASSERT_EQUAL_INT(-1, levels::slotOf(second, 7));
+}
+
+void test_the_ten_circuits_are_ten_different_roads(void) {
+    TEST_ASSERT_EQUAL_INT(10, circuits::kCount);
+
+    for (int a = 0; a < circuits::kCount; ++a) {
+        for (int b = a + 1; b < circuits::kCount; ++b) {
+            const Circuit& left = circuits::kCircuits[a];
+            const Circuit& right = circuits::kCircuits[b];
+            TEST_ASSERT_EQUAL_UINT16(left.count, right.count);
+
+            bool same = true;
+            for (int i = 0; i < left.count && same; ++i) {
+                same = left.segments[i].curve == right.segments[i].curve;
+            }
+            TEST_ASSERT_TRUE_MESSAGE(!same, "two circuits share a curvature profile");
+        }
+    }
+}
+
+void test_the_clock_and_the_traffic_tighten_with_the_circuit_index(void) {
+    // Difficulty is the table's job: later circuits give less time and more
+    // traffic, and the field is fixed at six, so the count has to fit it.
+    for (int c = 0; c < circuits::kCount; ++c) {
+        const Circuit& circuit = circuits::kCircuits[c];
+        TEST_ASSERT_TRUE(circuit.traffic > 0);
+        TEST_ASSERT_TRUE(circuit.traffic <= Traffic::kMax);
+        if (c > 0) {
+            TEST_ASSERT_TRUE(circuit.lapTime <= circuits::kCircuits[c - 1].lapTime);
+            TEST_ASSERT_TRUE(circuit.traffic >= circuits::kCircuits[c - 1].traffic);
+        }
+    }
+}
+
+// --- The title screen --------------------------------------------------------
+
+void test_the_title_names_the_three_levels_and_fits_the_narrow_frame(void) {
+    RecordingTarget target;
+    const levels::Level& chosen = levels::kLevels[0];
+    title::paint(target, hud::kNarrowestWidth, 240, 0, chosen.first, levels::last(chosen));
+
+    TEST_ASSERT_TRUE(findText(target, "F-1") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "RACE") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "SKILL LEVEL") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "LEVEL 1") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "LEVEL 2") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "LEVEL 3") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "CIRCUITS 1-5") >= 0);
+    TEST_ASSERT_TRUE(findText(target, "A START") >= 0);
+
+    // Nothing may leave a 240x240 frame, and the screen has to be cleared first
+    // or the title would be drawn over whatever was last on the panel.
+    TEST_ASSERT_TRUE(!target.rects.empty());
+    TEST_ASSERT_EQUAL_INT(0, target.rects[0].x);
+    TEST_ASSERT_EQUAL_INT(0, target.rects[0].y);
+    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth, target.rects[0].w);
+    TEST_ASSERT_EQUAL_INT(240, target.rects[0].h);
+
+    for (const RecordingTarget::Rect& rect : target.rects) {
+        TEST_ASSERT_TRUE(rect.x >= 0);
+        TEST_ASSERT_TRUE(rect.y >= 0);
+        TEST_ASSERT_TRUE(rect.x + rect.w <= hud::kNarrowestWidth);
+        TEST_ASSERT_TRUE(rect.y + rect.h <= 240);
+    }
+    for (const RecordingTarget::Text& text : target.texts) {
+        const int cells = static_cast<int>(text.text.size());
+        TEST_ASSERT_TRUE(text.x >= 0);
+        TEST_ASSERT_TRUE(text.x + hud::cellWidth(cells, text.scale) <= hud::kNarrowestWidth);
+        TEST_ASSERT_TRUE(text.y + hud::kGlyphHeight * text.scale <= 240);
+    }
+}
+
+void test_the_title_marks_the_selected_level_and_prints_its_range(void) {
+    RecordingTarget target;
+    const levels::Level& chosen = levels::kLevels[2];
+    title::paint(target, 320, 240, 2, chosen.first, levels::last(chosen));
+
+    TEST_ASSERT_TRUE(findText(target, "CIRCUITS 6-10") >= 0);
+
+    // One accent line -- the selected one -- and the other two are grey.
+    int accents = 0;
+    for (const RecordingTarget::Text& text : target.texts) {
+        if (text.ink == hud::Ink::Accent) {
+            ++accents;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(1, accents);
+
+    const int line = findText(target, "LEVEL 3");
+    TEST_ASSERT_TRUE(line >= 0);
+    TEST_ASSERT_TRUE(target.texts[line].ink == hud::Ink::Accent);
+
+    // The cursor is a square to the left of that line, not a glyph.
+    int cursorX = -1;
+    for (const RecordingTarget::Rect& rect : target.rects) {
+        if (rect.ink == hud::Ink::Accent && rect.w == title::kCursor) {
+            cursorX = rect.x;
+        }
+    }
+    TEST_ASSERT_TRUE(cursorX >= 0);
+    TEST_ASSERT_TRUE(cursorX < target.texts[line].x);
+}
+
+// --- The HUD's geometry ------------------------------------------------------
+
+void test_hud_columns_fit_the_narrowest_canvas(void) {
+    TEST_ASSERT_EQUAL_INT(hud::kNarrowestWidth - hud::kMargin, hud::kScoreX + hud::kScoreWidth);
+    TEST_ASSERT_TRUE(hud::kTimeX + hud::kTimeWidth < hud::kScoreX);
+    TEST_ASSERT_TRUE(hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1) < hud::kTimeX);
+    TEST_ASSERT_TRUE(hud::kTachX + hud::kTachWidth <= hud::kGearX);
+}
+
+void test_hud_band_stays_above_the_road(void) {
+    TEST_ASSERT_TRUE(hud::kBandHeight < hud::kNarrowestHeight * road::kHorizonPercent / 100);
+    TEST_ASSERT_TRUE(hud::kStateY + hud::kGlyphHeight <= hud::kBandHeight);
+    TEST_ASSERT_TRUE(hud::kValueY + hud::kGlyphHeight * hud::kValueScale <= hud::kStateY);
+}
+
+void test_hud_columns_still_fit_a_wide_canvas(void) {
+    // The right cluster is placed from the frame's right edge, so a wider frame
+    // only ever adds gap; the left cluster never moves.
+    constexpr int kWide = 320;
+    const int scoreX = kWide - hud::kMargin - hud::kScoreWidth;
+    const int timeX = scoreX - hud::kColumnGap - hud::kTimeWidth;
+    TEST_ASSERT_TRUE(timeX > hud::kUnitX + hud::cellWidth(hud::kUnitCells, 1));
+    TEST_ASSERT_EQUAL_INT(kWide - hud::kMargin, scoreX + hud::kScoreWidth);
+}
+
+// --- What the band actually draws -------------------------------------------
 
 /// A box wound up to HI's ceiling: the tachometer's full case.
 GearBox gearedToTop() {
@@ -548,6 +707,13 @@ int main(int, char**) {
     RUN_TEST(test_timeout_stops_the_race);
     RUN_TEST(test_seconds_left_rounds_up);
     RUN_TEST(test_every_generated_circuit_has_a_startable_clock);
+
+    RUN_TEST(test_the_three_levels_run_five_circuits_each_and_overlap);
+    RUN_TEST(test_a_circuit_s_slot_inside_a_level_is_where_the_race_starts_from);
+    RUN_TEST(test_the_ten_circuits_are_ten_different_roads);
+    RUN_TEST(test_the_clock_and_the_traffic_tighten_with_the_circuit_index);
+    RUN_TEST(test_the_title_names_the_three_levels_and_fits_the_narrow_frame);
+    RUN_TEST(test_the_title_marks_the_selected_level_and_prints_its_range);
 
     RUN_TEST(test_hud_columns_fit_the_narrowest_canvas);
     RUN_TEST(test_hud_band_stays_above_the_road);

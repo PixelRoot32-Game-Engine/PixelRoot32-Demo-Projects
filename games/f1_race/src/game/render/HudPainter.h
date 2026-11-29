@@ -22,10 +22,11 @@
 
 namespace f1::hud {
 
-/// The three inks the band uses. Named rather than numbered so each surface maps
-/// them: the demo to engine `Color`s, the preview to RGB values, a test to
-/// strings.
-enum class Ink : std::uint8_t { Black, White, Gray };
+/// The inks a surface-agnostic painter can ask for. Named rather than numbered
+/// so each surface maps them: the demo to engine `Color`s, the preview to RGB
+/// values, a test to strings. The band uses the first three; the title adds the
+/// red of its name and an accent for the selected level.
+enum class Ink : std::uint8_t { Black, White, Gray, Red, Accent };
 
 /// Score wider than its column would run under the frame edge, so the display
 /// saturates instead: a number that stops climbing is honest, a clipped one is
