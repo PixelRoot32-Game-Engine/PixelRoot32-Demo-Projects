@@ -566,6 +566,9 @@ void test_the_circuit_screen_draws_the_frame_the_loop_and_the_name(void) {
     const int frameH = (240 * screen::kFrameHeightPercent / 100) / screen::kCell * screen::kCell;
     const int frameX = (240 - frameW) / 2;
     const int frameY = 240 * screen::kFrameTopPercent / 100;
+    // The capture centres the whole block on both axes; the frame lives at the
+    // middle of the canvas, not above it.
+    TEST_ASSERT_EQUAL_INT((240 - frameH) / 2, frameY);
     const int border = screen::kBorderCells * screen::kCell;
     int checks = 0;
     for (const RecordingTarget::Rect& rect : target.rects) {

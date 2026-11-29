@@ -35,19 +35,21 @@ namespace f1::screen {
 /// The console's tile: the check is one cell, and the frame is whole cells.
 inline constexpr int kCell = 8;
 
-/// Thickness of the checkered border, in cells. The capture's is between one and
-/// two; two keeps the checks legible on a 240-px panel.
-inline constexpr int kBorderCells = 2;
+/// Thickness of the checkered border, in cells. The capture's band is three
+/// tiles deep at the sides, which is what makes the frame read as a flag.
+inline constexpr int kBorderCells = 3;
 
-/// Frame placement, as shares of the canvas: a wide rectangle above the middle.
-inline constexpr int kFrameWidthPercent = 72;
-inline constexpr int kFrameHeightPercent = 52;
-inline constexpr int kFrameTopPercent = 17;
+/// Frame placement, as shares of the canvas: a rectangle centred on both axes,
+/// which is what the capture shows. `kFrameTopPercent` is 25 so the 50 % height
+/// leaves the frame exactly in the middle of a 240-px canvas.
+inline constexpr int kFrameWidthPercent = 62;
+inline constexpr int kFrameHeightPercent = 50;
+inline constexpr int kFrameTopPercent = 25;
 
 /// The loop's box inside the frame, as shares of the inner field.
-inline constexpr int kMapWidthPercent = 62;
-inline constexpr int kMapHeightPercent = 58;
-inline constexpr int kMapTopPercent = 6;
+inline constexpr int kMapWidthPercent = 52;
+inline constexpr int kMapHeightPercent = 50;
+inline constexpr int kMapTopPercent = 8;
 
 /// @brief Paints the circuit's introduction on a `width` x `height` canvas.
 ///
@@ -111,6 +113,12 @@ void paint(Target& target, int width, int height, const minimap::Shape& map, int
         previousX = x;
         previousY = y;
     }
+
+    // The start/finish mark, at the loop's own start point and in the band's
+    // cyan: the screen and the band have to agree about where the lap begins.
+    const minimap::StartMarker start = minimap::startMarker(map);
+    target.rect(middleX + start.x * (boxW / 2) / halfX - 1,
+                middleY + start.y * (boxH / 2) / halfY - 1, 3, 3, hud::Ink::Cyan);
 
     // The name, centred under the loop and inside the frame, in the capture's
     // green. The console's own line, "CIRCUIT No.N", in one row.
