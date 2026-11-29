@@ -44,8 +44,11 @@ struct GearBox {
     static constexpr std::int32_t kHighAccelQ8 = 7 << 7;
     /// Braking is stronger than either gear, so a mistake is recoverable.
     static constexpr std::int32_t kBrakeQ8 = 22 << 8;
-    /// Engine and rolling drag with no pedal held.
-    static constexpr std::int32_t kDragQ8 = 2 << 8;
+    /// Engine and rolling drag with no pedal held. The manual's "press A to
+    /// accelerate and release to decelerate" is this number: from HI's top the
+    /// car coasts to a stop in a little over three seconds, so lifting off is a
+    /// decision rather than a formality.
+    static constexpr std::int32_t kDragQ8 = 6 << 8;
 
     /// @brief Advances one frame: shifts, then pedals, then the speed clamp.
     void step(const Driving& input, std::int32_t dtMs);

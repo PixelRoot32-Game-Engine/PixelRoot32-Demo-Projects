@@ -82,6 +82,14 @@ point of this phase. LOW tops out at 135 km/h and pulls twice as hard as HI,
 which is the only way past 135, and a downshift at speed drops the car back to
 LOW's ceiling instead of letting it brake gradually.
 
+Every control is a level, not a tap: hold A to accelerate, hold B to brake, hold
+a direction to move across the road. Releasing A lets the drag rule pull the car
+down, which is the manual's own wording — "press the A Button to accelerate and
+release to decelerate" — and the score is distance, so lifting off costs points.
+The pad indices are the engine's; the demo asks for the held state
+(`isButtonDown`), because `isButtonPressed` is the single frame a button goes
+down and a pedal wired to it produces one frame of thrust and then nothing.
+
 Each circuit is two laps. The clock gives 41 s per lap: the first lap refills
 it, the second clears the circuit, and when it runs out the car stops where it
 is. The score is one point per ten world units covered, so it stops with the
@@ -117,10 +125,15 @@ clock.
   evaluated per column, shifted by a fraction of the road's bend so the
   landscape lags the tarmac. It costs four constants and no data.
 - **Two gears, checked at frame rate.** `GearBox` is 20 lines of arithmetic:
-  half the pull in HI, a ceiling per gear, drag when nothing is held, and a
-  downshift that clamps to the lower gear's top. Shifts are edge-triggered
-  *inside* the rule, so “a held button shifts once” is a line in the host suite
-  rather than something you can only find by leaning on the D-pad.
+  half the pull in HI, a ceiling per gear, drag when nothing is held — that is
+  the manual's “release to decelerate”, and it is what makes lifting off a
+  decision — and a downshift that clamps to the lower gear's top. The scene
+  feeds the rule levels, not edges: the gearbox derives the edges itself, so “a
+  held button shifts once” is a line in the host suite rather than something you
+  can only find by leaning on the D-pad, and a pedal held for a second is a
+  second of thrust, not one frame of it. The suite runs the same throttle at 60
+  and at 120 fps and requires the same speed, so the integration cannot come to
+  depend on the frame rate.
 - **The clock is a rule, not a loop.** `Race` owns the time left, the lap and the
   distance; the scene tells it how far the car went and nothing else. A lap,
   a timeout and a finished circuit are three integers moving, which is why the
