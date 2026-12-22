@@ -3,6 +3,7 @@
 
 #include <graphics/Renderer.h>
 #include <physics/TileAttributes.h>
+#include <gameplay/RoomLayout.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -19,12 +20,29 @@ namespace superpixelroot::level_1_1 {
 
     // --- Tile Dimensions ---
     static const uint8_t TILE_SIZE = 16;
-    static const uint8_t MAP_WIDTH = 211;
+    static const uint8_t MAP_WIDTH = 227;
     static const uint8_t MAP_HEIGHT = 15;
 
     // --- Player Spawn (tile coords; Y = feet row) ---
     static const uint16_t SPAWN_TILE_X = 2;
     static const uint16_t SPAWN_TILE_Y = 13;
+
+#if PIXELROOT32_ENABLE_GAMEPLAY_ROOM
+    // --- Room Metadata (tile coords) ---
+    static const pixelroot32::gameplay::RoomData SUPERPIXELROOT_LEVEL_1_1_ROOMS[] = {
+        // originCol, originRow, cols, rows, { Up, Down, Left, Right }
+        {  0, 0, 211, 15, { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF } },
+        {211, 0, 16, 15, { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF } },
+    };
+
+    static const pixelroot32::gameplay::RoomLayer SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER = {
+        SUPERPIXELROOT_LEVEL_1_1_ROOMS,  // rooms
+        2,                               // roomCount
+        16,                              // tileWidth
+        16                               // tileHeight
+    };
+
+#endif // PIXELROOT32_ENABLE_GAMEPLAY_ROOM
 
     // --- Layer Definitions ---
     extern pixelroot32::graphics::TileMap4bpp background;
@@ -45,6 +63,110 @@ namespace superpixelroot::level_1_1 {
     using LayerAttributes = pixelroot32::graphics::LayerAttributes;
 
     // --- Layer: background ---
+
+    // Tile at (211, 2)
+    static const char layer0_tile_211_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_2_key_0, layer0_tile_211_2_val_0},
+    };
+
+    // Tile at (215, 2)
+    static const char layer0_tile_215_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_215_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_215_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_215_2_key_0, layer0_tile_215_2_val_0},
+    };
+
+    // Tile at (216, 2)
+    static const char layer0_tile_216_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_216_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_216_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_216_2_key_0, layer0_tile_216_2_val_0},
+    };
+
+    // Tile at (217, 2)
+    static const char layer0_tile_217_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_217_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_217_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_217_2_key_0, layer0_tile_217_2_val_0},
+    };
+
+    // Tile at (218, 2)
+    static const char layer0_tile_218_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_218_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_218_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_218_2_key_0, layer0_tile_218_2_val_0},
+    };
+
+    // Tile at (219, 2)
+    static const char layer0_tile_219_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_219_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_219_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_219_2_key_0, layer0_tile_219_2_val_0},
+    };
+
+    // Tile at (220, 2)
+    static const char layer0_tile_220_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_220_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_220_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_220_2_key_0, layer0_tile_220_2_val_0},
+    };
+
+    // Tile at (221, 2)
+    static const char layer0_tile_221_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_221_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_221_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_221_2_key_0, layer0_tile_221_2_val_0},
+    };
+
+    // Tile at (226, 2)
+    static const char layer0_tile_226_2_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_2_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_2_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_2_key_0, layer0_tile_226_2_val_0},
+    };
+
+    // Tile at (211, 3)
+    static const char layer0_tile_211_3_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_3_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_3_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_3_key_0, layer0_tile_211_3_val_0},
+    };
+
+    // Tile at (226, 3)
+    static const char layer0_tile_226_3_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_3_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_3_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_3_key_0, layer0_tile_226_3_val_0},
+    };
+
+    // Tile at (211, 4)
+    static const char layer0_tile_211_4_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_4_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_4_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_4_key_0, layer0_tile_211_4_val_0},
+    };
+
+    // Tile at (226, 4)
+    static const char layer0_tile_226_4_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_4_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_4_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_4_key_0, layer0_tile_226_4_val_0},
+    };
 
     // Tile at (22, 5)
     static const char layer0_tile_22_5_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
@@ -230,6 +352,22 @@ namespace superpixelroot::level_1_1 {
         {layer0_tile_189_5_key_0, layer0_tile_189_5_val_0},
     };
 
+    // Tile at (211, 5)
+    static const char layer0_tile_211_5_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_5_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_5_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_5_key_0, layer0_tile_211_5_val_0},
+    };
+
+    // Tile at (226, 5)
+    static const char layer0_tile_226_5_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_5_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_5_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_5_key_0, layer0_tile_226_5_val_0},
+    };
+
     // Tile at (187, 6)
     static const char layer0_tile_187_6_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
     static const char layer0_tile_187_6_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
@@ -252,6 +390,22 @@ namespace superpixelroot::level_1_1 {
 
     static const TileAttribute layer0_tile_189_6_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
         {layer0_tile_189_6_key_0, layer0_tile_189_6_val_0},
+    };
+
+    // Tile at (211, 6)
+    static const char layer0_tile_211_6_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_6_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_6_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_6_key_0, layer0_tile_211_6_val_0},
+    };
+
+    // Tile at (226, 6)
+    static const char layer0_tile_226_6_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_6_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_6_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_6_key_0, layer0_tile_226_6_val_0},
     };
 
     // Tile at (186, 7)
@@ -284,6 +438,22 @@ namespace superpixelroot::level_1_1 {
 
     static const TileAttribute layer0_tile_189_7_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
         {layer0_tile_189_7_key_0, layer0_tile_189_7_val_0},
+    };
+
+    // Tile at (211, 7)
+    static const char layer0_tile_211_7_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_7_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_7_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_7_key_0, layer0_tile_211_7_val_0},
+    };
+
+    // Tile at (226, 7)
+    static const char layer0_tile_226_7_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_7_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_7_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_7_key_0, layer0_tile_226_7_val_0},
     };
 
     // Tile at (185, 8)
@@ -324,6 +494,22 @@ namespace superpixelroot::level_1_1 {
 
     static const TileAttribute layer0_tile_189_8_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
         {layer0_tile_189_8_key_0, layer0_tile_189_8_val_0},
+    };
+
+    // Tile at (211, 8)
+    static const char layer0_tile_211_8_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_8_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_8_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_8_key_0, layer0_tile_211_8_val_0},
+    };
+
+    // Tile at (226, 8)
+    static const char layer0_tile_226_8_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_8_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_8_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_8_key_0, layer0_tile_226_8_val_0},
     };
 
     // Tile at (16, 9)
@@ -622,6 +808,22 @@ namespace superpixelroot::level_1_1 {
         {layer0_tile_189_9_key_0, layer0_tile_189_9_val_0},
     };
 
+    // Tile at (211, 9)
+    static const char layer0_tile_211_9_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_9_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_9_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_9_key_0, layer0_tile_211_9_val_0},
+    };
+
+    // Tile at (226, 9)
+    static const char layer0_tile_226_9_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_9_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_9_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_9_key_0, layer0_tile_226_9_val_0},
+    };
+
     // Tile at (38, 10)
     static const char layer0_tile_38_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
     static const char layer0_tile_38_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
@@ -796,6 +998,78 @@ namespace superpixelroot::level_1_1 {
 
     static const TileAttribute layer0_tile_189_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
         {layer0_tile_189_10_key_0, layer0_tile_189_10_val_0},
+    };
+
+    // Tile at (211, 10)
+    static const char layer0_tile_211_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_10_key_0, layer0_tile_211_10_val_0},
+    };
+
+    // Tile at (215, 10)
+    static const char layer0_tile_215_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_215_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_215_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_215_10_key_0, layer0_tile_215_10_val_0},
+    };
+
+    // Tile at (216, 10)
+    static const char layer0_tile_216_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_216_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_216_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_216_10_key_0, layer0_tile_216_10_val_0},
+    };
+
+    // Tile at (217, 10)
+    static const char layer0_tile_217_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_217_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_217_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_217_10_key_0, layer0_tile_217_10_val_0},
+    };
+
+    // Tile at (218, 10)
+    static const char layer0_tile_218_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_218_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_218_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_218_10_key_0, layer0_tile_218_10_val_0},
+    };
+
+    // Tile at (219, 10)
+    static const char layer0_tile_219_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_219_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_219_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_219_10_key_0, layer0_tile_219_10_val_0},
+    };
+
+    // Tile at (220, 10)
+    static const char layer0_tile_220_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_220_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_220_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_220_10_key_0, layer0_tile_220_10_val_0},
+    };
+
+    // Tile at (221, 10)
+    static const char layer0_tile_221_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_221_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_221_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_221_10_key_0, layer0_tile_221_10_val_0},
+    };
+
+    // Tile at (226, 10)
+    static const char layer0_tile_226_10_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_10_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_10_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_10_key_0, layer0_tile_226_10_val_0},
     };
 
     // Tile at (28, 11)
@@ -1060,6 +1334,94 @@ namespace superpixelroot::level_1_1 {
 
     static const TileAttribute layer0_tile_189_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
         {layer0_tile_189_11_key_0, layer0_tile_189_11_val_0},
+    };
+
+    // Tile at (211, 11)
+    static const char layer0_tile_211_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_11_key_0, layer0_tile_211_11_val_0},
+    };
+
+    // Tile at (215, 11)
+    static const char layer0_tile_215_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_215_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_215_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_215_11_key_0, layer0_tile_215_11_val_0},
+    };
+
+    // Tile at (216, 11)
+    static const char layer0_tile_216_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_216_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_216_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_216_11_key_0, layer0_tile_216_11_val_0},
+    };
+
+    // Tile at (217, 11)
+    static const char layer0_tile_217_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_217_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_217_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_217_11_key_0, layer0_tile_217_11_val_0},
+    };
+
+    // Tile at (218, 11)
+    static const char layer0_tile_218_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_218_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_218_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_218_11_key_0, layer0_tile_218_11_val_0},
+    };
+
+    // Tile at (219, 11)
+    static const char layer0_tile_219_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_219_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_219_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_219_11_key_0, layer0_tile_219_11_val_0},
+    };
+
+    // Tile at (220, 11)
+    static const char layer0_tile_220_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_220_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_220_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_220_11_key_0, layer0_tile_220_11_val_0},
+    };
+
+    // Tile at (221, 11)
+    static const char layer0_tile_221_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_221_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_221_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_221_11_key_0, layer0_tile_221_11_val_0},
+    };
+
+    // Tile at (224, 11)
+    static const char layer0_tile_224_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_224_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_224_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_224_11_key_0, layer0_tile_224_11_val_0},
+    };
+
+    // Tile at (225, 11)
+    static const char layer0_tile_225_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_225_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_225_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_225_11_key_0, layer0_tile_225_11_val_0},
+    };
+
+    // Tile at (226, 11)
+    static const char layer0_tile_226_11_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_11_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_11_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_11_key_0, layer0_tile_226_11_val_0},
     };
 
     // Tile at (28, 12)
@@ -1372,6 +1734,94 @@ namespace superpixelroot::level_1_1 {
 
     static const TileAttribute layer0_tile_198_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
         {layer0_tile_198_12_key_0, layer0_tile_198_12_val_0},
+    };
+
+    // Tile at (211, 12)
+    static const char layer0_tile_211_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_12_key_0, layer0_tile_211_12_val_0},
+    };
+
+    // Tile at (215, 12)
+    static const char layer0_tile_215_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_215_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_215_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_215_12_key_0, layer0_tile_215_12_val_0},
+    };
+
+    // Tile at (216, 12)
+    static const char layer0_tile_216_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_216_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_216_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_216_12_key_0, layer0_tile_216_12_val_0},
+    };
+
+    // Tile at (217, 12)
+    static const char layer0_tile_217_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_217_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_217_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_217_12_key_0, layer0_tile_217_12_val_0},
+    };
+
+    // Tile at (218, 12)
+    static const char layer0_tile_218_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_218_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_218_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_218_12_key_0, layer0_tile_218_12_val_0},
+    };
+
+    // Tile at (219, 12)
+    static const char layer0_tile_219_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_219_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_219_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_219_12_key_0, layer0_tile_219_12_val_0},
+    };
+
+    // Tile at (220, 12)
+    static const char layer0_tile_220_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_220_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_220_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_220_12_key_0, layer0_tile_220_12_val_0},
+    };
+
+    // Tile at (221, 12)
+    static const char layer0_tile_221_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_221_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_221_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_221_12_key_0, layer0_tile_221_12_val_0},
+    };
+
+    // Tile at (224, 12)
+    static const char layer0_tile_224_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_224_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_224_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_224_12_key_0, layer0_tile_224_12_val_0},
+    };
+
+    // Tile at (225, 12)
+    static const char layer0_tile_225_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_225_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_225_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_225_12_key_0, layer0_tile_225_12_val_0},
+    };
+
+    // Tile at (226, 12)
+    static const char layer0_tile_226_12_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_12_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_12_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_12_key_0, layer0_tile_226_12_val_0},
     };
 
     // Tile at (0, 13)
@@ -3006,6 +3456,134 @@ namespace superpixelroot::level_1_1 {
         {layer0_tile_210_13_key_0, layer0_tile_210_13_val_0},
     };
 
+    // Tile at (211, 13)
+    static const char layer0_tile_211_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_13_key_0, layer0_tile_211_13_val_0},
+    };
+
+    // Tile at (212, 13)
+    static const char layer0_tile_212_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_212_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_212_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_212_13_key_0, layer0_tile_212_13_val_0},
+    };
+
+    // Tile at (213, 13)
+    static const char layer0_tile_213_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_213_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_213_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_213_13_key_0, layer0_tile_213_13_val_0},
+    };
+
+    // Tile at (214, 13)
+    static const char layer0_tile_214_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_214_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_214_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_214_13_key_0, layer0_tile_214_13_val_0},
+    };
+
+    // Tile at (215, 13)
+    static const char layer0_tile_215_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_215_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_215_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_215_13_key_0, layer0_tile_215_13_val_0},
+    };
+
+    // Tile at (216, 13)
+    static const char layer0_tile_216_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_216_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_216_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_216_13_key_0, layer0_tile_216_13_val_0},
+    };
+
+    // Tile at (217, 13)
+    static const char layer0_tile_217_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_217_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_217_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_217_13_key_0, layer0_tile_217_13_val_0},
+    };
+
+    // Tile at (218, 13)
+    static const char layer0_tile_218_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_218_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_218_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_218_13_key_0, layer0_tile_218_13_val_0},
+    };
+
+    // Tile at (219, 13)
+    static const char layer0_tile_219_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_219_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_219_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_219_13_key_0, layer0_tile_219_13_val_0},
+    };
+
+    // Tile at (220, 13)
+    static const char layer0_tile_220_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_220_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_220_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_220_13_key_0, layer0_tile_220_13_val_0},
+    };
+
+    // Tile at (221, 13)
+    static const char layer0_tile_221_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_221_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_221_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_221_13_key_0, layer0_tile_221_13_val_0},
+    };
+
+    // Tile at (222, 13)
+    static const char layer0_tile_222_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_222_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_222_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_222_13_key_0, layer0_tile_222_13_val_0},
+    };
+
+    // Tile at (223, 13)
+    static const char layer0_tile_223_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_223_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_223_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_223_13_key_0, layer0_tile_223_13_val_0},
+    };
+
+    // Tile at (224, 13)
+    static const char layer0_tile_224_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_224_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_224_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_224_13_key_0, layer0_tile_224_13_val_0},
+    };
+
+    // Tile at (225, 13)
+    static const char layer0_tile_225_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_225_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_225_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_225_13_key_0, layer0_tile_225_13_val_0},
+    };
+
+    // Tile at (226, 13)
+    static const char layer0_tile_226_13_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_13_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_13_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_13_key_0, layer0_tile_226_13_val_0},
+    };
+
     // Tile at (0, 14)
     static const char layer0_tile_0_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
     static const char layer0_tile_0_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
@@ -4638,7 +5216,148 @@ namespace superpixelroot::level_1_1 {
         {layer0_tile_210_14_key_0, layer0_tile_210_14_val_0},
     };
 
+    // Tile at (211, 14)
+    static const char layer0_tile_211_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_211_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_211_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_211_14_key_0, layer0_tile_211_14_val_0},
+    };
+
+    // Tile at (212, 14)
+    static const char layer0_tile_212_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_212_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_212_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_212_14_key_0, layer0_tile_212_14_val_0},
+    };
+
+    // Tile at (213, 14)
+    static const char layer0_tile_213_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_213_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_213_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_213_14_key_0, layer0_tile_213_14_val_0},
+    };
+
+    // Tile at (214, 14)
+    static const char layer0_tile_214_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_214_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_214_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_214_14_key_0, layer0_tile_214_14_val_0},
+    };
+
+    // Tile at (215, 14)
+    static const char layer0_tile_215_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_215_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_215_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_215_14_key_0, layer0_tile_215_14_val_0},
+    };
+
+    // Tile at (216, 14)
+    static const char layer0_tile_216_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_216_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_216_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_216_14_key_0, layer0_tile_216_14_val_0},
+    };
+
+    // Tile at (217, 14)
+    static const char layer0_tile_217_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_217_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_217_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_217_14_key_0, layer0_tile_217_14_val_0},
+    };
+
+    // Tile at (218, 14)
+    static const char layer0_tile_218_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_218_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_218_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_218_14_key_0, layer0_tile_218_14_val_0},
+    };
+
+    // Tile at (219, 14)
+    static const char layer0_tile_219_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_219_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_219_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_219_14_key_0, layer0_tile_219_14_val_0},
+    };
+
+    // Tile at (220, 14)
+    static const char layer0_tile_220_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_220_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_220_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_220_14_key_0, layer0_tile_220_14_val_0},
+    };
+
+    // Tile at (221, 14)
+    static const char layer0_tile_221_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_221_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_221_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_221_14_key_0, layer0_tile_221_14_val_0},
+    };
+
+    // Tile at (222, 14)
+    static const char layer0_tile_222_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_222_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_222_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_222_14_key_0, layer0_tile_222_14_val_0},
+    };
+
+    // Tile at (223, 14)
+    static const char layer0_tile_223_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_223_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_223_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_223_14_key_0, layer0_tile_223_14_val_0},
+    };
+
+    // Tile at (224, 14)
+    static const char layer0_tile_224_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_224_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_224_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_224_14_key_0, layer0_tile_224_14_val_0},
+    };
+
+    // Tile at (225, 14)
+    static const char layer0_tile_225_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_225_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_225_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_225_14_key_0, layer0_tile_225_14_val_0},
+    };
+
+    // Tile at (226, 14)
+    static const char layer0_tile_226_14_key_0[] PIXELROOT32_SCENE_FLASH_ATTR = "solid";
+    static const char layer0_tile_226_14_val_0[] PIXELROOT32_SCENE_FLASH_ATTR = "true";
+
+    static const TileAttribute layer0_tile_226_14_attrs[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {layer0_tile_226_14_key_0, layer0_tile_226_14_val_0},
+    };
+
     static const TileAttributeEntry layer0_tiles[] PIXELROOT32_SCENE_FLASH_ATTR = {
+        {211, 2, 1, layer0_tile_211_2_attrs},
+        {215, 2, 1, layer0_tile_215_2_attrs},
+        {216, 2, 1, layer0_tile_216_2_attrs},
+        {217, 2, 1, layer0_tile_217_2_attrs},
+        {218, 2, 1, layer0_tile_218_2_attrs},
+        {219, 2, 1, layer0_tile_219_2_attrs},
+        {220, 2, 1, layer0_tile_220_2_attrs},
+        {221, 2, 1, layer0_tile_221_2_attrs},
+        {226, 2, 1, layer0_tile_226_2_attrs},
+        {211, 3, 1, layer0_tile_211_3_attrs},
+        {226, 3, 1, layer0_tile_226_3_attrs},
+        {211, 4, 1, layer0_tile_211_4_attrs},
+        {226, 4, 1, layer0_tile_226_4_attrs},
         {22, 5, 1, layer0_tile_22_5_attrs},
         {80, 5, 1, layer0_tile_80_5_attrs},
         {81, 5, 1, layer0_tile_81_5_attrs},
@@ -4662,18 +5381,26 @@ namespace superpixelroot::level_1_1 {
         {131, 5, 1, layer0_tile_131_5_attrs},
         {188, 5, 1, layer0_tile_188_5_attrs},
         {189, 5, 1, layer0_tile_189_5_attrs},
+        {211, 5, 1, layer0_tile_211_5_attrs},
+        {226, 5, 1, layer0_tile_226_5_attrs},
         {187, 6, 1, layer0_tile_187_6_attrs},
         {188, 6, 1, layer0_tile_188_6_attrs},
         {189, 6, 1, layer0_tile_189_6_attrs},
+        {211, 6, 1, layer0_tile_211_6_attrs},
+        {226, 6, 1, layer0_tile_226_6_attrs},
         {186, 7, 1, layer0_tile_186_7_attrs},
         {187, 7, 1, layer0_tile_187_7_attrs},
         {188, 7, 1, layer0_tile_188_7_attrs},
         {189, 7, 1, layer0_tile_189_7_attrs},
+        {211, 7, 1, layer0_tile_211_7_attrs},
+        {226, 7, 1, layer0_tile_226_7_attrs},
         {185, 8, 1, layer0_tile_185_8_attrs},
         {186, 8, 1, layer0_tile_186_8_attrs},
         {187, 8, 1, layer0_tile_187_8_attrs},
         {188, 8, 1, layer0_tile_188_8_attrs},
         {189, 8, 1, layer0_tile_189_8_attrs},
+        {211, 8, 1, layer0_tile_211_8_attrs},
+        {226, 8, 1, layer0_tile_226_8_attrs},
         {16, 9, 1, layer0_tile_16_9_attrs},
         {20, 9, 1, layer0_tile_20_9_attrs},
         {21, 9, 1, layer0_tile_21_9_attrs},
@@ -4711,6 +5438,8 @@ namespace superpixelroot::level_1_1 {
         {187, 9, 1, layer0_tile_187_9_attrs},
         {188, 9, 1, layer0_tile_188_9_attrs},
         {189, 9, 1, layer0_tile_189_9_attrs},
+        {211, 9, 1, layer0_tile_211_9_attrs},
+        {226, 9, 1, layer0_tile_226_9_attrs},
         {38, 10, 1, layer0_tile_38_10_attrs},
         {39, 10, 1, layer0_tile_39_10_attrs},
         {46, 10, 1, layer0_tile_46_10_attrs},
@@ -4733,6 +5462,15 @@ namespace superpixelroot::level_1_1 {
         {187, 10, 1, layer0_tile_187_10_attrs},
         {188, 10, 1, layer0_tile_188_10_attrs},
         {189, 10, 1, layer0_tile_189_10_attrs},
+        {211, 10, 1, layer0_tile_211_10_attrs},
+        {215, 10, 1, layer0_tile_215_10_attrs},
+        {216, 10, 1, layer0_tile_216_10_attrs},
+        {217, 10, 1, layer0_tile_217_10_attrs},
+        {218, 10, 1, layer0_tile_218_10_attrs},
+        {219, 10, 1, layer0_tile_219_10_attrs},
+        {220, 10, 1, layer0_tile_220_10_attrs},
+        {221, 10, 1, layer0_tile_221_10_attrs},
+        {226, 10, 1, layer0_tile_226_10_attrs},
         {28, 11, 1, layer0_tile_28_11_attrs},
         {29, 11, 1, layer0_tile_29_11_attrs},
         {38, 11, 1, layer0_tile_38_11_attrs},
@@ -4766,6 +5504,17 @@ namespace superpixelroot::level_1_1 {
         {187, 11, 1, layer0_tile_187_11_attrs},
         {188, 11, 1, layer0_tile_188_11_attrs},
         {189, 11, 1, layer0_tile_189_11_attrs},
+        {211, 11, 1, layer0_tile_211_11_attrs},
+        {215, 11, 1, layer0_tile_215_11_attrs},
+        {216, 11, 1, layer0_tile_216_11_attrs},
+        {217, 11, 1, layer0_tile_217_11_attrs},
+        {218, 11, 1, layer0_tile_218_11_attrs},
+        {219, 11, 1, layer0_tile_219_11_attrs},
+        {220, 11, 1, layer0_tile_220_11_attrs},
+        {221, 11, 1, layer0_tile_221_11_attrs},
+        {224, 11, 1, layer0_tile_224_11_attrs},
+        {225, 11, 1, layer0_tile_225_11_attrs},
+        {226, 11, 1, layer0_tile_226_11_attrs},
         {28, 12, 1, layer0_tile_28_12_attrs},
         {29, 12, 1, layer0_tile_29_12_attrs},
         {38, 12, 1, layer0_tile_38_12_attrs},
@@ -4805,6 +5554,17 @@ namespace superpixelroot::level_1_1 {
         {188, 12, 1, layer0_tile_188_12_attrs},
         {189, 12, 1, layer0_tile_189_12_attrs},
         {198, 12, 1, layer0_tile_198_12_attrs},
+        {211, 12, 1, layer0_tile_211_12_attrs},
+        {215, 12, 1, layer0_tile_215_12_attrs},
+        {216, 12, 1, layer0_tile_216_12_attrs},
+        {217, 12, 1, layer0_tile_217_12_attrs},
+        {218, 12, 1, layer0_tile_218_12_attrs},
+        {219, 12, 1, layer0_tile_219_12_attrs},
+        {220, 12, 1, layer0_tile_220_12_attrs},
+        {221, 12, 1, layer0_tile_221_12_attrs},
+        {224, 12, 1, layer0_tile_224_12_attrs},
+        {225, 12, 1, layer0_tile_225_12_attrs},
+        {226, 12, 1, layer0_tile_226_12_attrs},
         {0, 13, 1, layer0_tile_0_13_attrs},
         {1, 13, 1, layer0_tile_1_13_attrs},
         {2, 13, 1, layer0_tile_2_13_attrs},
@@ -5009,6 +5769,22 @@ namespace superpixelroot::level_1_1 {
         {208, 13, 1, layer0_tile_208_13_attrs},
         {209, 13, 1, layer0_tile_209_13_attrs},
         {210, 13, 1, layer0_tile_210_13_attrs},
+        {211, 13, 1, layer0_tile_211_13_attrs},
+        {212, 13, 1, layer0_tile_212_13_attrs},
+        {213, 13, 1, layer0_tile_213_13_attrs},
+        {214, 13, 1, layer0_tile_214_13_attrs},
+        {215, 13, 1, layer0_tile_215_13_attrs},
+        {216, 13, 1, layer0_tile_216_13_attrs},
+        {217, 13, 1, layer0_tile_217_13_attrs},
+        {218, 13, 1, layer0_tile_218_13_attrs},
+        {219, 13, 1, layer0_tile_219_13_attrs},
+        {220, 13, 1, layer0_tile_220_13_attrs},
+        {221, 13, 1, layer0_tile_221_13_attrs},
+        {222, 13, 1, layer0_tile_222_13_attrs},
+        {223, 13, 1, layer0_tile_223_13_attrs},
+        {224, 13, 1, layer0_tile_224_13_attrs},
+        {225, 13, 1, layer0_tile_225_13_attrs},
+        {226, 13, 1, layer0_tile_226_13_attrs},
         {0, 14, 1, layer0_tile_0_14_attrs},
         {1, 14, 1, layer0_tile_1_14_attrs},
         {2, 14, 1, layer0_tile_2_14_attrs},
@@ -5213,10 +5989,26 @@ namespace superpixelroot::level_1_1 {
         {208, 14, 1, layer0_tile_208_14_attrs},
         {209, 14, 1, layer0_tile_209_14_attrs},
         {210, 14, 1, layer0_tile_210_14_attrs},
+        {211, 14, 1, layer0_tile_211_14_attrs},
+        {212, 14, 1, layer0_tile_212_14_attrs},
+        {213, 14, 1, layer0_tile_213_14_attrs},
+        {214, 14, 1, layer0_tile_214_14_attrs},
+        {215, 14, 1, layer0_tile_215_14_attrs},
+        {216, 14, 1, layer0_tile_216_14_attrs},
+        {217, 14, 1, layer0_tile_217_14_attrs},
+        {218, 14, 1, layer0_tile_218_14_attrs},
+        {219, 14, 1, layer0_tile_219_14_attrs},
+        {220, 14, 1, layer0_tile_220_14_attrs},
+        {221, 14, 1, layer0_tile_221_14_attrs},
+        {222, 14, 1, layer0_tile_222_14_attrs},
+        {223, 14, 1, layer0_tile_223_14_attrs},
+        {224, 14, 1, layer0_tile_224_14_attrs},
+        {225, 14, 1, layer0_tile_225_14_attrs},
+        {226, 14, 1, layer0_tile_226_14_attrs},
     };
 
     static const LayerAttributes layer_attributes[] PIXELROOT32_SCENE_FLASH_ATTR = {
-        {"background", 574, layer0_tiles},
+        {"background", 660, layer0_tiles},
     };
 
     static const uint8_t NUM_LAYERS_WITH_ATTRIBUTES = 1;
@@ -5245,7 +6037,7 @@ namespace superpixelroot::level_1_1 {
     // Generated by PixelRoot32 Tilemap Editor
     // ============================================================================
 
-    // --- Behavior Layer: background (211x15) ---
+    // --- Behavior Layer: background (227x15) ---
 
     /**
      * Dense behavior data array for layer "background".
@@ -5253,26 +6045,26 @@ namespace superpixelroot::level_1_1 {
      * 0 = TILE_NONE (no behavior)
      */
     static const uint8_t TILE_BEHAVIOR_LAYER_BACKGROUND[] PIXELROOT32_SCENE_FLASH_ATTR = {
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 0
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 1
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 2
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 3
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 4
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 5
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 6
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 7
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 8
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 9
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 10
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 11
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 12
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,  // Row 13
-        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  // Row 14
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 0
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  // Row 1
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,  // Row 2
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 3
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 4
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 5
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 6
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 7
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 8
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  // Row 9
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,  // Row 10
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1,  // Row 11
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1,  // Row 12
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,  // Row 13
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1  // Row 14
     };
 
     // All behavior layers
     static const TileBehaviorLayer behavior_layers[] = {
-        { TILE_BEHAVIOR_LAYER_BACKGROUND, 211, 15 }    };
+        { TILE_BEHAVIOR_LAYER_BACKGROUND, 227, 15 }    };
 
     static const uint8_t NUM_BEHAVIOR_LAYERS = 1;
 

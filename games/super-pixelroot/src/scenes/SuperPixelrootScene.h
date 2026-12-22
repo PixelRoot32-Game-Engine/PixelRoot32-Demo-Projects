@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/Scene.h>
+#include <gameplay/RoomLayout.h>
 #include <graphics/Renderer.h>
 #include <physics/KinematicActor.h>
 #include <physics/StaticActor.h>
@@ -47,8 +48,10 @@ private:
     int tileBodyCount = 0;
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
     uint8_t builtRevision = 0xFF;
-    uint8_t filterLayer[211 * 15];
+    uint8_t filterLayer[227 * 15];
     uint32_t animCounter = 0;
+    // Rooms exported by the Tilemap Editor (0 = overworld, 1 = bonus room).
+    pixelroot32::gameplay::RoomGraph<4> roomGraph;
 
     class SfxScheduler final : public pixelroot32::audio::SfxDelayScheduler {
     public:
@@ -73,7 +76,9 @@ private:
     void syncActorFromRules();
     void cleanupStaticBodies();
     void rebuildForLevel();
-    void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer, bool excludeBlocks);
+    void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer,
+                         const pixelroot32::gameplay::RoomData& room,
+                         bool excludeBlocks);
     void buildBlockBodies();
     void syncBlockBodies();
     void applyMusicCue(rules::MusicCue cue);

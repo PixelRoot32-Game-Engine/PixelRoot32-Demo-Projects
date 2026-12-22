@@ -23,7 +23,6 @@
 #include "generated/audio/smb_gameover.h"
 #include "generated/audio/smb_sfx.h"
 #include "generated/tilemaps/superpixelroot_level_1_1.h"
-#include "generated/tilemaps/superpixelroot_bonus_room.h"
 
 namespace pr32 = pixelroot32;
 
@@ -60,6 +59,19 @@ inline float sc(Scalar v) {
 
 inline int rnd(float v) {
     return static_cast<int>(std::floor(v + 0.5f));
+}
+
+constexpr uint16_t kOverworldRoomIndex = 0;
+constexpr uint16_t kBonusRoomIndex = 1;
+
+// The overworld and the bonus room share one scene tilemap: the bonus room
+// sits at its exported Room origin (to the right of the overworld). The rules
+// layer keeps bonus coordinates local, so drawing the map for the bonus room
+// shifts it left by this many pixels.
+inline int bonusRoomOriginPx() {
+    return static_cast<int>(
+               level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER.rooms[kBonusRoomIndex].originCol) *
+           static_cast<int>(level_1_1::TILE_SIZE);
 }
 
 // Jump animation frame (0 takeoff, 1 rise, 2 apex/slow, 3 fall) from vy (px/tick).
@@ -128,7 +140,12 @@ void SuperPixelrootScene::init() {
     pr32::graphics::setSpriteCustomPaletteSlot(0, generated::kSpritePalette);
     pr32::graphics::setSpriteCustomPaletteSlot(1, generated::kSpritePaletteFire);
     level_1_1::init();
-    bonus_room::init();
+    // The exported Room layer is the single source of truth for both areas:
+    // room 0 is the overworld, room 1 the bonus room inside the same tilemap.
+    if (pr32::gameplay::buildRoomGraph(level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER,
+                                       roomGraph) > 0) {
+        setRoomGraph(&roomGraph);
+    }
 
     // Sound profile is configuration; apply it before the first music play.
     {
@@ -179,37 +196,50 @@ void SuperPixelrootScene::cleanupStaticBodies() {
 }
 
 void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer& layer,
+                                          const pr32::gameplay::RoomData& room,
                                           bool excludeBlocks) {
-    const uint8_t* data = layer.data;
-    const int w = static_cast<int>(layer.width);
-    const int h = static_cast<int>(layer.height);
-    if (data == nullptr || w <= 0 || h <= 0) return;
+    const int layerW = static_cast<int>(layer.width);
+    const int layerH = static_cast<int>(layer.height);
+    const int colStart = static_cast<int>(room.originCol);
+    const int rowStart = static_cast<int>(room.originRow);
+    const int w = static_cast<int>(room.cols);
+    const int h = static_cast<int>(room.rows);
+    if (layer.data == nullptr || w <= 0 || h <= 0) return;
+    if (colStart < 0 || rowStart < 0 || colStart + w > layerW || rowStart + h > layerH) return;
 
+    // Each room builds bodies in its own local coordinates: the scene draws
+    // and simulates the bonus room with the rules layer's local coordinates.
     if (excludeBlocks) {
         const int count = w * h;
         if (count > static_cast<int>(sizeof(filterLayer))) return;
-        std::memcpy(filterLayer, data, static_cast<size_t>(count));
+        for (int y = 0; y < h; ++y) {
+            std::memcpy(&filterLayer[y * w],
+                        &layer.data[(rowStart + y) * layerW + colStart],
+                        static_cast<size_t>(w));
+        }
         for (int i = 0; i < world.blockCount; ++i) {
-            const int tx = world.blocks[i].tx;
-            const int ty = world.blocks[i].ty;
+            const int tx = world.blocks[i].tx - colStart;
+            const int ty = world.blocks[i].ty - rowStart;
             if (tx >= 0 && tx < w && ty >= 0 && ty < h) {
                 filterLayer[ty * w + tx] = 0;
             }
         }
-        data = filterLayer;
     }
 
     // Greedy horizontal run merging keeps the static body count small while
     // every solid cell still gets the exported SOLID behaviour.
     for (int y = 0; y < h; ++y) {
+        const uint8_t* row = excludeBlocks
+            ? &filterLayer[y * w]
+            : &layer.data[(rowStart + y) * layerW + colStart];
         int x = 0;
         while (x < w) {
-            if (data[y * w + x] == 0) {
+            if (row[x] == 0) {
                 ++x;
                 continue;
             }
             const int start = x;
-            while (x < w && data[y * w + x] != 0) ++x;
+            while (x < w && row[x] != 0) ++x;
             if (tileBodyCount >= kMaxTileBodies) return;
             auto* body = new pr32::physics::StaticActor(
                 pr32::math::toScalar(static_cast<float>(start * 16)),
@@ -254,12 +284,16 @@ void SuperPixelrootScene::syncBlockBodies() {
 void SuperPixelrootScene::rebuildForLevel() {
     builtRevision = world.levelRevision;
     cleanupStaticBodies();
-    if (world.level == rules::LevelId::Overworld) {
-        level_1_1::init();  // installs the overworld tilemap palette
-        buildTileBodies(level_1_1::behavior_layers[0], true);
+    const bool bonus = world.level == rules::LevelId::Bonus;
+    const auto& roomLayer = level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER;
+    const auto& layer = level_1_1::behavior_layers[0];
+    if (!bonus) {
+        buildTileBodies(layer, roomLayer.rooms[kOverworldRoomIndex], true);
     } else {
-        bonus_room::init();  // installs the bonus room palette
-        buildTileBodies(bonus_room::behavior_layers[0], false);
+        buildTileBodies(layer, roomLayer.rooms[kBonusRoomIndex], false);
+    }
+    if (roomGraph.roomCount() > 0) {
+        roomGraph.enterRoom(bonus ? kBonusRoomIndex : kOverworldRoomIndex, nullptr);
     }
     buildBlockBodies();
 }
@@ -414,7 +448,10 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     if (world.level == rules::LevelId::Overworld) {
         renderer.drawTileMap(level_1_1::background, 0, 0, pr32::graphics::LayerType::Static);
     } else {
-        renderer.drawTileMap(bonus_room::background, 0, 0, pr32::graphics::LayerType::Static);
+        // Bonus room shares the scene tilemap at its Room origin; the rules
+        // layer keeps local bonus coordinates, so the map shifts left.
+        renderer.drawTileMap(level_1_1::background, -bonusRoomOriginPx(), 0,
+                             pr32::graphics::LayerType::Static);
     }
     drawBlocksOverlay(renderer);
     drawEnemies(renderer);
