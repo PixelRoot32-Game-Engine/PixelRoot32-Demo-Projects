@@ -124,7 +124,7 @@ swaps red and white (sprite palette slot 1). The ground grass strip uses green
 shade `#3FA753` so it reads apart from the bright-green hills and bushes; the
 Koopa Troopa and spinning shell use a green dark `#2C6335` dome with green
 shade `#3FA753` scutes for the same reason. The overworld sky is a solid
-`#3E78E8` fill drawn by the scene behind the tilemap (`drawFilledRectangleW`,
+`#3568D8` fill drawn by the scene behind the tilemap (`drawFilledRectangleW`,
 outside the 15-colour palette), with white clouds and ink-black castle
 openings; the bonus room keeps its black background.
 
