@@ -1,0 +1,93 @@
+#include "rules/Levels.h"
+
+namespace superpixelroot::rules {
+
+namespace ld = level_data;
+
+// ---------------------------------------------------------------------------
+// World 1-1: room 0 overworld (211x15), room 1 bonus room (16x15, sub-room)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const RoomDef kRooms11[] = {
+    {RoomTheme::Overworld, 211, 15, ld::level_1_1::kRoomSolid0, false},
+    {RoomTheme::Underground, 16, 15, ld::level_1_1::kRoomSolid1, true},
+};
+
+const WarpDef kWarps11[] = {
+    // Overworld pipe at (57,9), 2 tiles wide: press Down -> drop into the
+    // bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 57, 9, 0, 1, WarpArrival::DropFromTop, 2, 0},
+    // Bonus room exit mouth at col 13, rows 11..12: walk right -> emerge on
+    // the overworld return pipe (cols 163..164, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding, 164, 11},
+};
+
+const LevelDef kLevel11 = {
+    "1-1",
+    kRooms11, 2,
+    0, 2, 13,
+    ld::level_1_1::kBlocks, ld::level_1_1::kBlockCount,
+    ld::level_1_1::kHiddenBlocks, ld::level_1_1::kHiddenBlocksCount,
+    ld::level_1_1::kEnemies, ld::level_1_1::kEnemyCount,
+    ld::level_1_1::kCoins, ld::level_1_1::kCoinCount,
+    ld::level_1_1::kPlatforms, ld::level_1_1::kPlatformCount,
+    ld::level_1_1::kTexts, ld::level_1_1::kTextCount,
+    kWarps11, 2,
+    0, 198, 2, 12, 202, 8,
+};
+
+// ---------------------------------------------------------------------------
+// World 1-2: 0 Start (16x15), 1 Underground (192x15), 2 Coin room (16x15,
+// sub-room), 3 End (35x15). Coordinates are room-local tiles.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms12[] = {
+    {RoomTheme::Overworld, 16, 15, ld::level_1_2::kRoomSolid0, false},
+    {RoomTheme::Underground, 192, 15, ld::level_1_2::kRoomSolid1, false},
+    {RoomTheme::Underground, 16, 15, ld::level_1_2::kRoomSolid2, true},
+    {RoomTheme::Overworld, 35, 15, ld::level_1_2::kRoomSolid3, false},
+};
+
+const WarpDef kWarps12[] = {
+    // Start: horizontal pipe A (cols 10..12, rows 11..12), mouth at col 10 ->
+    // drop into the underground at column 2.
+    {0, WarpTrigger::RightIntoMouth, 10, 11, 2, 1, WarpArrival::DropFromTop, 2, 0},
+    // Underground: pipe B (cols 103..104, top row 10) down -> coin room drop.
+    {1, WarpTrigger::DownOnPipe, 103, 10, 0, 2, WarpArrival::DropFromTop, 1, 0},
+    // Coin room: exit pipe (cols 13..15, rows 11..12), mouth at col 13 ->
+    // emerge on underground pipe C (cols 115..116, top row 11).
+    {2, WarpTrigger::RightIntoMouth, 13, 11, 2, 1, WarpArrival::EmergeStanding, 116, 11},
+    // Underground: pipe D mouth (cols 166..168, rows 8..9) -> emerge on the
+    // End room pipe D (cols 3..4, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 166, 8, 2, 3, WarpArrival::EmergeStanding, 4, 11},
+};
+
+const LevelDef kLevel12 = {
+    "1-2",
+    kRooms12, 4,
+    // Start room spawn: open ground between the decorative castle (cols 0..4)
+    // and pipe A (cols 10..12); col 2 is the castle doorway and is walled in.
+    0, 6, 13,
+    ld::level_1_2::kBlocks, ld::level_1_2::kBlockCount,
+    ld::level_1_2::kHiddenBlocks, ld::level_1_2::kHiddenBlocksCount,
+    ld::level_1_2::kEnemies, ld::level_1_2::kEnemyCount,
+    ld::level_1_2::kCoins, ld::level_1_2::kCoinCount,
+    ld::level_1_2::kPlatforms, ld::level_1_2::kPlatformCount,
+    ld::level_1_2::kTexts, ld::level_1_2::kTextCount,
+    kWarps12, 4,
+    3, 22, 2, 12, 26, 8,
+};
+
+}  // namespace
+
+const LevelDef& levelDef(LevelId id) {
+    return (id == LevelId::World12) ? kLevel12 : kLevel11;
+}
+
+LevelId nextLevel(LevelId id) {
+    return (id == LevelId::World11) ? LevelId::World12 : LevelId::World11;
+}
+
+}  // namespace superpixelroot::rules

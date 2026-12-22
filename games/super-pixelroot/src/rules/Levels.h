@@ -1,0 +1,84 @@
+#pragma once
+
+#include <cstdint>
+
+#include "assets/level_data.h"
+
+namespace superpixelroot::rules {
+
+/**
+ * @file Levels.h
+ * @brief Data-driven level definitions (engine-free).
+ *
+ * Every level is a list of rooms plus object tables and a warp table. The
+ * generated geometry/tables live in `src/assets/level_data.h`; the wiring
+ * (room themes, sub-room flags, warps, flagpole/castle, start) lives in
+ * `Levels.cpp`. Adding a level means adding its generated namespace and one
+ * `LevelDef` entry here.
+ */
+
+enum class LevelId : uint8_t { World11 = 0, World12 = 1, Count = 2 };
+
+enum class RoomTheme : uint8_t { Overworld = 0, Underground = 1 };
+
+enum class MusicCue : uint8_t { None, Stop, Overworld, Underground, Clear, Death, GameOver };
+
+struct RoomDef {
+    RoomTheme theme;
+    uint16_t width, height;      ///< tiles
+    const uint8_t* solid;        ///< width * height, 1 = solid tile
+    bool subRoom;                ///< bonus / coin room: saves the main-room state, fixed camera
+};
+
+enum class WarpTrigger : uint8_t {
+    DownOnPipe = 0,       ///< stand on the top of a 2-tile vertical pipe and press Down
+    RightIntoMouth = 1,   ///< walk right into a horizontal pipe mouth rect
+};
+
+enum class WarpArrival : uint8_t {
+    DropFromTop = 0,      ///< fall in from above the screen at column `toX`
+    EmergeStanding = 1,   ///< appear standing on top of a pipe centred on tile `toX`
+};
+
+struct WarpDef {
+    uint8_t fromRoom;
+    WarpTrigger trigger;
+    uint8_t x;            ///< pipe left tile (DownOnPipe) or mouth left tile (RightIntoMouth)
+    uint8_t topY;         ///< pipe top row / mouth top row
+    uint8_t rows;         ///< mouth height in tiles (RightIntoMouth); 0 for pipes
+    uint8_t toRoom;
+    WarpArrival arrival;
+    uint8_t toX;          ///< drop column (DropFromTop) or pipe centre tile (EmergeStanding)
+    uint8_t toFeetY;      ///< feet tile row (EmergeStanding)
+};
+
+struct LevelDef {
+    const char* label;                          ///< HUD label, e.g. "1-1"
+    const RoomDef* rooms;
+    int roomCount;
+    uint8_t startRoom;
+    uint8_t startTileX;
+    uint8_t startFeetY;
+    const level_data::BlockDef* blocks;
+    int blockCount;
+    const level_data::CellDef* hiddenBlocks;
+    int hiddenBlockCount;
+    const level_data::EnemyDef* enemies;
+    int enemyCount;
+    const level_data::CoinDef* coins;
+    int coinCount;
+    const level_data::PlatformDef* platforms;
+    int platformCount;
+    const level_data::TextDef* texts;
+    int textCount;
+    const WarpDef* warps;
+    int warpCount;
+    int flagRoom;                               ///< -1 when the level has no flagpole
+    int flagpoleX, flagpoleTopY, flagpoleBaseY;
+    int castleX, castleY;
+};
+
+const LevelDef& levelDef(LevelId id);
+LevelId nextLevel(LevelId id);
+
+}  // namespace superpixelroot::rules

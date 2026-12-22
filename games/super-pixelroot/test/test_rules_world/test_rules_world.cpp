@@ -60,15 +60,16 @@ void test_new_game_state(void) {
     TEST_ASSERT_EQUAL_UINT8(3, w.lives);
     TEST_ASSERT_EQUAL_UINT32(0, w.score);
     TEST_ASSERT_EQUAL_UINT16(400, w.timeLeft);
-    TEST_ASSERT_TRUE(w.level == LevelId::Overworld);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 34.0f, w.player.x);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f,
-                             static_cast<float>(superpixelroot::level_data::kGroundY),
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
                              w.player.y + static_cast<float>(w.player.height));
     TEST_ASSERT_EQUAL_INT(44, w.blockCount);      // 13 ? + 30 bricks + hidden 1-Up
+    TEST_ASSERT_EQUAL_INT(1, w.def().hiddenBlockCount);
     TEST_ASSERT_EQUAL_INT(15, w.enemyCount);      // 14 Goombas + 1 Koopa
-    TEST_ASSERT_EQUAL_INT(19, w.bonusCoinCount);
+    TEST_ASSERT_EQUAL_INT(19, w.coinCount);       // bonus room coins
     TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
 }
 
@@ -363,18 +364,19 @@ void test_pipe_warp_to_bonus_and_back(void) {
     TEST_ASSERT_TRUE(hasSfx(w, Sfx::Pipe));
 
     stepN(w, World::kPipeTicks);
-    TEST_ASSERT_TRUE(w.level == LevelId::Bonus);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);           // bonus room
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
     TEST_ASSERT_TRUE(w.levelRevision != rev0);
     TEST_ASSERT_TRUE(w.musicCue == MusicCue::Underground);
-    TEST_ASSERT_EQUAL_INT(19, w.bonusCoinCount);
+    TEST_ASSERT_EQUAL_INT(19, w.coinCount);
 
     // Collect a bonus coin.
-    const Coin& c = w.bonusCoins[0];
+    const Coin& c = w.coins[0];
     w.teleportPlayerFeet(static_cast<float>(c.tx) * 16.0f, 13.0f * 16.0f);
     w.player.y = static_cast<float>(c.ty) * 16.0f + 2.0f;
     w.debugStep(InputState{});
-    TEST_ASSERT_TRUE(w.bonusCoins[0].collected);
+    TEST_ASSERT_TRUE(w.coins[0].collected);
     TEST_ASSERT_EQUAL_UINT16(1, w.coinsCollected);
 
     // Walk right into the exit pipe mouth (col 13, rows 11-12).
@@ -389,7 +391,8 @@ void test_pipe_warp_to_bonus_and_back(void) {
     TEST_ASSERT_TRUE(w.phase == Phase::PipeWarp);
 
     stepN(w, World::kPipeTicks);
-    TEST_ASSERT_TRUE(w.level == LevelId::Overworld);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);           // back in the overworld
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
     TEST_ASSERT_TRUE(w.levelRevision != rev1);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
@@ -429,13 +432,16 @@ void test_flagpole_slide_walk_and_clear_bonus(void) {
     TEST_ASSERT_EQUAL_UINT16(0, w.timeLeft);
     TEST_ASSERT_EQUAL_UINT32(400 + 400u * 50u, w.score);
 
-    // Start begins a fresh game after a clear.
+    // Start advances to the next level (World 1-2) keeping the run state.
     InputState start;
     start.start = true;
     w.debugStep(start);
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
-    TEST_ASSERT_EQUAL_UINT32(0, w.score);
+    TEST_ASSERT_TRUE(w.level == LevelId::World12);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_UINT32(400 + 400u * 50u, w.score);
     TEST_ASSERT_EQUAL_UINT8(3, w.lives);
+    TEST_ASSERT_EQUAL_UINT16(400, w.timeLeft);
 }
 
 void test_level_timer_counts_down(void) {
@@ -478,6 +484,304 @@ void test_goomba_patrols_and_reverses_on_wall(void) {
     TEST_ASSERT_TRUE(g.x <= 28.0f * 16.0f - 14.0f + 0.01f);
 }
 
+void test_world12_start_pipe_a_to_underground(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World12);
+    TEST_ASSERT_TRUE(w.level == LevelId::World12);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("1-2", w.def().label);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Overworld);
+    TEST_ASSERT_EQUAL_INT(0, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(0, w.enemyCount);
+    TEST_ASSERT_EQUAL_INT(33, w.coinCount);       // 17 underground + 16 coin room
+    // Spawn is on the open ground between the decorative castle and pipe A
+    // (col 2 is the castle doorway and is walled in on both sides).
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f + 2.0f, w.player.x);
+    TEST_ASSERT_FALSE(w.isCellSolid(6, 12));
+    TEST_ASSERT_FALSE(w.isCellSolid(6, 11));
+    TEST_ASSERT_FALSE(w.isCellSolid(7, 12));      // free to the right
+    TEST_ASSERT_FALSE(w.isCellSolid(7, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(6, 13));
+
+    // Walk into the horizontal pipe A mouth (col 10, rows 11..12). The rules
+    // layer is engine-free (debugStep does not integrate position), so place
+    // the player at the mouth; the engine-driven path is covered by the bench
+    // `walk --level 1-2` check.
+    const uint8_t rev0 = w.levelRevision;
+    w.player.x = 10.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f;
+    w.teleportPlayerFeet(w.player.x, 13.0f * 16.0f);
+    w.player.onGround = true;
+    InputState right;
+    right.right = true;
+    w.debugStep(right);
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeWarp);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Pipe));
+
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);           // underground
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Underground);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Underground);
+    TEST_ASSERT_TRUE(w.levelRevision != rev0);
+    TEST_ASSERT_EQUAL_INT(230, w.blockCount);     // 5 ? + 225 bricks
+    TEST_ASSERT_EQUAL_INT(19, w.enemyCount);
+    TEST_ASSERT_TRUE(w.platformCount == 4);
+    TEST_ASSERT_TRUE(w.player.y < 0.0f);          // falling in from the ceiling gap
+}
+
+void test_world12_pipe_b_coin_room_and_pipe_c_back(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);
+    TEST_ASSERT_EQUAL_INT(230, w.blockCount);
+
+    // Collect one underground coin first: it must survive the coin room trip.
+    int underCoin = -1;
+    for (int i = 0; i < w.coinCount; ++i) {
+        if (w.coins[i].room == 1) { underCoin = i; break; }
+    }
+    TEST_ASSERT_TRUE(underCoin >= 0);
+    Coin& uc = w.coins[underCoin];
+    w.teleportPlayerFeet(static_cast<float>(uc.tx) * 16.0f,
+                         static_cast<float>(uc.ty) * 16.0f + 16.0f);
+    w.player.y = static_cast<float>(uc.ty) * 16.0f;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(uc.collected);
+    TEST_ASSERT_EQUAL_UINT16(1, w.coinsCollected);
+
+    // Stand on pipe B (cols 103..104, local top row 10) and press Down.
+    const uint8_t rev0 = w.levelRevision;
+    w.teleportPlayerFeet(104.0f * 16.0f - static_cast<float>(w.player.width) * 0.5f,
+                         10.0f * 16.0f);
+    w.player.onGround = true;
+    InputState down;
+    down.down = true;
+    w.debugStep(down);
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeDown);
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(2, w.room);           // coin room (sub-room)
+    TEST_ASSERT_TRUE(w.inSubRoom());
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Underground);
+    TEST_ASSERT_TRUE(w.levelRevision != rev0);
+    TEST_ASSERT_EQUAL_INT(0, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(0, w.enemyCount);
+
+    // Collect one coin-room coin (room 2, local (4,8)).
+    int roomCoin = -1;
+    for (int i = 0; i < w.coinCount; ++i) {
+        if (w.coins[i].room == 2) { roomCoin = i; break; }
+    }
+    TEST_ASSERT_TRUE(roomCoin >= 0);
+    Coin& rc = w.coins[roomCoin];
+    w.teleportPlayerFeet(static_cast<float>(rc.tx) * 16.0f,
+                         static_cast<float>(rc.ty) * 16.0f + 16.0f);
+    w.player.y = static_cast<float>(rc.ty) * 16.0f;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(rc.collected);
+
+    // Walk right into the coin room exit mouth (local col 13, rows 11..12).
+    const uint8_t rev1 = w.levelRevision;
+    w.player.x = 13.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f;
+    w.teleportPlayerFeet(w.player.x, 13.0f * 16.0f);
+    w.player.onGround = true;
+    InputState right;
+    right.right = true;
+    w.debugStep(right);
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeWarp);
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);           // back in the underground
+    TEST_ASSERT_TRUE(w.levelRevision != rev1);
+    TEST_ASSERT_EQUAL_INT(230, w.blockCount);     // underground blocks restored
+    TEST_ASSERT_TRUE(w.coins[underCoin].collected);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 116.0f * 16.0f,
+                             w.player.x + static_cast<float>(w.player.width) * 0.5f);
+}
+
+void test_world12_pipe_d_to_end_flagpole_and_new_game(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);
+
+    // Walk right into pipe D mouth (cols 166..168, local rows 8..9) while
+    // standing on the brick platform (local row 10 top = y 160).
+    w.player.x = 166.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f;
+    w.teleportPlayerFeet(w.player.x, 10.0f * 16.0f);
+    w.player.onGround = true;
+    InputState right;
+    right.right = true;
+    w.debugStep(right);
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeWarp);
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(3, w.room);           // End overworld
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Overworld);
+    TEST_ASSERT_EQUAL_INT(0, w.blockCount);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.0f * 16.0f,
+                             w.player.x + static_cast<float>(w.player.width) * 0.5f);
+
+    // Flagpole at local col 22 (poleX = 22*16 + 8).
+    w.player.x = 22.0f * 16.0f + 8.0f - static_cast<float>(w.player.width);
+    w.player.y = 150.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::FlagSlide);
+
+    int guard = 0;
+    while (w.phase != Phase::LevelComplete && guard++ < 1200) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+
+    // Start after the last level begins a fresh game on 1-1.
+    InputState start;
+    start.start = true;
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_EQUAL_UINT32(0, w.score);
+    TEST_ASSERT_EQUAL_UINT8(3, w.lives);
+}
+
+void test_world12_moving_platforms_move_and_carry(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_INT(4, w.platformCount);
+    // Platform 0: cols 139..142, starts row 7 (y=112), moves down 0.5 px/tick.
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 139.0f * 16.0f, w.platforms[0].x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 7.0f * 16.0f, w.platforms[0].y);
+    TEST_ASSERT_EQUAL_INT(64, w.platforms[0].w);
+    TEST_ASSERT_TRUE(w.platforms[0].dir > 0);
+    // Platform 1 starts at row 13 (y=208, bottom) and wraps to row 1 (y=16).
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f, w.platforms[1].y);
+    // Platform 2 starts at row 1 (y=16) and moves up, wrapping to row 13.
+    TEST_ASSERT_TRUE(w.platforms[2].dir < 0);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f * 16.0f, w.platforms[2].y);
+
+    // First tick: platform 1 (at the bottom) wraps to the top and does not
+    // carry; platform 2 (at the top, moving up) wraps to the bottom.
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f * 16.0f, w.platforms[1].y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f, w.platforms[2].y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 7.0f * 16.0f + 0.5f, w.platforms[0].y);
+
+    // Rules-only riding: standing on platform 0 carries the player down.
+    const float top = w.platforms[0].y;
+    w.teleportPlayerFeet(w.platforms[0].x + 32.0f, top);
+    w.player.onGround = true;
+    stepN(w, 4);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, top + 2.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, top + 2.0f, w.platforms[0].y);
+
+    // An airborne player is not carried.
+    w.teleportPlayerFeet(w.platforms[0].x + 32.0f, w.platforms[0].y);
+    w.player.onGround = false;
+    const float before = w.player.y;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, before, w.player.y);
+}
+
+void test_world12_brick_break_marks_revision(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    int bi = -1;
+    for (int i = 0; i < w.blockCount; ++i) {
+        if (w.blocks[i].kind == BlockKind::Brick) { bi = i; break; }
+    }
+    TEST_ASSERT_TRUE(bi >= 0);
+    const uint8_t rev0 = w.blockRevision;
+    const int tx = w.blocks[bi].tx;
+    const int ty = w.blocks[bi].ty;
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.bumpBlockAt(tx, ty);
+    TEST_ASSERT_TRUE(w.blocks[bi].state == BlockState::Broken);
+    TEST_ASSERT_TRUE(w.blockRevision != rev0);
+    TEST_ASSERT_FALSE(w.isCellSolid(tx, ty));
+
+    // The middle ? block of the 5-block row is the power-up.
+    const int qi = w.findBlock(12, 9);
+    TEST_ASSERT_TRUE(qi >= 0);
+    TEST_ASSERT_TRUE(w.blocks[qi].kind == BlockKind::QuestionPower);
+    const int ci = w.findBlock(10, 9);
+    TEST_ASSERT_TRUE(ci >= 0);
+    TEST_ASSERT_TRUE(w.blocks[ci].kind == BlockKind::QuestionCoin);
+}
+
+void test_level_spawns_are_clear(void) {
+    // Regression guard (World 1-2 spawned inside the castle doorway at col 2,
+    // walled in on both sides): every level's start spawn must have a free
+    // body column for small and big hero, free cells to the right, and solid
+    // ground under the feet. (Walking from the spawn is an engine-driven path
+    // covered by the bench `walk --level 1-2` / `walk --level 1-1` runs.)
+    const LevelId levels[] = {LevelId::World11, LevelId::World12};
+    for (LevelId id : levels) {
+        World w;
+        w.debugStartInLevel(id);
+        const auto& d = w.def();
+        TEST_ASSERT_FALSE(w.isCellSolid(d.startTileX, d.startFeetY - 1));
+        TEST_ASSERT_FALSE(w.isCellSolid(d.startTileX, d.startFeetY - 2));
+        TEST_ASSERT_FALSE(w.isCellSolid(d.startTileX + 1, d.startFeetY - 1));
+        TEST_ASSERT_FALSE(w.isCellSolid(d.startTileX + 1, d.startFeetY - 2));
+        TEST_ASSERT_TRUE(w.isCellSolid(d.startTileX, d.startFeetY));
+    }
+}
+
+void test_big_crouch_slide_under_low_ceiling(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    // Cols 54..55 have a brick overhang at row 11 (row 12 free, row 13 ground).
+    TEST_ASSERT_TRUE(w.isCellSolid(54, 11));
+    TEST_ASSERT_FALSE(w.isCellSolid(54, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(54, 13));
+
+    // Big hero crouched under the overhang cannot stand up when Down is
+    // released: stays 16 px tall with the feet planted.
+    w.player.big = true;
+    w.player.crouching = true;
+    w.player.height = kPlayerCrouchHeight;
+    w.player.x = 54.0f * 16.0f + 2.0f;
+    w.teleportPlayerFeet(w.player.x, 13.0f * 16.0f);
+    w.player.onGround = true;
+    TEST_ASSERT_FALSE(w.canStandTall());
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.player.crouching);
+    TEST_ASSERT_EQUAL_INT(kPlayerCrouchHeight, w.player.height);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+
+    // Once the body clears the overhang (col 56) he stands up again.
+    w.player.x = 56.0f * 16.0f + 2.0f;
+    w.player.height = kPlayerCrouchHeight;
+    w.player.crouching = true;
+    w.teleportPlayerFeet(w.player.x, 13.0f * 16.0f);
+    w.player.onGround = true;
+    TEST_ASSERT_TRUE(w.canStandTall());
+    w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(w.player.crouching);
+    TEST_ASSERT_EQUAL_INT(kPlayerBigHeight, w.player.height);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+
+    // In the open, holding Down crouches the big hero to the 16 px hitbox.
+    // (Col 44 has no enemy nearby: cols 48/50 hold Goombas.)
+    w.player.x = 44.0f * 16.0f + 2.0f;
+    w.player.height = kPlayerBigHeight;
+    w.player.crouching = false;
+    w.teleportPlayerFeet(w.player.x, 13.0f * 16.0f);
+    w.player.onGround = true;
+    InputState down;
+    down.down = true;
+    w.debugStep(down);
+    TEST_ASSERT_TRUE(w.player.crouching);
+    TEST_ASSERT_EQUAL_INT(kPlayerCrouchHeight, w.player.height);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -497,5 +801,12 @@ int main(int, char**) {
     RUN_TEST(test_level_timer_counts_down);
     RUN_TEST(test_enemy_activates_as_camera_approaches);
     RUN_TEST(test_goomba_patrols_and_reverses_on_wall);
+    RUN_TEST(test_world12_start_pipe_a_to_underground);
+    RUN_TEST(test_world12_pipe_b_coin_room_and_pipe_c_back);
+    RUN_TEST(test_world12_pipe_d_to_end_flagpole_and_new_game);
+    RUN_TEST(test_world12_moving_platforms_move_and_carry);
+    RUN_TEST(test_world12_brick_break_marks_revision);
+    RUN_TEST(test_level_spawns_are_clear);
+    RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();
 }

@@ -2,17 +2,18 @@
 
 #include <cstdint>
 
+#include "rules/Levels.h"
 #include "rules/SmbPhysics.h"
 
 namespace superpixelroot::rules {
 
 /**
  * @file World.h
- * @brief Engine-free Super Mario Bros. World 1-1 simulation.
+ * @brief Engine-free Super Mario Bros. simulation (World 1-1 and World 1-2).
  *
  * `World` owns every game decision: SMB motion numbers (via SmbPhysics), blocks,
  * power-ups, enemies, shells, fireballs, coins, scoring, progress, pipe warps,
- * flagpole clear sequence, death/lives and the camera.
+ * moving platforms, flagpole clear sequence, death/lives and the camera.
  *
  * The scene adapter runs one `World` tick per 60 Hz step. While the player is
  * controllable the adapter moves the engine `KinematicActor` with the velocity
@@ -20,9 +21,11 @@ namespace superpixelroot::rules {
  * built from the exported tilemap behavior layer) and reports the resolved
  * position and contacts through `afterPlayerMove()`. All other phases move the
  * player inside `endTick()` and the adapter mirrors the position.
+ *
+ * Levels are data (see `rules/Levels.h`): `level` selects the `LevelDef` and
+ * `room` selects one of its rooms. Rooms flagged `subRoom` (bonus / coin
+ * rooms) save and restore the main room's blocks, enemies and camera.
  */
-
-enum class LevelId : uint8_t { Overworld = 0, Bonus = 1 };
 
 enum class Phase : uint8_t {
     Playing = 0,
@@ -44,8 +47,6 @@ enum class Sfx : uint8_t {
     PowerupAppear, PowerupPickup, Fireball, Pipe, OneUp, Flagpole,
     Death, Pause, Firework,
 };
-
-enum class MusicCue : uint8_t { None, Stop, Overworld, Underground, Clear, Death, GameOver };
 
 struct InputState {
     bool left = false;
@@ -90,6 +91,7 @@ struct Block {
 };
 
 struct Coin {
+    uint8_t room = 0;
     uint8_t tx = 0;
     uint8_t ty = 0;
     bool collected = false;
@@ -107,6 +109,7 @@ struct Enemy {
     uint32_t animTicks = 0;
     uint8_t timer = 0;
     uint8_t spawnX = 0, spawnFeetRow = 13;
+    uint8_t spawnRoom = 0;
     bool spawned = false;
 };
 
@@ -143,16 +146,30 @@ struct Debris {
     uint8_t timer = 0;
 };
 
+/// A vertically moving platform (room-local pixel coordinates).
+struct Platform {
+    float x = 0.0f;
+    float y = 0.0f;
+    int w = 64;
+    int h = 16;
+    float minY = 0.0f;
+    float maxY = 0.0f;
+    int8_t dir = 1;      ///< +1 down, -1 up
+    float speed = 0.5f;  ///< px / frame
+    bool wrapped = false; ///< wrapped to the other end this tick (do not carry)
+};
+
 class World {
 public:
-    static constexpr int kMaxBlocks = 48;
-    static constexpr int kMaxCoins = 32;
+    static constexpr int kMaxBlocks = 320;
+    static constexpr int kMaxCoins = 48;
     static constexpr int kMaxEnemies = 24;
     static constexpr int kMaxItems = 8;
     static constexpr int kMaxFireballs = 4;
     static constexpr int kMaxPopups = 32;
     static constexpr int kMaxDebris = 32;
     static constexpr int kMaxSfxEvents = 12;
+    static constexpr int kMaxPlatforms = 4;
 
     static constexpr uint16_t kInitialTime = 400;
     static constexpr uint8_t kTimeUnitTicks = 24;
@@ -166,15 +183,16 @@ public:
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
-    LevelId level = LevelId::Overworld;
+    LevelId level = LevelId::World11;
+    uint8_t room = 0;
     Phase phase = Phase::Playing;
     PlayerState player;
 
     Block blocks[kMaxBlocks];
     int blockCount = 0;
 
-    Coin bonusCoins[kMaxCoins];
-    int bonusCoinCount = 0;
+    Coin coins[kMaxCoins];
+    int coinCount = 0;
 
     Enemy enemies[kMaxEnemies];
     int enemyCount = 0;
@@ -184,6 +202,9 @@ public:
     Popup popups[kMaxPopups];
     Debris debris[kMaxDebris];
 
+    Platform platforms[kMaxPlatforms];
+    int platformCount = 0;
+
     uint32_t score = 0;
     uint16_t coinsCollected = 0;
     uint8_t lives = 3;
@@ -191,10 +212,13 @@ public:
     float cameraX = 0.0f;
     uint8_t stompChain = 0;
     uint8_t phaseTimer = 0;
+    /// Bumps on every level/room change; the scene rebuilds visuals and bodies.
     uint8_t levelRevision = 0;
+    /// Bumps when a brick breaks; the scene rebuilds the room's tile bodies.
+    uint8_t blockRevision = 0;
 
     // --- Lifecycle --------------------------------------------------------
-    /// Starts a new game: 3 lives, score 0, small player, overworld start.
+    /// Starts a new game: 3 lives, score 0, small player, level 1-1 start.
     void newGame();
 
     /// One 60 Hz tick, engine-driven player variant:
@@ -206,6 +230,12 @@ public:
 
     /// True while the adapter should move the engine KinematicActor this tick.
     bool isEngineDriven() const { return phase == Phase::Playing; }
+
+    // --- Level queries ----------------------------------------------------
+    const LevelDef& def() const { return levelDef(level); }
+    const RoomDef& roomDef() const { return def().rooms[room]; }
+    RoomTheme roomTheme() const { return roomDef().theme; }
+    bool inSubRoom() const { return roomDef().subRoom; }
 
     // --- Events emitted during a tick ------------------------------------
     Sfx sfxEvents[kMaxSfxEvents];
@@ -220,24 +250,32 @@ public:
 
     // --- Queries ----------------------------------------------------------
     /// True when the rules layer considers (tx, ty) a solid tile in the
-    /// active level (interactive blocks, broken bricks and the hidden block
+    /// active room (interactive blocks, broken bricks and the hidden block
     /// included).
     bool isCellSolid(int tx, int ty) const;
+
+    /// True when the player's current column has room to stand at full height
+    /// (a big hero crouched under a one-tile ceiling cannot stand up yet).
+    bool canStandTall() const;
 
     /// Finds the interactive block at a tile cell, or -1.
     int findBlock(int tx, int ty) const;
 
-    /// Size of the active level in tiles.
+    /// Size of the active room in tiles.
     int mapWidth() const { return mapW_; }
     int mapHeight() const { return mapH_; }
 
     /// Interactive block hit from below (also used by host tests).
     void bumpBlockAt(int tx, int ty);
 
-    // --- Host-test helpers -------------------------------------------------
+    // --- Host-test / tool helpers -----------------------------------------
     void teleportPlayerFeet(float x, float feetY);
     /// Resets the game and starts directly in the bonus room (tools/tests).
-    void debugStartInBonusRoom();
+    void debugStartInBonusRoom() { debugStartInRoom(LevelId::World11, 1); }
+    /// Resets the game and starts directly at a level's start room.
+    void debugStartInLevel(LevelId id);
+    /// Resets the game and starts directly in a room (arrival from its warp).
+    void debugStartInRoom(LevelId id, uint8_t roomIndex);
     void hurtPlayerForTest() { hurtPlayer(); }
     void forcePhase(Phase p) { phase = p; }
     /// Runs a rules-only tick with no external collider (host tests drive the
@@ -248,8 +286,6 @@ private:
     const uint8_t* baseSolid_ = nullptr;
     int mapW_ = 0;
     int mapH_ = 0;
-    int baseW_ = 0;
-    int baseH_ = 0;
 
     InputState input_;
     bool prevJump_ = false;
@@ -258,22 +294,28 @@ private:
     bool ceilingHit_ = false;
     bool growToFire_ = false;
     bool flagGrabbed_ = false;
+    bool engineMovedPlayer_ = false;  ///< afterPlayerMove ran this tick
     uint8_t timeTick_ = 0;
+    uint8_t pendingWarp_ = 0xFF;
 
-    // Overworld state preserved while inside the bonus room.
+    // Main-room state preserved while inside a sub-room.
     Block savedBlocks_[kMaxBlocks];
     Enemy savedEnemies_[kMaxEnemies];
     int savedBlockCount_ = 0;
     int savedEnemyCount_ = 0;
     float savedCameraX_ = 0.0f;
+    uint8_t savedRoom_ = 0;
 
     // --- Setup ------------------------------------------------------------
-    void enterOverworldStart(bool resetBonusCoins);
-    void enterBonusRoom();
-    void returnToOverworld();
-    void buildBlocks();
-    void buildEnemies();
-    void restoreOverworldState();
+    void startLevel(LevelId id, bool keepPlayerPower);
+    void advanceLevel();
+    void enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint8_t toFeetY);
+    void applyWarp(const WarpDef& warp);
+    void buildBlocks(uint8_t roomIndex);
+    void buildEnemies(uint8_t roomIndex);
+    void loadRoomObjects(uint8_t roomIndex);
+    void initCoins();
+    void initPlatforms();
 
     // --- Tick pieces ------------------------------------------------------
     void emitSfx(Sfx s);
@@ -288,14 +330,15 @@ private:
 
     void handleCeilingBump();
     void handleFlagpole();
-    void handlePipes();
-    void handleBonusExit();
+    void handleWarps();
+    void stepPlatforms();
+    void applyPlatformCarry();
 
     void stepEnemies();
     void stepItems();
     void stepFireballs();
     void stepPlayerEnemyInteractions();
-    void stepBonusCoins();
+    void stepCoins();
     void stepTimers();
     void updateCamera();
 

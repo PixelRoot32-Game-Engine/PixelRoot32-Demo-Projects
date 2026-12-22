@@ -27,18 +27,6 @@ constexpr int kKoopaW = 14;
 constexpr int kKoopaH = 24;
 constexpr int kShellH = 14;
 
-// Overworld pipe that warps down into the bonus room (tile 57, top row 9).
-constexpr float kBonusPipeLeft = 57.0f * 16.0f;
-constexpr float kBonusPipeRight = 59.0f * 16.0f;
-constexpr float kBonusPipeTop = 9.0f * 16.0f;
-// Bonus room exit pipe mouth (left edge of the pipe at col 13, rows 11..12).
-constexpr float kBonusExitX = 13.0f * 16.0f;
-constexpr float kBonusExitTop = 11.0f * 16.0f;
-// Overworld pipe that returns the player (tile 163, top row 11).
-constexpr float kReturnPipeCenterX = 164.0f * 16.0f;
-constexpr float kReturnPipeTop = 11.0f * 16.0f;
-
-constexpr int kWorldPixelsW = 211 * 16;
 // 240x240 canvas: the camera viewport is 240 px wide. The anchor keeps the
 // player 16 px left of screen center, as on the NES (128 - 16 = 112 there).
 constexpr int kScreenW = 240;
@@ -55,50 +43,57 @@ bool aabb(float ax, float ay, int aw, int ah, float bx, float by, int bw, int bh
 // Setup
 // ---------------------------------------------------------------------------
 
-void World::buildBlocks() {
+void World::buildBlocks(uint8_t roomIndex) {
     blockCount = 0;
-    for (const auto& q : level_data::kQuestionBlocks) {
-        if (blockCount >= kMaxBlocks) break;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.blockCount && blockCount < kMaxBlocks; ++i) {
+        const level_data::BlockDef& bd = d.blocks[i];
+        if (bd.room != roomIndex) continue;
         Block b;
-        b.kind = (q.kind == 1) ? BlockKind::QuestionPower : BlockKind::QuestionCoin;
-        b.state = BlockState::Active;
-        b.tx = q.x;
-        b.ty = q.y;
-        blocks[blockCount++] = b;
-    }
-    for (const auto& br : level_data::kBricks) {
-        if (blockCount >= kMaxBlocks) break;
-        Block b;
-        if (br.kind == 2) {
-            b.kind = BlockKind::TenCoinBrick;
-            b.coinsLeft = 10;
-        } else {
-            b.kind = BlockKind::Brick;
+        switch (bd.kind) {
+            case level_data::kBlockQuestionPower:
+                b.kind = BlockKind::QuestionPower;
+                break;
+            case level_data::kBlockBrick:
+                b.kind = BlockKind::Brick;
+                break;
+            case level_data::kBlockTenCoins:
+                b.kind = BlockKind::TenCoinBrick;
+                b.coinsLeft = 10;
+                break;
+            default:
+                b.kind = BlockKind::QuestionCoin;
+                break;
         }
         b.state = BlockState::Active;
-        b.tx = br.x;
-        b.ty = br.y;
+        b.tx = bd.x;
+        b.ty = bd.y;
         blocks[blockCount++] = b;
     }
-    if (blockCount < kMaxBlocks) {
+    for (int i = 0; i < d.hiddenBlockCount && blockCount < kMaxBlocks; ++i) {
+        const level_data::CellDef& hd = d.hiddenBlocks[i];
+        if (hd.room != roomIndex) continue;
         Block h;
         h.kind = BlockKind::HiddenOneUp;
         h.state = BlockState::Active;
-        h.tx = level_data::kHiddenOneUp.x;
-        h.ty = level_data::kHiddenOneUp.y;
+        h.tx = hd.x;
+        h.ty = hd.y;
         blocks[blockCount++] = h;
     }
 }
 
-void World::buildEnemies() {
+void World::buildEnemies(uint8_t roomIndex) {
     enemyCount = 0;
-    for (const auto& ed : level_data::kEnemies) {
-        if (enemyCount >= kMaxEnemies) break;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.enemyCount && enemyCount < kMaxEnemies; ++i) {
+        const level_data::EnemyDef& ed = d.enemies[i];
+        if (ed.room != roomIndex) continue;
         Enemy e;
         e.type = (ed.type == 1) ? EnemyType::Koopa : EnemyType::Goomba;
         e.state = EnemyState::Inactive;
         e.spawnX = ed.x;
         e.spawnFeetRow = ed.y;
+        e.spawnRoom = ed.room;
         e.spawned = false;
         e.dir = -1;
         e.w = kGoombaW;
@@ -112,151 +107,163 @@ void World::buildEnemies() {
     }
 }
 
-void World::enterOverworldStart(bool resetBonusCoins) {
-    level = LevelId::Overworld;
-    ++levelRevision;
-
-    baseSolid_ = level_data::kWorldSolid;
-    mapW_ = level_data::kWorldWidth;
-    mapH_ = level_data::kWorldHeight;
-    baseW_ = mapW_;
-    baseH_ = mapH_;
-
-    buildBlocks();
-    buildEnemies();
-
-    for (auto& it : items) it = Item{};
-    for (auto& f : fireballs) f = Fireball{};
-    for (auto& p : popups) p = Popup{};
-    for (auto& d : debris) d = Debris{};
-
-    if (resetBonusCoins || bonusCoinCount == 0) {
-        bonusCoinCount = level_data::kBonusCoinCount;
-        if (bonusCoinCount > kMaxCoins) bonusCoinCount = kMaxCoins;
-        for (int i = 0; i < bonusCoinCount; ++i) {
-            bonusCoins[i].tx = level_data::kBonusCoins[i].x;
-            bonusCoins[i].ty = level_data::kBonusCoins[i].y;
-            bonusCoins[i].collected = false;
-        }
+void World::initCoins() {
+    coinCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.coinCount && coinCount < kMaxCoins; ++i) {
+        Coin c;
+        c.room = d.coins[i].room;
+        c.tx = d.coins[i].x;
+        c.ty = d.coins[i].y;
+        c.collected = false;
+        coins[coinCount++] = c;
     }
-
-    cameraX = 0.0f;
-    savedCameraX_ = 0.0f;
-    stompChain = 0;
-    flagGrabbed_ = false;
-    ceilingHit_ = false;
-    timeTick_ = 0;
-
-    player.width = kPlayerWidth;
-    player.height = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
-    player.x = static_cast<float>(level_data::kStartTileX) * 16.0f + 2.0f;
-    player.y = static_cast<float>(level_data::kStartFeetY) - static_cast<float>(player.height);
-    player.vx = 0.0f;
-    player.vy = 0.0f;
-    player.onGround = false;
-    player.crouching = false;
-    player.skidding = false;
-    player.facingRight = true;
-    player.invulnerable = false;
-    player.invulnTimer = 0;
-    player.visible = true;
-    player.animTicks = 0;
-
-    phase = Phase::Playing;
-    phaseTimer = 0;
 }
 
-void World::newGame() {
-    lives = 3;
-    score = 0;
-    coinsCollected = 0;
-    timeLeft = kInitialTime;
-    player = PlayerState{};
-    prevJump_ = false;
-    prevRun_ = false;
-    prevStart_ = false;
-    for (auto& it : items) it = Item{};
-    for (auto& f : fireballs) f = Fireball{};
-    for (auto& p : popups) p = Popup{};
-    for (auto& d : debris) d = Debris{};
-    enterOverworldStart(true);
-    musicCue = MusicCue::Overworld;
+void World::initPlatforms() {
+    platformCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.platformCount && platformCount < kMaxPlatforms; ++i) {
+        const level_data::PlatformDef& pd = d.platforms[i];
+        if (pd.room != room) continue;
+        Platform p;
+        p.x = static_cast<float>(pd.x) * 16.0f;
+        p.y = static_cast<float>(pd.startRow) * 16.0f;
+        p.w = static_cast<int>(pd.widthTiles) * 16;
+        p.h = 16;
+        p.minY = static_cast<float>(pd.minRow) * 16.0f;
+        p.maxY = static_cast<float>(pd.maxRow) * 16.0f;
+        p.dir = pd.dir;
+        p.speed = static_cast<float>(pd.speed16) / 16.0f;
+        p.wrapped = false;
+        platforms[platformCount++] = p;
+    }
 }
 
-void World::enterBonusRoom() {
-    savedBlockCount_ = blockCount;
-    for (int i = 0; i < blockCount; ++i) savedBlocks_[i] = blocks[i];
-    savedEnemyCount_ = enemyCount;
-    for (int i = 0; i < enemyCount; ++i) savedEnemies_[i] = enemies[i];
-    savedCameraX_ = cameraX;
+void World::loadRoomObjects(uint8_t roomIndex) {
+    buildBlocks(roomIndex);
+    buildEnemies(roomIndex);
+}
 
-    level = LevelId::Bonus;
-    ++levelRevision;
-
-    baseSolid_ = level_data::kBonusSolid;
-    mapW_ = level_data::kBonusWidth;
-    mapH_ = level_data::kBonusHeight;
-    baseW_ = mapW_;
-    baseH_ = mapH_;
+void World::startLevel(LevelId id, bool keepPlayerPower) {
+    level = id;
+    const LevelDef& d = def();
+    const bool keepBig = keepPlayerPower && player.big;
+    const bool keepFire = keepPlayerPower && player.fire;
+    room = d.startRoom;
+    const RoomDef& r = d.rooms[room];
+    baseSolid_ = r.solid;
+    mapW_ = r.width;
+    mapH_ = r.height;
 
     blockCount = 0;
     enemyCount = 0;
     for (auto& it : items) it = Item{};
     for (auto& f : fireballs) f = Fireball{};
     for (auto& p : popups) p = Popup{};
-    for (auto& d : debris) d = Debris{};
+    for (auto& x : debris) x = Debris{};
+    initCoins();
+    initPlatforms();
+    loadRoomObjects(room);
 
-    if (bonusCoinCount == 0) {
-        bonusCoinCount = level_data::kBonusCoinCount;
-        for (int i = 0; i < bonusCoinCount && i < kMaxCoins; ++i) {
-            bonusCoins[i].tx = level_data::kBonusCoins[i].x;
-            bonusCoins[i].ty = level_data::kBonusCoins[i].y;
-            bonusCoins[i].collected = false;
-        }
-    }
+    savedBlockCount_ = 0;
+    savedEnemyCount_ = 0;
+    savedRoom_ = room;
+    savedCameraX_ = 0.0f;
 
-    // Fall in through the open shaft at the top-left of the room.
-    player.x = 2.0f * 16.0f + 2.0f;
-    player.y = -static_cast<float>(player.height);
-    player.vx = 0.0f;
-    player.vy = 0.0f;
-    player.onGround = false;
-    player.crouching = false;
-    player.skidding = false;
+    player = PlayerState{};
+    player.big = keepBig;
+    player.fire = keepFire;
+    player.width = kPlayerWidth;
+    player.height = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
+    player.x = static_cast<float>(d.startTileX) * 16.0f + 2.0f;
+    player.y = static_cast<float>(d.startFeetY) * 16.0f - static_cast<float>(player.height);
     player.facingRight = true;
-    player.visible = true;
 
     cameraX = 0.0f;
-    phase = Phase::Playing;
-    phaseTimer = 0;
+    stompChain = 0;
     flagGrabbed_ = false;
     ceilingHit_ = false;
-    musicCue = MusicCue::Underground;
+    engineMovedPlayer_ = false;
+    pendingWarp_ = 0xFF;
+    timeTick_ = 0;
+    timeLeft = kInitialTime;
+    phase = Phase::Playing;
+    phaseTimer = 0;
+    ++levelRevision;
+    musicCue = (r.theme == RoomTheme::Overworld) ? MusicCue::Overworld : MusicCue::Underground;
 }
 
-void World::returnToOverworld() {
-    level = LevelId::Overworld;
-    ++levelRevision;
+void World::newGame() {
+    lives = 3;
+    score = 0;
+    coinsCollected = 0;
+    player = PlayerState{};
+    prevJump_ = false;
+    prevRun_ = false;
+    prevStart_ = false;
+    startLevel(LevelId::World11, false);
+}
 
-    baseSolid_ = level_data::kWorldSolid;
-    mapW_ = level_data::kWorldWidth;
-    mapH_ = level_data::kWorldHeight;
-    baseW_ = mapW_;
-    baseH_ = mapH_;
+void World::advanceLevel() {
+    if (level == LevelId::World11) {
+        startLevel(LevelId::World12, true);
+    } else {
+        newGame();
+    }
+}
 
-    blockCount = savedBlockCount_;
-    for (int i = 0; i < savedBlockCount_; ++i) blocks[i] = savedBlocks_[i];
-    enemyCount = savedEnemyCount_;
-    for (int i = 0; i < savedEnemyCount_; ++i) enemies[i] = savedEnemies_[i];
+void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint8_t toFeetY) {
+    const LevelDef& d = def();
+    const RoomDef& target = d.rooms[targetRoom];
+    const bool toSub = target.subRoom;
+    const bool fromSub = roomDef().subRoom;
+
+    if (toSub) {
+        savedRoom_ = room;
+        savedBlockCount_ = blockCount;
+        for (int i = 0; i < blockCount && i < kMaxBlocks; ++i) savedBlocks_[i] = blocks[i];
+        savedEnemyCount_ = enemyCount;
+        for (int i = 0; i < enemyCount && i < kMaxEnemies; ++i) savedEnemies_[i] = enemies[i];
+        savedCameraX_ = cameraX;
+        blockCount = 0;
+        enemyCount = 0;
+    } else if (fromSub) {
+        blockCount = savedBlockCount_;
+        for (int i = 0; i < blockCount && i < kMaxBlocks; ++i) blocks[i] = savedBlocks_[i];
+        enemyCount = savedEnemyCount_;
+        for (int i = 0; i < enemyCount && i < kMaxEnemies; ++i) enemies[i] = savedEnemies_[i];
+    } else {
+        blockCount = 0;
+        enemyCount = 0;
+    }
+
+    room = targetRoom;
+    baseSolid_ = target.solid;
+    mapW_ = target.width;
+    mapH_ = target.height;
+    if (!toSub && !fromSub) loadRoomObjects(room);
+    initPlatforms();
 
     for (auto& it : items) it = Item{};
     for (auto& f : fireballs) f = Fireball{};
     for (auto& p : popups) p = Popup{};
-    for (auto& d : debris) d = Debris{};
+    for (auto& x : debris) x = Debris{};
 
-    // Emerge standing on top of the exit pipe (tile 163, top row 11).
-    player.x = kReturnPipeCenterX - static_cast<float>(player.width) * 0.5f;
-    player.y = kReturnPipeTop - static_cast<float>(player.height);
+    if (arrival == WarpArrival::DropFromTop) {
+        player.x = static_cast<float>(toX) * 16.0f + 2.0f;
+        player.y = -static_cast<float>(player.height);
+        cameraX = 0.0f;
+    } else {
+        player.x = static_cast<float>(toX) * 16.0f - static_cast<float>(player.width) * 0.5f;
+        player.y = static_cast<float>(toFeetY) * 16.0f - static_cast<float>(player.height);
+        float targetCam = player.x + static_cast<float>(player.width) * 0.5f - kCameraAnchor;
+        const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
+        if (targetCam < 0.0f) targetCam = 0.0f;
+        if (targetCam > maxCam) targetCam = maxCam;
+        cameraX = targetCam;
+    }
+    savedCameraX_ = cameraX;
     player.vx = 0.0f;
     player.vy = 0.0f;
     player.onGround = false;
@@ -264,24 +271,40 @@ void World::returnToOverworld() {
     player.skidding = false;
     player.facingRight = true;
     player.visible = true;
-
-    float target = player.x + static_cast<float>(player.width) * 0.5f - kCameraAnchor;
-    const float maxCam = static_cast<float>(kWorldPixelsW - kScreenW);
-    if (target < 0.0f) target = 0.0f;
-    if (target > maxCam) target = maxCam;
-    cameraX = target;
-    savedCameraX_ = cameraX;
-
     phase = Phase::Playing;
     phaseTimer = 0;
     flagGrabbed_ = false;
     ceilingHit_ = false;
-    musicCue = MusicCue::Overworld;
+    pendingWarp_ = 0xFF;
+    ++levelRevision;
+    musicCue = (target.theme == RoomTheme::Overworld) ? MusicCue::Overworld : MusicCue::Underground;
+}
+
+void World::applyWarp(const WarpDef& warp) {
+    enterRoom(warp.toRoom, warp.arrival, warp.toX, warp.toFeetY);
 }
 
 // ---------------------------------------------------------------------------
 // Queries / helpers
 // ---------------------------------------------------------------------------
+
+bool World::canStandTall() const {
+    const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
+    if (player.height >= standH) return true;
+    const float feet = player.y + static_cast<float>(player.height);
+    const float standTop = feet - static_cast<float>(standH);
+    const int c0 = static_cast<int>(std::floor((player.x + 0.01f) / 16.0f));
+    const int c1 = static_cast<int>(std::floor(
+        (player.x + static_cast<float>(player.width) - 0.01f) / 16.0f));
+    const int r0 = static_cast<int>(std::floor((standTop + 0.01f) / 16.0f));
+    const int r1 = static_cast<int>(std::floor((player.y - 0.01f) / 16.0f));
+    for (int r = r0; r <= r1; ++r) {
+        for (int c = c0; c <= c1; ++c) {
+            if (isCellSolid(c, r)) return false;
+        }
+    }
+    return true;
+}
 
 bool World::isCellSolid(int tx, int ty) const {
     if (tx < 0 || tx >= mapW_) return true;
@@ -291,7 +314,7 @@ bool World::isCellSolid(int tx, int ty) const {
     if (bi >= 0) {
         return blocks[bi].state != BlockState::Broken;
     }
-    return baseSolid_[ty * baseW_ + tx] != 0;
+    return baseSolid_[ty * mapW_ + tx] != 0;
 }
 
 int World::findBlock(int tx, int ty) const {
@@ -312,9 +335,41 @@ void World::teleportPlayerFeet(float x, float feetY) {
     player.vy = 0.0f;
 }
 
-void World::debugStartInBonusRoom() {
-    newGame();
-    enterBonusRoom();
+void World::debugStartInLevel(LevelId id) {
+    lives = 3;
+    score = 0;
+    coinsCollected = 0;
+    player = PlayerState{};
+    prevJump_ = false;
+    prevRun_ = false;
+    prevStart_ = false;
+    startLevel(id, false);
+}
+
+void World::debugStartInRoom(LevelId id, uint8_t roomIndex) {
+    debugStartInLevel(id);
+    const LevelDef& d = def();
+    if (roomIndex >= d.roomCount || roomIndex == room) return;
+    for (int i = 0; i < d.warpCount; ++i) {
+        const WarpDef& w = d.warps[i];
+        if (w.toRoom != roomIndex) continue;
+        if (w.fromRoom != room && w.fromRoom < d.roomCount) {
+            // Prepare the source room fresh so sub-rooms get its state saved.
+            room = w.fromRoom;
+            const RoomDef& r = d.rooms[room];
+            baseSolid_ = r.solid;
+            mapW_ = r.width;
+            mapH_ = r.height;
+            loadRoomObjects(room);
+            initPlatforms();
+            savedBlockCount_ = 0;
+            savedEnemyCount_ = 0;
+            ++levelRevision;
+        }
+        applyWarp(w);
+        return;
+    }
+    enterRoom(roomIndex, WarpArrival::DropFromTop, 2, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -393,6 +448,7 @@ void World::breakBrick(int blockIndex) {
     if (b.state == BlockState::Broken) return;
     b.state = BlockState::Broken;
     b.bumpTimer = 0;
+    ++blockRevision;
     spawnDebris(static_cast<float>(b.tx) * 16.0f + 8.0f,
                 static_cast<float>(b.ty) * 16.0f + 8.0f);
     addScore(50);
@@ -521,6 +577,7 @@ void World::beginTick(const InputState& input) {
     input_ = input;
     sfxCount = 0;
     ceilingHit_ = false;
+    engineMovedPlayer_ = false;
 
     const bool jumpPressed = input.jump && !prevJump_;
     const bool runPressed = input.run && !prevRun_;
@@ -529,7 +586,11 @@ void World::beginTick(const InputState& input) {
     prevRun_ = input.run;
     prevStart_ = input.start;
 
-    if ((phase == Phase::LevelComplete || phase == Phase::GameOver) && startPressed) {
+    if (phase == Phase::LevelComplete && startPressed) {
+        advanceLevel();
+        return;
+    }
+    if (phase == Phase::GameOver && startPressed) {
         newGame();
         return;
     }
@@ -537,6 +598,8 @@ void World::beginTick(const InputState& input) {
     if (phase != Phase::Playing) {
         return;
     }
+
+    stepPlatforms();
 
     MotionInput mi;
     mi.moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -556,8 +619,14 @@ void World::beginTick(const InputState& input) {
 
     stepMotion(ms, mi);
 
-    // Crouch changes the hitbox height; keep the feet planted.
-    const int targetH = ms.crouching
+    // Crouch changes the hitbox height; keep the feet planted. Releasing Down
+    // under a one-tile ceiling keeps the hero crouched until there is headroom.
+    if (!ms.crouching && player.crouching && !canStandTall()) {
+        // Stay crouched (16 px); ms.crouching already drove normal movement.
+    } else {
+        player.crouching = ms.crouching;
+    }
+    const int targetH = player.crouching
         ? kPlayerCrouchHeight
         : (player.big ? kPlayerBigHeight : kPlayerSmallHeight);
     if (targetH != player.height) {
@@ -566,7 +635,6 @@ void World::beginTick(const InputState& input) {
         player.y = bottom - static_cast<float>(targetH);
     }
 
-    player.crouching = ms.crouching;
     player.skidding = ms.skidding;
     player.facingRight = ms.facingRight;
     player.vx = ms.vx;
@@ -596,6 +664,7 @@ void World::handleCeilingBump() {
 
 void World::afterPlayerMove(float x, float y, bool onGround, bool onCeiling, bool onWall) {
     if (phase != Phase::Playing) return;
+    engineMovedPlayer_ = true;
     player.x = x;
     player.y = y;
     player.onGround = onGround;
@@ -877,11 +946,10 @@ void World::stepItems() {
     }
 }
 
-void World::stepBonusCoins() {
-    if (level != LevelId::Bonus) return;
-    for (int i = 0; i < bonusCoinCount; ++i) {
-        Coin& c = bonusCoins[i];
-        if (c.collected) continue;
+void World::stepCoins() {
+    for (int i = 0; i < coinCount; ++i) {
+        Coin& c = coins[i];
+        if (c.room != room || c.collected) continue;
         const float cx = static_cast<float>(c.tx) * 16.0f;
         const float cy = static_cast<float>(c.ty) * 16.0f;
         if (overlapPlayer(cx, cy, 16, 16)) {
@@ -1048,11 +1116,11 @@ void World::stepTimers() {
 }
 
 void World::updateCamera() {
-    if (level == LevelId::Bonus) {
+    if (roomDef().subRoom) {
         cameraX = 0.0f;
         return;
     }
-    const float maxCam = static_cast<float>(kWorldPixelsW - kScreenW);
+    const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
     float target = player.x + static_cast<float>(player.width) * 0.5f - kCameraAnchor;
     if (target < 0.0f) target = 0.0f;
     if (target > maxCam) target = maxCam;
@@ -1068,11 +1136,13 @@ void World::updateCamera() {
 
 void World::handleFlagpole() {
     if (flagGrabbed_) return;
-    const float poleX = static_cast<float>(level_data::kFlagpoleX) * 16.0f + 8.0f;
+    const LevelDef& d = def();
+    if (d.flagRoom < 0 || room != d.flagRoom) return;
+    const float poleX = static_cast<float>(d.flagpoleX) * 16.0f + 8.0f;
     // The bottom pole tile rests on the ground row, so the slide ends at the
     // tile's bottom edge (ground top), not its top edge.
-    const float baseTop = static_cast<float>(level_data::kFlagpoleBaseY + 1) * 16.0f;
-    const float topY = static_cast<float>(level_data::kFlagpoleTopY) * 16.0f;
+    const float baseTop = static_cast<float>(d.flagpoleBaseY + 1) * 16.0f;
+    const float topY = static_cast<float>(d.flagpoleTopY) * 16.0f;
     if (player.x + static_cast<float>(player.width) < poleX - 4.0f) return;
     if (player.x > poleX + 16.0f) return;
     if (player.y >= baseTop || player.y + static_cast<float>(player.height) <= topY) return;
@@ -1107,42 +1177,85 @@ void World::handleFlagpole() {
     phaseTimer = 0;
 }
 
-void World::handlePipes() {
-    if (!input_.down || !player.onGround) return;
-    const float feet = player.y + static_cast<float>(player.height);
-    const float cx = player.x + static_cast<float>(player.width) * 0.5f;
-    if (std::fabs(feet - kBonusPipeTop) > 1.5f) return;
-    if (cx < kBonusPipeLeft || cx > kBonusPipeRight) return;
+void World::handleWarps() {
+    const LevelDef& d = def();
+    for (int i = 0; i < d.warpCount; ++i) {
+        const WarpDef& w = d.warps[i];
+        if (w.fromRoom != room) continue;
+        if (w.trigger == WarpTrigger::DownOnPipe) {
+            if (!input_.down || !player.onGround) continue;
+            const float feet = player.y + static_cast<float>(player.height);
+            const float cx = player.x + static_cast<float>(player.width) * 0.5f;
+            if (std::fabs(feet - static_cast<float>(w.topY) * 16.0f) > 1.5f) continue;
+            if (cx < static_cast<float>(w.x) * 16.0f ||
+                cx > static_cast<float>(w.x + 2) * 16.0f) continue;
 
-    const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
-    if (player.height != standH) {
-        const float b = player.y + static_cast<float>(player.height);
-        player.height = standH;
-        player.y = b - static_cast<float>(standH);
+            const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
+            if (player.height != standH) {
+                const float b = player.y + static_cast<float>(player.height);
+                player.height = standH;
+                player.y = b - static_cast<float>(standH);
+            }
+            player.x = static_cast<float>(w.x + 1) * 16.0f -
+                       static_cast<float>(player.width) * 0.5f;
+            player.vx = 0.0f;
+            player.vy = 0.0f;
+            player.crouching = false;
+            player.skidding = false;
+            emitSfx(Sfx::Pipe);
+            musicCue = MusicCue::Stop;
+            phase = Phase::PipeDown;
+            phaseTimer = 0;
+            pendingWarp_ = static_cast<uint8_t>(i);
+            return;
+        }
+        // RightIntoMouth: walk right into the horizontal pipe mouth rect.
+        if (!input_.right) continue;
+        const float mouthX = static_cast<float>(w.x) * 16.0f;
+        const float top = static_cast<float>(w.topY) * 16.0f;
+        const float bottom = static_cast<float>(w.topY + w.rows) * 16.0f;
+        if (player.x + static_cast<float>(player.width) < mouthX - 2.0f) continue;
+        if (player.y + static_cast<float>(player.height) <= top) continue;
+        if (player.y >= bottom) continue;
+        player.vx = 0.0f;
+        player.vy = 0.0f;
+        emitSfx(Sfx::Pipe);
+        musicCue = MusicCue::Stop;
+        phase = Phase::PipeWarp;
+        phaseTimer = 0;
+        pendingWarp_ = static_cast<uint8_t>(i);
+        return;
     }
-    player.x = (kBonusPipeLeft + kBonusPipeRight) * 0.5f -
-               static_cast<float>(player.width) * 0.5f;
-    player.vx = 0.0f;
-    player.vy = 0.0f;
-    player.crouching = false;
-    player.skidding = false;
-    emitSfx(Sfx::Pipe);
-    musicCue = MusicCue::Stop;
-    phase = Phase::PipeDown;
-    phaseTimer = 0;
 }
 
-void World::handleBonusExit() {
-    if (!input_.right) return;
-    if (player.x + static_cast<float>(player.width) < kBonusExitX - 2.0f) return;
-    if (player.y + static_cast<float>(player.height) <= kBonusExitTop) return;
-    if (player.y >= static_cast<float>(level_data::kGroundRow) * 16.0f + 8.0f) return;
-    player.vx = 0.0f;
-    player.vy = 0.0f;
-    emitSfx(Sfx::Pipe);
-    musicCue = MusicCue::Stop;
-    phase = Phase::PipeWarp;
-    phaseTimer = 0;
+void World::stepPlatforms() {
+    for (int i = 0; i < platformCount; ++i) {
+        Platform& p = platforms[i];
+        p.wrapped = false;
+        float ny = p.y + p.speed * static_cast<float>(p.dir);
+        if (p.dir > 0 && ny > p.maxY) {
+            ny = p.minY;
+            p.wrapped = true;
+        } else if (p.dir < 0 && ny < p.minY) {
+            ny = p.maxY;
+            p.wrapped = true;
+        }
+        p.y = ny;
+    }
+}
+
+void World::applyPlatformCarry() {
+    if (!player.onGround) return;
+    const float feet = player.y + static_cast<float>(player.height);
+    for (int i = 0; i < platformCount; ++i) {
+        const Platform& p = platforms[i];
+        if (p.wrapped) continue;
+        if (std::fabs(feet - p.y) > 2.0f) continue;
+        const float cx = player.x + static_cast<float>(player.width) * 0.5f;
+        if (cx < p.x || cx > p.x + static_cast<float>(p.w)) continue;
+        player.y += p.speed * static_cast<float>(p.dir);
+        return;
+    }
 }
 
 void World::respawnAfterDeath() {
@@ -1153,14 +1266,7 @@ void World::respawnAfterDeath() {
         musicCue = MusicCue::GameOver;
         return;
     }
-    player.big = false;
-    player.fire = false;
-    player.invulnerable = false;
-    player.invulnTimer = 0;
-    timeLeft = kInitialTime;
-    timeTick_ = 0;
-    enterOverworldStart(true);
-    musicCue = MusicCue::Overworld;
+    startLevel(level, false);
 }
 
 // ---------------------------------------------------------------------------
@@ -1210,7 +1316,7 @@ void World::endTick() {
             ++phaseTimer;
             player.y += 1.0f;
             if (phaseTimer >= kPipeTicks) {
-                enterBonusRoom();
+                if (pendingWarp_ < def().warpCount) applyWarp(def().warps[pendingWarp_]);
             }
             return;
         }
@@ -1218,13 +1324,13 @@ void World::endTick() {
         case Phase::PipeWarp: {
             ++phaseTimer;
             if (phaseTimer >= kPipeTicks) {
-                returnToOverworld();
+                if (pendingWarp_ < def().warpCount) applyWarp(def().warps[pendingWarp_]);
             }
             return;
         }
 
         case Phase::FlagSlide: {
-            const float baseTop = static_cast<float>(level_data::kFlagpoleBaseY + 1) * 16.0f;
+            const float baseTop = static_cast<float>(def().flagpoleBaseY + 1) * 16.0f;
             player.y += kFlagSlideSpeed;
             ++player.animTicks;
             if (player.y + static_cast<float>(player.height) >= baseTop) {
@@ -1239,7 +1345,7 @@ void World::endTick() {
         case Phase::FlagWalk: {
             player.x += kFlagWalkSpeed;
             ++player.animTicks;
-            const float doorX = static_cast<float>(level_data::kCastleX + 2) * 16.0f;
+            const float doorX = static_cast<float>(def().castleX + 2) * 16.0f;
             if (player.x + static_cast<float>(player.width) * 0.5f >= doorX + 8.0f) {
                 player.visible = false;
                 phase = Phase::ClearCountdown;
@@ -1279,7 +1385,7 @@ void World::endTick() {
     stepFireballs();
     stepItems();
     if (phase != Phase::Playing) return;
-    stepBonusCoins();
+    stepCoins();
     stepPlayerEnemyInteractions();
     if (phase != Phase::Playing) return;
 
@@ -1287,13 +1393,11 @@ void World::endTick() {
 
     updateCamera();
 
-    if (level == LevelId::Overworld) {
-        handleFlagpole();
-        if (phase == Phase::Playing) handlePipes();
-    } else {
-        handleBonusExit();
-    }
+    handleFlagpole();
+    if (phase == Phase::Playing) handleWarps();
     if (phase != Phase::Playing) return;
+
+    if (!engineMovedPlayer_) applyPlatformCarry();
 
     if (player.y > 256.0f) {
         die();

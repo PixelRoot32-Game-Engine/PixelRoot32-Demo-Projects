@@ -25,7 +25,7 @@ constexpr int kTileSize = 16;
 constexpr int kPlayerWidth = 12;
 constexpr int kPlayerSmallHeight = 15;
 constexpr int kPlayerBigHeight = 31;
-constexpr int kPlayerCrouchHeight = 16;
+constexpr int kPlayerCrouchHeight = 15;  // same as small: 1 px clearance in a 16 px gap
 
 // --- Horizontal movement (px / frame) --------------------------------------
 constexpr float kMaxWalkSpeed = 1.5f;
@@ -34,6 +34,13 @@ constexpr float kWalkAccel = 0x98 / 4096.0f;      // 0.037109
 constexpr float kRunAccel = 0xE4 / 4096.0f;       // 0.055664
 constexpr float kReleaseDecel = 0xD0 / 4096.0f;   // 0.050781
 constexpr float kSkidDecel = 0x1A0 / 4096.0f;     // 0.101563
+// Crouch-slide: a grounded big hero keeps his horizontal speed when he
+// crouches and coasts to a stop at the release rate (a full run slides about
+// four tiles, enough to pass under a two-tile brick overhang). Holding a
+// direction while crouched crawls at kMaxCrawlSpeed so a low gap can never
+// trap him.
+constexpr float kCrouchSlideDecel = kReleaseDecel;
+constexpr float kMaxCrawlSpeed = 0.75f;
 
 // --- Jump / gravity (px / frame) -------------------------------------------
 constexpr float kJumpSpeed = 4.0f;

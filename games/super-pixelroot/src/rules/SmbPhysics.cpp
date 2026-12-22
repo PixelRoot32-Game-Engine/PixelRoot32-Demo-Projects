@@ -32,10 +32,20 @@ void stepMotion(MotionState& s, const MotionInput& in) {
     const float maxSpeed = in.run ? kMaxRunSpeed : kMaxWalkSpeed;
 
     if (s.crouching) {
-        // Crouching on the ground stops horizontal motion.
+        // Crouch-slide: keep momentum (a run coasts under a low gap) and let
+        // a held direction crawl slowly toward kMaxCrawlSpeed, so the hero
+        // can always enter or leave a one-tile-high passage.
         s.skidding = false;
         if (s.onGround) {
-            s.vx = approach(s.vx, 0.0f, kReleaseDecel);
+            if (in.moveDir != 0) {
+                if (s.vx * dir > kMaxCrawlSpeed) {
+                    s.vx = approach(s.vx, dir * kMaxCrawlSpeed, kCrouchSlideDecel);
+                } else {
+                    s.vx = approach(s.vx, dir * kMaxCrawlSpeed, kWalkAccel);
+                }
+            } else {
+                s.vx = approach(s.vx, 0.0f, kCrouchSlideDecel);
+            }
         }
     } else if (in.moveDir != 0) {
         if (s.onGround && s.vx * dir < 0.0f) {

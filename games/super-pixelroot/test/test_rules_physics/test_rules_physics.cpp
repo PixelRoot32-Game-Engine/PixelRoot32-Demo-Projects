@@ -186,6 +186,52 @@ void test_air_keeps_run_momentum_over_walk_cap(void) {
     TEST_ASSERT_TRUE(s.vx > kMaxWalkSpeed);
 }
 
+void test_crouch_slide_keeps_momentum_and_crawls(void) {
+    // Big hero at full run presses Down: keeps sliding with crouch friction.
+    MotionState s = grounded();
+    s.vx = kMaxRunSpeed;
+    MotionInput in;
+    in.big = true;
+    in.down = true;
+    in.moveDir = 1;
+    in.run = true;
+    stepMotion(s, in);
+    TEST_ASSERT_TRUE(s.crouching);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, kMaxRunSpeed - kCrouchSlideDecel, s.vx);
+
+    // Holding Right while crouched: the slide coasts down to the crawl speed
+    // and holds it; a run slide covers > 3 tiles (the 1-2 gap needs ~44 px).
+    float travel = 0.0f;
+    for (int i = 0; i < 200; ++i) {
+        stepMotion(s, in);
+        travel += s.vx;
+    }
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, kMaxCrawlSpeed, s.vx);
+    TEST_ASSERT_TRUE(travel > 64.0f);
+
+    // From rest, crouching and holding Right crawls (never stuck at a wall).
+    MotionState c = grounded();
+    MotionInput cin;
+    cin.big = true;
+    cin.down = true;
+    cin.moveDir = 1;
+    stepMotion(c, cin);
+    TEST_ASSERT_TRUE(c.crouching);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, kWalkAccel, c.vx);
+    for (int i = 0; i < 80; ++i) stepMotion(c, cin);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, kMaxCrawlSpeed, c.vx);
+
+    // Crouched with no direction: coasts to a stop at the slide rate.
+    MotionState n = grounded();
+    n.vx = 1.0f;
+    MotionInput nin;
+    nin.big = true;
+    nin.down = true;
+    stepMotion(n, nin);
+    TEST_ASSERT_TRUE(n.crouching);
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f - kCrouchSlideDecel, n.vx);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_accel_to_walk_and_run_caps);
@@ -196,6 +242,7 @@ int main(int, char**) {
     RUN_TEST(test_variable_jump_height_hold_vs_release);
     RUN_TEST(test_gravity_uses_spec_values_and_max_fall);
     RUN_TEST(test_big_crouches_and_jump_cancels_crouch);
+    RUN_TEST(test_crouch_slide_keeps_momentum_and_crawls);
     RUN_TEST(test_air_keeps_run_momentum_over_walk_cap);
     return UNITY_END();
 }
