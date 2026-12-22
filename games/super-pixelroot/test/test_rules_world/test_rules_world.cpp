@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "generated/level_data.h"
+#include "assets/level_data.h"
 #include "rules/World.h"
 
 using namespace superpixelroot::rules;

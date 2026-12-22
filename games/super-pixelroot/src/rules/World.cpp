@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstring>
 
-#include "generated/level_data.h"
+#include "assets/level_data.h"
 
 namespace superpixelroot::rules {
 

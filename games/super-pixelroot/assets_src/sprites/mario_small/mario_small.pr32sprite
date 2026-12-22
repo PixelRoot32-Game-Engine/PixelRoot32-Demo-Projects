@@ -7,7 +7,7 @@
     "offset_x": 0,
     "offset_y": 0,
     "mode": "4bpp",
-    "output_path": "src/generated/sprites/mario_small_sprites.h",
+    "output_path": "../../../src/generated/sprites/mario_small_sprites.h",
     "name_prefix": "MARIO_S"
   },
   "sprites": [

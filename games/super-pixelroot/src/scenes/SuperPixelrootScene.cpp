@@ -15,7 +15,7 @@
 
 #include "GameConstants.h"
 #include "assets/SpriteBank.h"
-#include "generated/level_data.h"
+#include "assets/level_data.h"
 #include "generated/audio/smb_overworld.h"
 #include "generated/audio/smb_underground.h"
 #include "generated/audio/smb_clear.h"

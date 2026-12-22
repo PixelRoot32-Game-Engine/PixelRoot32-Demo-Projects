@@ -64,40 +64,63 @@ to the engine (physics actors, renderer, HUD, music/SFX playback).
 ## ToolSuite asset workflow
 
 All assets are authored as ToolSuite projects under `assets_src/` and exported
-into `src/generated/`:
+into `src/generated/` **from the PixelRoot32 ToolSuite desktop app**
+(`feature/visual-redesign` branch): every file under `src/generated/` is a
+ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
 | Tilemap Editor | `assets_src/tilemap/world_1_1/world_1_1.pr32scene.bin`, `bonus_room/bonus_room.pr32scene.bin` (+ `*.spec.json`, `tileset.png`) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_bonus_room.{h,cpp}` |
-| Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h`, `SpritePalette.h` (compiled with `pr32-sprite-compiler`) |
+| Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
 
+Export settings used in the app:
+
+- **Tilemap Editor** (open the `.pr32scene.bin`, File → Export As):
+  C++ Namespace `superpixelroot`, Store data in Flash on, Install palette in
+  `init()` = `Background`, output folder `src/generated/tilemaps`. The scene
+  names are `level_1_1` and `bonus_room`, so the files and namespaces come out
+  as `superpixelroot_level_1_1` / `superpixelroot::level_1_1` and
+  `superpixelroot_bonus_room` / `superpixelroot::bonus_room`. The batch export
+  also writes an unused `superpixelroot_tilemap_palette.h` (single-palette
+  scenes embed their own palette); do not commit it.
+- **Sprite Compiler** (open the `.pr32sprite`, Export): the output path is
+  stored in the project (`../../../src/generated/sprites/<sheet>_sprites.h`,
+  resolved from the project folder).
+- **Music Editor / SFX Editor** (open the project, Export): save to
+  `src/generated/audio/<name>.h`; the exporter writes the `.pr32music` /
+  `.pr32sfx` sidecar next to it.
+
 `src/assets/SpriteBank.h` joins the compiled 4bpp arrays into `Sprite4bpp`
-descriptors and frame enums; `src/generated/level_data.h` is the rules-layer view
-of the tilemap (question blocks, bricks, pipes, coin cells, enemy spawns,
+descriptors and frame enums. Files that ToolSuite does not produce are
+hand-maintained headers in `src/assets/`: `SpritePalette.h` (sorted-RGB sprite
+slot palette), `Font8x8.h` (HUD font) and `level_data.h` (rules-layer view of
+the tilemap: question blocks, bricks, pipes, coin cells, enemy spawns,
 flagpole, castle, solid grids).
 
-The headless authoring scripts and owner references live in the local,
-git-ignored `_ref/` folder (ToolSuite C++ exporters driven by
-`_ref/tools/assetgen`, plus Python generators `gen_tilemap.py`, `hero_art.py`,
-`enemy_item_art.py`, `gen_sprites.py`, `gen_music.py`, `gen_sfx.py`,
-`gen_level_data.py` and the master `build_assets.py`). They are not part of this
-repository, so a clean clone reproduces the game from the committed project files
-and generated sources; regenerate the exports from ToolSuite if you edit them.
+The authoring scripts and owner references live in the local, git-ignored
+`_ref/` folder. `_ref/tools/build_assets.py` only authors the inputs
+(`assets_src/` project files + the three `src/assets/` headers) through Python
+generators (`gen_tilemap.py`, `hero_art.py`, `enemy_item_art.py`,
+`gen_sprites.py`, `gen_font.py`, `gen_music.py`, `gen_sfx.py`,
+`gen_level_data.py`) and `pr32-assetgen tilemap-save` (spec → `.pr32scene.bin`);
+it does not write `src/generated/`. A clean clone reproduces the game from the
+committed project files and generated sources; re-export from the ToolSuite app
+after editing a project.
 
 **Tilemap exporter notes.**
 
-- ToolSuite's tilemap exporter builds its conversion palette by prepending
-  `#000000` (transparent) to the sorted colour list, which already starts with
-  `#000000` when the art uses ink black. The duplicate makes black collide with
-  the next colour's 4bpp index and every emitted nibble lands one slot early
-  (hills grey, clouds green, black glyphs green dark). Shifting nibbles cannot
-  recover the black pixels, so `_ref/tools/build_assets.py::rebuild_tilemap_pool`
-  re-encodes both `TILESET_DATA_POOL`s from the authored `tileset.png` using the
-  colour order in the exported `CUSTOM_PALETTE_DATA`; the committed tilemaps are
-  already re-encoded. If you re-export from the same ToolSuite build, re-run that
-  step (the engine's 4bpp tile path skips index 0).
+- The ToolSuite exporter's conversion palette prepends `#000000` (transparent
+  sentinel) to the sorted colour list, which already starts with `#000000` when
+  the art uses ink black. `ImageProcessor::toMultibpp` used `colorMap.size()`
+  as the index, so the duplicate did not grow the map and every later colour
+  landed one slot early (hills grey, clouds green, black glyphs green dark).
+  Fixed in ToolSuite `native_export/image_processor.cpp` (the index is the
+  palette position, `paletteRgb` is sized by the palette) with the regression
+  test `test_tomb_sentinel_black_duplicate_keeps_indices` in
+  `tests/test_image_processor.cpp`. The committed tilemaps are exported by that
+  fixed build; no post-processing of the exported files is needed.
 - ToolSuite's `ExportOrchestrator::collectBehaviorLayerData` forces `TILE_SOLID`
   on every cell (`tileIndex >= 0`, including blank tile 0) of a layer marked
   `collisionLayer`. The scene specs therefore set `"collisionLayer": false` and
@@ -144,8 +167,8 @@ Sizes and proportions follow the NES reference sheets:
 | Level tiles | 16×16, screen 16×15 tiles |
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
-(`SpritePalette.h`); tilemap background colours use the per-level exported
-tilemap palette installed in the scene.
+(`src/assets/SpritePalette.h`); tilemap background colours use the per-level
+exported tilemap palette installed in the scene.
 
 ## Verification and known limitations
 
@@ -163,6 +186,11 @@ Verified:
   pipe top, Down pressed, `_ref/tools/pipe_bonus.png`) switches the tilemap
   palette correctly: maroon/crimson bricks, visible yellow coin squares, green
   two-tone pipes matching the World 1-1 pipes, gray/charcoal floor.
+- All `src/generated/` files were re-exported from the ToolSuite desktop app
+  (`feature/visual-redesign`): both tilemaps, the five sprite sheets, the five
+  music headers and the SFX bank. The tilemap and sprite/audio outputs match the
+  previously committed data; the tilemap header comment now carries the scene
+  names `level_1_1` / `bonus_room`.
 - Asset regenerations and preview sheets were checked out of band (stored under
   the local `_ref/tools/`, not committed).
 
@@ -176,8 +204,9 @@ Known limitations / not verified:
   over/restart; a full human playthrough is still recommended.
 - Only the native simulator environment is configured in `platformio.ini`; the
   ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
-- The Tilemap Editor pool re-encode and `collisionLayer` workarounds live in
-  the local asset pipeline / committed exports, not in ToolSuite itself; the
-  floor-gap workaround lives in the scene.
+- The Tilemap Editor `collisionLayer` workaround lives in the scene specs /
+  project files, not in ToolSuite itself; the floor-gap workaround lives in the
+  scene. (The exporter's duplicate-black palette bug is fixed in the ToolSuite
+  branch with a regression test.)
 - The bonus-room coins and coin item use the owner-preferred flat 8×8 square
   design rather than the NES 8×14 oval.

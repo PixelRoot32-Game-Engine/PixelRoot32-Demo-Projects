@@ -35,8 +35,8 @@
 #include "generated/sprites/enemies_sprites.h"
 #include "generated/sprites/items_sprites.h"
 #include "generated/sprites/tiles_extra_sprites.h"
-#include "generated/sprites/SpritePalette.h"
-#include "generated/sprites/Font8x8.h"
+#include "assets/SpritePalette.h"
+#include "assets/Font8x8.h"
 
 namespace superpixelroot::assets {
 
