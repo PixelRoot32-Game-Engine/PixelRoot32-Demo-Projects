@@ -49,9 +49,10 @@ constexpr Color kColRed = static_cast<Color>(11);      // #CD2F50
 constexpr Color kColYellow = static_cast<Color>(14);   // #FBCD1E
 
 // Overworld sky: raw RGB565 fill behind the tilemap (blank cells are
-// transparent).  NES sky blue #5C94FC.  Not part of the 15-colour sprite
-// palette, so it is drawn with drawFilledRectangleW instead of a Color index.
-constexpr uint16_t kColSkyBlue = 0x5CBF;               // RGB(92, 148, 252)
+// transparent).  Deep sky blue #3E78E8, closer to the NES sky than the lighter
+// #5C94FC.  Not part of the 15-colour sprite palette, so it is drawn with
+// drawFilledRectangleW instead of a Color index.
+constexpr uint16_t kColSkyBlue = 0x3BDD;               // RGB(62, 120, 232)
 
 inline float sc(Scalar v) {
     return static_cast<float>(v);  // Scalar is float or Fixed16 (explicit operator float)
