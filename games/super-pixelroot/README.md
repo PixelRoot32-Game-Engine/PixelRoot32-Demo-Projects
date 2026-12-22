@@ -159,6 +159,10 @@ Verified:
   camera scrolling, block bump from below (question block becomes used block,
   mushroom emerges and walks), power-up pickup (1000 popup, grow to big hero),
   Goomba spawn/walk/stomp/damage, HUD score/time updates.
+- Bonus room: entering the warp pipe from the overworld (player placed on the
+  pipe top, Down pressed, `_ref/tools/pipe_bonus.png`) switches the tilemap
+  palette correctly: maroon/crimson bricks, visible yellow coin squares, green
+  two-tone pipes matching the World 1-1 pipes, gray/charcoal floor.
 - Asset regenerations and preview sheets were checked out of band (stored under
   the local `_ref/tools/`, not committed).
 
@@ -167,13 +171,13 @@ Known limitations / not verified:
 - Audio (music loops and the 16-effect SFX bank with the `Nes` profile) has not
   been auditioned by ear.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, bonus
-  room pipe entry/exit, flagpole and course clear (the rules test covers the
-  slide to the ground and the walk to the castle door), game over/restart; a
-  full human playthrough is still recommended.
+  room exit pipe back to the overworld, flagpole and course clear (the rules
+  test covers the slide to the ground and the walk to the castle door), game
+  over/restart; a full human playthrough is still recommended.
 - Only the native simulator environment is configured in `platformio.ini`; the
   ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
-- The Tilemap Editor palette-offset workaround and the `collisionLayer`
-  workaround live in the local asset pipeline / committed exports, not in
-  ToolSuite itself; the floor-gap workaround lives in the scene.
+- The Tilemap Editor pool re-encode and `collisionLayer` workarounds live in
+  the local asset pipeline / committed exports, not in ToolSuite itself; the
+  floor-gap workaround lives in the scene.
 - The bonus-room coins and coin item use the owner-preferred flat 8×8 square
   design rather than the NES 8×14 oval.
