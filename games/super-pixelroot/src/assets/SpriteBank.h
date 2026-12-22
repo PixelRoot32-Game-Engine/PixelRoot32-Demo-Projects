@@ -20,8 +20,8 @@
 //                4 (16x24 art bottom-aligned in a 16x32 cell; feet shuffle,
 //                head bob, blink), spinning shell 4 (16x16)
 //   items      : mushroom, 1-Up, fire flower 2 (color flash), fireball 4
-//                (orange/yellow/white flash), coin spin 4 (8x14 NES oval),
-//                brick debris
+//                (orange/yellow/white flash), coin spin 4 (8x8 flat yellow
+//                square shrinking to a bar), brick debris
 
 #include "platforms/PlatformDefaults.h"
 
