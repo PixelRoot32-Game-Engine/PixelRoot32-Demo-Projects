@@ -146,19 +146,37 @@ keeping score, coins, lives and power form:
 - Start overworld with the horizontal pipe (walk right into its mouth) drops
   into the underground room.
 - Underground: 192 tiles wide, ceiling and brick/hard-block structures, 5
-  question blocks (the middle one is the power-up), 225 breakable bricks
-  (ceiling, left wall and right wall bricks stay terrain), 17 coins, 16
-  Goombas and 3 Koopas, pipes B / tall deco pipe / C / D, and four 4-tile-wide
-  vertical moving platforms (cols 139..142 going down, 154..157 going up,
-  range rows 1..13, 0.5 px/frame, wrapping at the ends). Mario rides them
-  through the engine's `KinematicActor` floor velocity.
+  question blocks at cols 10..14 row 9 (the first, (10,9), is the power-up and
+  the other four hold coins), 225 breakable bricks (ceiling, left wall and
+  right wall bricks stay terrain) including the SMB1 item bricks: ten-coin
+  bricks at (29,8) and (73,8), power-up bricks at (69,8) and (150,8), star
+  brick at (46,7) and the 1-Up brick in the ceiling row at (89,2); item bricks
+  become used blocks on the first hit and never break. 17 coins, pipes B /
+  tall deco pipe / C / D, and four 4-tile-wide vertical moving platforms
+  (cols 139..142 going down, 154..157 going up, range rows 1..13,
+  0.5 px/frame, wrapping at the ends). Mario rides them through the engine's
+  `KinematicActor` floor velocity.
+- SMB1 1-2 enemy table (14 Goombas, 3 green Koopas, 1 red Koopa, 4 Piranha
+  Plants): singles (16,13), (17,12) falling onto the floor, (29,13),
+  green Koopa (59,13), (62,13), (64,13), (73,5) on the high bricks, (113,13),
+  red Koopa (146,13); groups that spawn at the screen's right edge 24 px
+  apart when screen right + 48 px reaches the key column: 2 green Koopas
+  (col 47, floor), 2 Goombas (col 79, feet row 9), 3 Goombas (col 102,
+  floor), 2 Goombas (col 138, feet row 9); end room pair of Goombas keyed at
+  local col 1. Red Koopa Troopas turn around at ledges instead of walking
+  off (green Koopas and Goombas still fall). Piranha Plants sit on pipes
+  (103, top 10), (109, top 9), (115, top 11) and end room pipe (3, top 11):
+  they stay hidden, rise 1 px/tick to 24 px, wait, then sink; they never
+  emerge while the hero stands on/over the pipe, cannot be stomped, hurt on
+  contact and die to a fireball or Starman.
 - Big Mario crouch-slide (SMB style): holding Down while big crouches to a
   15 px hitbox (same as small); a run keeps its momentum and coasts under the
   2-tile brick overhang at cols 54..55 (`kCrouchSlideDecel`, ~4 tiles of slide
   from full run), and holding a direction crawls at `kMaxCrawlSpeed` (0.75
   px/frame) so a low gap can never trap him. Releasing Down under a one-tile
   ceiling keeps him crouched until there is headroom to stand (`canStandTall`).
-- Pipe B (stand on it, press Down) enters the 16×15 coin room (16 coins); its
+- Pipe B (stand on it, press Down) enters the 16×15 coin room (17 coins: 9
+  bottom row + 8 middle row, and a ten-coin brick at local (12,9)); its
   right-hand exit pipe emerges on pipe C in the underground. Pipe D's mouth
   (walk right along the brick platform) warps to the End overworld: pipe D,
   hard-block staircase, flagpole and castle. The warp-zone area at the right
@@ -306,12 +324,16 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 42/42 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 48/48 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
   block contents, enemy table/pair spawn, Starman brick/invincibility, bonus
-  room bricks and fireworks).
+  room bricks and fireworks; and the 1-2 fidelity batch: ? row and item bricks
+  (B-coins/B-power/B-star/B-1up, ceiling 1-Up), coin-room 17 coins + ten-coin
+  brick, exact 1-2 enemy table/groups/end room, red Koopa ledge turn, Piranha
+  Plant emerge/sink cycle, pipe-presence rule, no-stomp hurt and fireball /
+  Starman kills).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
@@ -331,10 +353,20 @@ Verified:
   (ceiling gap, bricks, 5 `?` blocks, pipes, floor), moving platforms drawn
   over the pits, pipe D brick platform with the two Goombas and the pipe,
   warp zone (`WELCOME TO WARP ZONE!`, digits 4/3/2, three pipes), coin room
-  (bricks, 16 coins, exit pipe), End room (pipe D, hard-block staircase,
+  (bricks, 17 coins, exit pipe), End room (pipe D, hard-block staircase,
   flagpole, castle) and the flagpole slide (400 popup, score, slide pose).
   `w12` enters the underground from the start pipe in the engine-driven scene;
   `runjump` from the End room reaches `LevelComplete` via the flagpole.
+- World 1-2 fidelity batch (bench PPM captures inspected from room 1 and
+  room 2 starts and `--teleport`): Piranha Plant out of pipe B at col 103
+  (red spotted head, white teeth, green stem/leaves over the pipe mouth, hero
+  at col 97); red Koopa Troopa walking left on the floor segment at col 146
+  with the four orange lifts at cols 139..142 / 154..157; staircase at cols
+  133..137 with the two group Goombas on its steps; coin room with the 9
+  bottom-row + 8 middle-row coins and the brick platform (ten-coin brick at
+  local (12,9)); End room pipe D and floor. `underground` and `w12` bench
+  runs: zero frames over 16.7 ms (underground update 12 us / draw 162 us;
+  `w12` update 2 us / draw 145 us).
 - Crouch-slide harness (`slide`, `crawl` in the bench): big hero runs at the
   1-2 low overhang (cols 54..55); `slide` crouches at x=823 and coasts under,
   releasing Down mid-gap and staying crouched until x=899 where he stands up
@@ -393,6 +425,13 @@ Known limitations / not verified:
   playthrough; the SMB1 five-enemy-slot drop (in a full star run the pair at
   col 131 yields one Goomba) is not replicated; the `smb_star` music and the
   Firework SFX were not auditioned by ear.
+- World 1-2 fidelity batch (item ? / brick contents, coin-room 17th coin and
+  ten-coin brick, exact enemy table/groups/end room, red Koopa ledge turn,
+  Piranha Plants) is covered by the host tests and bench captures, not by a
+  human playthrough; Piranha Plants are not drawn clipped inside the pipe
+  (the sprite overlaps the pipe mouth while rising/sinking) and stay hidden
+  while the hero is on/over the pipe (best-effort SMB1 rule); the coin room
+  has no enemies (SMB1 bonus room page 2 has none).
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
   overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
   bonus-room bodies/draw and the exit pipe back were verified from a direct

@@ -750,7 +750,7 @@ void test_world12_start_pipe_a_to_underground(void) {
     TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Overworld);
     TEST_ASSERT_EQUAL_INT(0, w.blockCount);
     TEST_ASSERT_EQUAL_INT(0, w.enemyCount);
-    TEST_ASSERT_EQUAL_INT(33, w.coinCount);       // 17 underground + 16 coin room
+    TEST_ASSERT_EQUAL_INT(34, w.coinCount);       // 17 underground + 17 coin room
     // Spawn is on the open ground between the decorative castle and pipe A
     // (col 2 is the castle doorway and is walled in on both sides).
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f + 2.0f, w.player.x);
@@ -779,8 +779,8 @@ void test_world12_start_pipe_a_to_underground(void) {
     TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Underground);
     TEST_ASSERT_TRUE(w.musicCue == MusicCue::Underground);
     TEST_ASSERT_TRUE(w.levelRevision != rev0);
-    TEST_ASSERT_EQUAL_INT(230, w.blockCount);     // 5 ? + 225 bricks
-    TEST_ASSERT_EQUAL_INT(19, w.enemyCount);
+    TEST_ASSERT_EQUAL_INT(231, w.blockCount);     // 5 ? + 225 bricks + 1-Up ceiling brick
+    TEST_ASSERT_EQUAL_INT(21, w.enemyCount);      // 18 walkers + 3 Piranha Plants
     TEST_ASSERT_TRUE(w.platformCount == 4);
     TEST_ASSERT_TRUE(w.player.y < 0.0f);          // falling in from the ceiling gap
 }
@@ -789,7 +789,7 @@ void test_world12_pipe_b_coin_room_and_pipe_c_back(void) {
     World w;
     w.debugStartInRoom(LevelId::World12, 1);
     TEST_ASSERT_EQUAL_UINT8(1, w.room);
-    TEST_ASSERT_EQUAL_INT(230, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(231, w.blockCount);
 
     // Collect one underground coin first: it must survive the coin room trip.
     int underCoin = -1;
@@ -819,7 +819,7 @@ void test_world12_pipe_b_coin_room_and_pipe_c_back(void) {
     TEST_ASSERT_TRUE(w.inSubRoom());
     TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Underground);
     TEST_ASSERT_TRUE(w.levelRevision != rev0);
-    TEST_ASSERT_EQUAL_INT(0, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(1, w.blockCount);       // coin-room ten-coin brick
     TEST_ASSERT_EQUAL_INT(0, w.enemyCount);
 
     // Collect one coin-room coin (room 2, local (4,8)).
@@ -847,7 +847,7 @@ void test_world12_pipe_b_coin_room_and_pipe_c_back(void) {
     stepN(w, World::kPipeTicks);
     TEST_ASSERT_EQUAL_UINT8(1, w.room);           // back in the underground
     TEST_ASSERT_TRUE(w.levelRevision != rev1);
-    TEST_ASSERT_EQUAL_INT(230, w.blockCount);     // underground blocks restored
+    TEST_ASSERT_EQUAL_INT(231, w.blockCount);     // underground blocks restored
     TEST_ASSERT_TRUE(w.coins[underCoin].collected);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
                              w.player.y + static_cast<float>(w.player.height));
@@ -959,13 +959,368 @@ void test_world12_brick_break_marks_revision(void) {
     TEST_ASSERT_TRUE(w.blockRevision != rev0);
     TEST_ASSERT_FALSE(w.isCellSolid(tx, ty));
 
-    // The middle ? block of the 5-block row is the power-up.
-    const int qi = w.findBlock(12, 9);
+    // The first ? block of the 5-block row is the power-up.
+    const int qi = w.findBlock(10, 9);
     TEST_ASSERT_TRUE(qi >= 0);
     TEST_ASSERT_TRUE(w.blocks[qi].kind == BlockKind::QuestionPower);
-    const int ci = w.findBlock(10, 9);
+    const int ci = w.findBlock(12, 9);
     TEST_ASSERT_TRUE(ci >= 0);
     TEST_ASSERT_TRUE(w.blocks[ci].kind == BlockKind::QuestionCoin);
+}
+
+void test_world12_block_contents_match_original(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_INT(231, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(BlockKind::QuestionPower, w.blocks[w.findBlock(10, 9)].kind);
+    for (int x = 11; x <= 14; ++x) {
+        const int qi = w.findBlock(x, 9);
+        TEST_ASSERT_TRUE(qi >= 0);
+        TEST_ASSERT_EQUAL_INT(BlockKind::QuestionCoin, w.blocks[qi].kind);
+    }
+    // SMB1 brick items: B-coins, B-power, B-star, B-1up (ceiling row).
+    const int bcoin1 = w.findBlock(29, 8);
+    TEST_ASSERT_TRUE(bcoin1 >= 0);
+    TEST_ASSERT_EQUAL_INT(BlockKind::TenCoinBrick, w.blocks[bcoin1].kind);
+    TEST_ASSERT_EQUAL_INT(10, w.blocks[bcoin1].coinsLeft);
+    const int bcoin2 = w.findBlock(73, 8);
+    TEST_ASSERT_TRUE(bcoin2 >= 0);
+    TEST_ASSERT_EQUAL_INT(BlockKind::TenCoinBrick, w.blocks[bcoin2].kind);
+    const int bpow1 = w.findBlock(69, 8);
+    TEST_ASSERT_TRUE(bpow1 >= 0);
+    TEST_ASSERT_EQUAL_INT(BlockKind::PowerBrick, w.blocks[bpow1].kind);
+    const int bpow2 = w.findBlock(150, 8);
+    TEST_ASSERT_TRUE(bpow2 >= 0);
+    TEST_ASSERT_EQUAL_INT(BlockKind::PowerBrick, w.blocks[bpow2].kind);
+    const int bstar = w.findBlock(46, 7);
+    TEST_ASSERT_TRUE(bstar >= 0);
+    TEST_ASSERT_EQUAL_INT(BlockKind::StarBrick, w.blocks[bstar].kind);
+    const int b1up = w.findBlock(89, 2);
+    TEST_ASSERT_TRUE(b1up >= 0);
+    TEST_ASSERT_EQUAL_INT(BlockKind::OneUpBrick, w.blocks[b1up].kind);
+
+    // Coin room: 17 coins and the ten-coin brick at local (12, 9).
+    World c;
+    c.debugStartInRoom(LevelId::World12, 2);
+    TEST_ASSERT_EQUAL_UINT8(2, c.room);
+    TEST_ASSERT_EQUAL_INT(1, c.blockCount);
+    TEST_ASSERT_EQUAL_INT(12, c.blocks[0].tx);
+    TEST_ASSERT_EQUAL_INT(9, c.blocks[0].ty);
+    TEST_ASSERT_EQUAL_INT(BlockKind::TenCoinBrick, c.blocks[0].kind);
+    int room2Coins = 0;
+    for (int i = 0; i < c.coinCount; ++i) {
+        if (c.coins[i].room == 2) ++room2Coins;
+    }
+    TEST_ASSERT_EQUAL_INT(17, room2Coins);
+}
+
+void test_world12_item_bricks_release_items_and_never_break(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    // Small hero bumps the B-power brick: mushroom + used block, stays solid.
+    const int pbi = w.findBlock(69, 8);
+    TEST_ASSERT_TRUE(pbi >= 0);
+    w.bumpBlockAt(69, 8);
+    TEST_ASSERT_EQUAL_INT(BlockKind::PowerBrick, w.blocks[pbi].kind);
+    TEST_ASSERT_TRUE(w.blocks[pbi].state == BlockState::Used);
+    TEST_ASSERT_TRUE(w.isCellSolid(69, 8));
+    TEST_ASSERT_EQUAL_INT(1, activeItems(w));
+    bool mushroom = false;
+    for (const auto& it : w.items) {
+        if (it.active && it.type == ItemType::Mushroom) mushroom = true;
+    }
+    TEST_ASSERT_TRUE(mushroom);
+
+    // Big hero bumps the ceiling 1-Up brick: 1-Up, used, never breaks.
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    const int ui = w.findBlock(89, 2);
+    TEST_ASSERT_TRUE(ui >= 0);
+    w.bumpBlockAt(89, 2);
+    TEST_ASSERT_TRUE(w.blocks[ui].state == BlockState::Used);
+    TEST_ASSERT_TRUE(w.isCellSolid(89, 2));
+    bool oneUp = false;
+    for (const auto& it : w.items) {
+        if (it.active && it.type == ItemType::OneUp) oneUp = true;
+    }
+    TEST_ASSERT_TRUE(oneUp);
+
+    // Big hero bumping a B-power brick does not break it either.
+    const int pbi2 = w.findBlock(150, 8);
+    w.bumpBlockAt(150, 8);
+    TEST_ASSERT_TRUE(w.blocks[pbi2].state == BlockState::Used);
+    TEST_ASSERT_TRUE(w.isCellSolid(150, 8));
+}
+
+void test_world12_enemy_table_matches_original(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_INT(21, w.enemyCount);
+    int goombas = 0, koopas = 0, reds = 0, piranhas = 0;
+    bool s16 = false, s17 = false, s73 = false, g47 = false, g79 = false;
+    bool g102 = false, g138 = false, red146 = false;
+    bool p103 = false, p109 = false, p115 = false;
+    int triple = 0;
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        switch (e.type) {
+            case EnemyType::Goomba: ++goombas; break;
+            case EnemyType::Koopa: ++koopas; break;
+            case EnemyType::RedKoopa: ++reds; break;
+            case EnemyType::PiranhaPlant: ++piranhas; break;
+        }
+        if (e.type == EnemyType::Goomba && e.spawnGroup == 0 && e.spawnX == 16 &&
+            e.spawnFeetRow == 13) s16 = true;
+        if (e.type == EnemyType::Goomba && e.spawnGroup == 0 && e.spawnX == 17 &&
+            e.spawnFeetRow == 12) s17 = true;
+        if (e.type == EnemyType::Goomba && e.spawnGroup == 0 && e.spawnX == 73 &&
+            e.spawnFeetRow == 5) s73 = true;
+        if (e.type == EnemyType::Koopa && e.spawnX == 47 &&
+            e.spawnFeetRow == 13 && e.spawnGroup > 0) g47 = true;
+        if (e.type == EnemyType::Goomba && e.spawnX == 79 &&
+            e.spawnFeetRow == 9 && e.spawnGroup > 0) g79 = true;
+        if (e.type == EnemyType::Goomba && e.spawnX == 102 &&
+            e.spawnFeetRow == 13 && e.spawnGroup > 0) {
+            g102 = true;
+            ++triple;
+        }
+        if (e.type == EnemyType::Goomba && e.spawnX == 138 &&
+            e.spawnFeetRow == 9 && e.spawnGroup > 0) g138 = true;
+        if (e.type == EnemyType::RedKoopa && e.spawnX == 146 &&
+            e.spawnFeetRow == 13) red146 = true;
+        if (e.type == EnemyType::PiranhaPlant && e.spawnX == 103 &&
+            e.spawnFeetRow == 10) p103 = true;
+        if (e.type == EnemyType::PiranhaPlant && e.spawnX == 109 &&
+            e.spawnFeetRow == 9) p109 = true;
+        if (e.type == EnemyType::PiranhaPlant && e.spawnX == 115 &&
+            e.spawnFeetRow == 11) p115 = true;
+    }
+    TEST_ASSERT_EQUAL_INT(14, goombas);
+    TEST_ASSERT_EQUAL_INT(3, koopas);
+    TEST_ASSERT_EQUAL_INT(1, reds);
+    TEST_ASSERT_EQUAL_INT(3, piranhas);
+    TEST_ASSERT_EQUAL_INT(3, triple);
+    TEST_ASSERT_TRUE(s16);
+    TEST_ASSERT_TRUE(s17);
+    TEST_ASSERT_TRUE(s73);
+    TEST_ASSERT_TRUE(g47);
+    TEST_ASSERT_TRUE(g79);
+    TEST_ASSERT_TRUE(g102);
+    TEST_ASSERT_TRUE(g138);
+    TEST_ASSERT_TRUE(red146);
+    TEST_ASSERT_TRUE(p103);
+    TEST_ASSERT_TRUE(p109);
+    TEST_ASSERT_TRUE(p115);
+
+    // End room: pair of Goombas keyed at local col 1 and pipe D's plant.
+    World e;
+    e.debugStartInRoom(LevelId::World12, 3);
+    TEST_ASSERT_EQUAL_INT(3, e.enemyCount);
+    int endGoombas = 0, endPlants = 0;
+    for (int i = 0; i < e.enemyCount; ++i) {
+        const Enemy& en = e.enemies[i];
+        if (en.type == EnemyType::Goomba && en.spawnX == 1 &&
+            en.spawnFeetRow == 13 && en.spawnGroup > 0) ++endGoombas;
+        if (en.type == EnemyType::PiranhaPlant && en.spawnX == 3 &&
+            en.spawnFeetRow == 11) ++endPlants;
+    }
+    TEST_ASSERT_EQUAL_INT(2, endGoombas);
+    TEST_ASSERT_EQUAL_INT(1, endPlants);
+}
+
+void test_world12_red_koopa_turns_at_ledge(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    Enemy* red = nullptr;
+    Enemy* green = nullptr;
+    for (int i = 0; i < w.enemyCount; ++i) {
+        if (w.enemies[i].type == EnemyType::RedKoopa) red = &w.enemies[i];
+        if (w.enemies[i].type == EnemyType::Koopa && w.enemies[i].spawnGroup == 0) {
+            green = &w.enemies[i];
+        }
+    }
+    TEST_ASSERT_TRUE(red != nullptr);
+    TEST_ASSERT_TRUE(green != nullptr);
+    w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+
+    // Floor segment at cols 145..152, pit at 138..144: walking left toward
+    // the edge makes the red Koopa turn back instead of falling in.
+    red->spawned = true;
+    red->state = EnemyState::Walk;
+    red->w = 14;
+    red->h = 24;
+    red->x = 145.0f * 16.0f + 4.0f;
+    red->y = 13.0f * 16.0f - 24.0f;
+    red->dir = -1;
+    red->vy = 0.0f;
+    red->vx = 0.0f;
+    int guard = 0;
+    while (red->dir < 0 && guard++ < 80) w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, red->dir);
+    TEST_ASSERT_TRUE(red->state == EnemyState::Walk);
+    stepN(w, 40);
+    TEST_ASSERT_TRUE(red->state == EnemyState::Walk);
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 13.0f * 16.0f,
+                             red->y + static_cast<float>(red->h));
+    TEST_ASSERT_TRUE(red->x >= 145.0f * 16.0f - 6.0f);
+
+    // A green Koopa at the same spot walks off the edge and falls.
+    green->spawned = true;
+    green->state = EnemyState::Walk;
+    green->w = 14;
+    green->h = 24;
+    green->x = 145.0f * 16.0f + 4.0f;
+    green->y = 13.0f * 16.0f - 24.0f;
+    green->dir = -1;
+    green->vy = 0.0f;
+    green->vx = 0.0f;
+    stepN(w, 60);
+    TEST_ASSERT_TRUE(green->state == EnemyState::Dead ||
+                     green->y + static_cast<float>(green->h) > 13.0f * 16.0f + 8.0f);
+}
+
+void test_world12_piranha_plant_cycle_and_pipe_rule(void) {
+    World w;
+    w.debugStartInRoom(LevelId::World12, 1);
+    Enemy* plant = nullptr;
+    for (int i = 0; i < w.enemyCount; ++i) {
+        if (w.enemies[i].type == EnemyType::PiranhaPlant &&
+            w.enemies[i].spawnX == 103) {
+            plant = &w.enemies[i];
+        }
+    }
+    TEST_ASSERT_TRUE(plant != nullptr);
+    // Player far away at col 88, camera close enough to spawn the plant.
+    w.cameraX = 1360.0f;
+    w.teleportPlayerFeet(88.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    stepN(w, 2);
+    TEST_ASSERT_TRUE(plant->spawned);
+    TEST_ASSERT_TRUE(plant->state == EnemyState::Piranha);
+    TEST_ASSERT_EQUAL_INT(0, plant->emerge);
+
+    // Hidden for kPiranhaHideTicks, then rises one pixel per tick.
+    stepN(w, World::kPiranhaHideTicks);
+    TEST_ASSERT_EQUAL_INT(1, plant->emerge);
+    stepN(w, World::kPiranhaHeight - 1);
+    TEST_ASSERT_EQUAL_INT(World::kPiranhaHeight, plant->emerge);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             10.0f * 16.0f - static_cast<float>(World::kPiranhaHeight),
+                             plant->y);
+    // Waits out of the pipe, then sinks back in.
+    stepN(w, World::kPiranhaOutTicks + 1);
+    TEST_ASSERT_TRUE(plant->emerge < World::kPiranhaHeight);
+    stepN(w, World::kPiranhaHeight);
+    TEST_ASSERT_EQUAL_INT(0, plant->emerge);
+
+    // Player standing on the pipe keeps the plant hidden.
+    World p;
+    p.debugStartInRoom(LevelId::World12, 1);
+    Enemy* plant2 = nullptr;
+    for (int i = 0; i < p.enemyCount; ++i) {
+        if (p.enemies[i].type == EnemyType::PiranhaPlant &&
+            p.enemies[i].spawnX == 103) {
+            plant2 = &p.enemies[i];
+        }
+    }
+    p.cameraX = 1360.0f;
+    p.teleportPlayerFeet(104.0f * 16.0f - static_cast<float>(p.player.width) * 0.5f,
+                         10.0f * 16.0f);
+    p.player.onGround = true;
+    stepN(p, World::kPiranhaHideTicks + 20);
+    TEST_ASSERT_TRUE(plant2->spawned);
+    TEST_ASSERT_EQUAL_INT(0, plant2->emerge);
+    // Stepping off the pipe lets it emerge again.
+    p.teleportPlayerFeet(88.0f * 16.0f, 13.0f * 16.0f);
+    p.player.onGround = true;
+    stepN(p, 24);
+    TEST_ASSERT_TRUE(plant2->emerge > 0);
+}
+
+void test_world12_piranha_plant_hurts_and_dies_to_fireball_or_star(void) {
+    // Side contact hurts; a stomp attempt does NOT bounce (not stompable).
+    {
+        World w;
+        w.debugStartInRoom(LevelId::World12, 1);
+        Enemy* plant = nullptr;
+        for (int i = 0; i < w.enemyCount; ++i) {
+            if (w.enemies[i].type == EnemyType::PiranhaPlant &&
+                w.enemies[i].spawnX == 103) {
+                plant = &w.enemies[i];
+            }
+        }
+        w.cameraX = 1360.0f;
+        w.teleportPlayerFeet(88.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        stepN(w, 1 + World::kPiranhaHideTicks + World::kPiranhaHeight);
+        TEST_ASSERT_EQUAL_INT(World::kPiranhaHeight, plant->emerge);
+        w.player.big = true;
+        w.player.height = kPlayerBigHeight;
+        w.player.x = plant->x;
+        w.player.y = plant->y - 4.0f;
+        w.player.vy = 2.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Shrinking);
+        TEST_ASSERT_FALSE(hasSfx(w, Sfx::Stomp));
+    }
+    // Fireball kills the emerged plant.
+    {
+        World w;
+        w.debugStartInRoom(LevelId::World12, 1);
+        Enemy* plant = nullptr;
+        for (int i = 0; i < w.enemyCount; ++i) {
+            if (w.enemies[i].type == EnemyType::PiranhaPlant &&
+                w.enemies[i].spawnX == 103) {
+                plant = &w.enemies[i];
+            }
+        }
+        w.cameraX = 1450.0f;
+        w.teleportPlayerFeet(88.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        plant->emerge = World::kPiranhaHeight;
+        plant->piranhaStage = 2;
+        plant->timer = 0;
+        plant->y = 10.0f * 16.0f - static_cast<float>(World::kPiranhaHeight);
+        w.fireballs[0].active = true;
+        w.fireballs[0].w = 8;
+        w.fireballs[0].h = 8;
+        w.fireballs[0].x = plant->x + 4.0f;
+        w.fireballs[0].y = plant->y + 6.0f;
+        w.fireballs[0].vx = 0.5f;
+        w.fireballs[0].vy = 0.0f;
+        w.fireballs[0].timer = 0;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(plant->state == EnemyState::Dead);
+        TEST_ASSERT_TRUE(hasSfx(w, Sfx::Kick));
+    }
+    // Starman kills on contact without hurting the hero.
+    {
+        World w;
+        w.debugStartInRoom(LevelId::World12, 1);
+        Enemy* plant = nullptr;
+        for (int i = 0; i < w.enemyCount; ++i) {
+            if (w.enemies[i].type == EnemyType::PiranhaPlant &&
+                w.enemies[i].spawnX == 103) {
+                plant = &w.enemies[i];
+            }
+        }
+        w.cameraX = 1360.0f;
+        w.teleportPlayerFeet(88.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        plant->emerge = World::kPiranhaHeight;
+        plant->piranhaStage = 2;
+        plant->y = 10.0f * 16.0f - static_cast<float>(World::kPiranhaHeight);
+        w.player.starTicks = 60;
+        w.player.x = plant->x;
+        w.player.y = plant->y;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(plant->state == EnemyState::Dead);
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    }
 }
 
 void test_level_spawns_are_clear(void) {
@@ -1068,6 +1423,12 @@ int main(int, char**) {
     RUN_TEST(test_world12_pipe_d_to_end_flagpole_and_new_game);
     RUN_TEST(test_world12_moving_platforms_move_and_carry);
     RUN_TEST(test_world12_brick_break_marks_revision);
+    RUN_TEST(test_world12_block_contents_match_original);
+    RUN_TEST(test_world12_item_bricks_release_items_and_never_break);
+    RUN_TEST(test_world12_enemy_table_matches_original);
+    RUN_TEST(test_world12_red_koopa_turns_at_ledge);
+    RUN_TEST(test_world12_piranha_plant_cycle_and_pipe_rule);
+    RUN_TEST(test_world12_piranha_plant_hurts_and_dies_to_fireball_or_star);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

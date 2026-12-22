@@ -9,7 +9,8 @@ inline constexpr int kTileSize = 16;
 
 enum BlockKind : uint8_t { kBlockQuestionCoin = 0, kBlockQuestionPower = 1,
                             kBlockBrick = 2, kBlockTenCoins = 3,
-                            kBlockStarBrick = 4 };
+                            kBlockStarBrick = 4, kBlockPowerBrick = 5,
+                            kBlockOneUpBrick = 6 };
 struct BlockDef { uint8_t room; uint8_t x; uint8_t y; uint8_t kind; };
 struct CellDef { uint8_t room; uint8_t x; uint8_t y; };
 struct EnemyDef { uint8_t room; uint8_t x; uint8_t y; uint8_t type; uint8_t group; };
@@ -271,6 +272,7 @@ inline constexpr uint8_t kRoomSolid3[] = {
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 };
 inline constexpr BlockDef kBlocks[] = {
+    {1, 89, 2, 6},
     {1, 54, 3, 2},
     {1, 55, 3, 2},
     {1, 58, 3, 2},
@@ -350,7 +352,7 @@ inline constexpr BlockDef kBlocks[] = {
     {1, 42, 7, 2},
     {1, 43, 7, 2},
     {1, 44, 7, 2},
-    {1, 46, 7, 2},
+    {1, 46, 7, 4},
     {1, 52, 7, 2},
     {1, 53, 7, 2},
     {1, 62, 7, 2},
@@ -371,7 +373,7 @@ inline constexpr BlockDef kBlocks[] = {
     {1, 174, 7, 2},
     {1, 175, 7, 2},
     {1, 176, 7, 2},
-    {1, 29, 8, 2},
+    {1, 29, 8, 3},
     {1, 39, 8, 2},
     {1, 41, 8, 2},
     {1, 44, 8, 2},
@@ -381,9 +383,9 @@ inline constexpr BlockDef kBlocks[] = {
     {1, 62, 8, 2},
     {1, 63, 8, 2},
     {1, 67, 8, 2},
-    {1, 69, 8, 2},
+    {1, 69, 8, 5},
     {1, 72, 8, 2},
-    {1, 73, 8, 2},
+    {1, 73, 8, 3},
     {1, 84, 8, 2},
     {1, 85, 8, 2},
     {1, 86, 8, 2},
@@ -395,7 +397,7 @@ inline constexpr BlockDef kBlocks[] = {
     {1, 147, 8, 2},
     {1, 148, 8, 2},
     {1, 149, 8, 2},
-    {1, 150, 8, 2},
+    {1, 150, 8, 5},
     {1, 170, 8, 2},
     {1, 171, 8, 2},
     {1, 172, 8, 2},
@@ -403,9 +405,9 @@ inline constexpr BlockDef kBlocks[] = {
     {1, 174, 8, 2},
     {1, 175, 8, 2},
     {1, 176, 8, 2},
-    {1, 10, 9, 0},
+    {1, 10, 9, 1},
     {1, 11, 9, 0},
-    {1, 12, 9, 1},
+    {1, 12, 9, 0},
     {1, 13, 9, 0},
     {1, 14, 9, 0},
     {1, 39, 9, 2},
@@ -501,34 +503,40 @@ inline constexpr BlockDef kBlocks[] = {
     {1, 174, 12, 2},
     {1, 175, 12, 2},
     {1, 176, 12, 2},
+    {2, 12, 9, 3},
 };
-inline constexpr int kBlockCount = 230;
+inline constexpr int kBlockCount = 232;
 inline constexpr CellDef kHiddenBlocks[] = {
     {0, 0, 0},
 };
 inline constexpr int kHiddenBlocksCount = 0;
 inline constexpr EnemyDef kEnemies[] = {
-    {1, 36, 13, 0, 0},
-    {1, 38, 13, 0, 0},
-    {1, 48, 13, 0, 0},
-    {1, 50, 13, 0, 0},
-    {1, 66, 13, 0, 0},
-    {1, 68, 13, 0, 0},
-    {1, 86, 13, 0, 0},
-    {1, 88, 13, 0, 0},
-    {1, 96, 13, 0, 0},
-    {1, 98, 13, 0, 0},
-    {1, 128, 13, 0, 0},
-    {1, 130, 13, 0, 0},
-    {1, 146, 13, 0, 0},
-    {1, 148, 13, 0, 0},
-    {1, 162, 10, 0, 0},
-    {1, 164, 10, 0, 0},
-    {1, 58, 13, 1, 0},
-    {1, 92, 13, 1, 0},
-    {1, 151, 13, 1, 0},
+    {1, 16, 13, 0, 0},
+    {1, 17, 12, 0, 0},
+    {1, 29, 13, 0, 0},
+    {1, 59, 13, 1, 0},
+    {1, 62, 13, 0, 0},
+    {1, 64, 13, 0, 0},
+    {1, 73, 5, 0, 0},
+    {1, 113, 13, 0, 0},
+    {1, 146, 13, 2, 0},
+    {1, 47, 13, 1, 1},
+    {1, 47, 13, 1, 2},
+    {1, 79, 9, 0, 1},
+    {1, 79, 9, 0, 2},
+    {1, 102, 13, 0, 1},
+    {1, 102, 13, 0, 2},
+    {1, 102, 13, 0, 3},
+    {1, 138, 9, 0, 1},
+    {1, 138, 9, 0, 2},
+    {1, 103, 10, 3, 0},
+    {1, 109, 9, 3, 0},
+    {1, 115, 11, 3, 0},
+    {3, 1, 13, 0, 1},
+    {3, 1, 13, 0, 2},
+    {3, 3, 11, 3, 0},
 };
-inline constexpr int kEnemyCount = 19;
+inline constexpr int kEnemyCount = 24;
 inline constexpr CoinDef kCoins[] = {
     {1, 41, 5},
     {1, 42, 5},
@@ -563,8 +571,9 @@ inline constexpr CoinDef kCoins[] = {
     {2, 8, 12},
     {2, 9, 12},
     {2, 10, 12},
+    {2, 11, 12},
 };
-inline constexpr int kCoinCount = 33;
+inline constexpr int kCoinCount = 34;
 inline constexpr PlatformDef kPlatforms[] = {
     {1, 139, 4, 7, 1, 13, 1, 8},
     {1, 139, 4, 13, 1, 13, 1, 8},

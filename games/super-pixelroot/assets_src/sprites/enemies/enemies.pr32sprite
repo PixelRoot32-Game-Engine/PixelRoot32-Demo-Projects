@@ -101,6 +101,76 @@
       "gw": 1,
       "gh": 1,
       "name": "shell_spin3"
+    },
+    {
+      "gx": 5,
+      "gy": 2,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_walk0"
+    },
+    {
+      "gx": 6,
+      "gy": 2,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_walk1"
+    },
+    {
+      "gx": 7,
+      "gy": 2,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_walk2"
+    },
+    {
+      "gx": 0,
+      "gy": 4,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_walk3"
+    },
+    {
+      "gx": 1,
+      "gy": 4,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_red0"
+    },
+    {
+      "gx": 2,
+      "gy": 4,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_red1"
+    },
+    {
+      "gx": 3,
+      "gy": 4,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_red2"
+    },
+    {
+      "gx": 4,
+      "gy": 4,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_red3"
+    },
+    {
+      "gx": 5,
+      "gy": 4,
+      "gw": 1,
+      "gh": 2,
+      "name": "piranha0"
+    },
+    {
+      "gx": 6,
+      "gy": 4,
+      "gw": 1,
+      "gh": 2,
+      "name": "piranha1"
     }
   ],
   "image": {

@@ -769,6 +769,15 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
             e.state == rules::EnemyState::Dead) {
             continue;
         }
+        if (e.type == rules::EnemyType::PiranhaPlant) {
+            if (e.state != rules::EnemyState::Piranha || e.emerge == 0) continue;
+            const uint8_t frame = static_cast<uint8_t>((e.animTicks / 12) % 2);
+            const Sprite4bpp* spr = &kEnemies[kPiranhaClosed + frame];
+            // 16x24 art bottom-aligned in the 16x32 cell.
+            renderer.drawSprite(*spr, rnd(e.x),
+                                rnd(e.y + static_cast<float>(e.h) - 32.0f), 0, false);
+            continue;
+        }
         const bool flip = e.dir > 0;  // art faces left
         if (e.type == rules::EnemyType::Goomba) {
             const Sprite4bpp* spr = (e.state == rules::EnemyState::Squashed)
@@ -777,18 +786,21 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
             renderer.drawSprite(*spr, rnd(e.x - 1.0f), rnd(e.y + static_cast<float>(e.h) - 16.0f),
                                 0, flip);
         } else {
+            const bool red = (e.type == rules::EnemyType::RedKoopa);
             if (e.state == rules::EnemyState::Walk) {
                 // Koopa art is 16x24 (NES size) bottom-aligned in its 16x32
                 // cell, so the 24 px hitbox lines up with the feet and cap.
+                const uint8_t base = red ? kKoopaRedWalk0 : kKoopaWalk0;
                 const Sprite4bpp* spr =
-                    &kEnemies[kKoopaWalk0 + (e.animTicks / 8) % kKoopaWalkFrames];
+                    &kEnemies[base + (e.animTicks / 8) % kKoopaWalkFrames];
                 renderer.drawSprite(*spr, rnd(e.x - 1.0f),
                                     rnd(e.y + static_cast<float>(e.h) - 32.0f), 0, flip);
             } else {
                 const uint8_t frame = (e.state == rules::EnemyState::ShellMoving)
                     ? static_cast<uint8_t>((e.animTicks / 2) % kShellSpinFrames)
                     : 0;
-                const Sprite4bpp* spr = &kEnemies[kShellSpin0 + frame];
+                const uint8_t base = red ? kShellRed0 : kShellSpin0;
+                const Sprite4bpp* spr = &kEnemies[base + frame];
                 renderer.drawSprite(*spr, rnd(e.x - 1.0f),
                                     rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
             }

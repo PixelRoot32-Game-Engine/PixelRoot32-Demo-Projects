@@ -64,6 +64,12 @@ void World::buildBlocks(uint8_t roomIndex) {
             case level_data::kBlockStarBrick:
                 b.kind = BlockKind::StarBrick;
                 break;
+            case level_data::kBlockPowerBrick:
+                b.kind = BlockKind::PowerBrick;
+                break;
+            case level_data::kBlockOneUpBrick:
+                b.kind = BlockKind::OneUpBrick;
+                break;
             default:
                 b.kind = BlockKind::QuestionCoin;
                 break;
@@ -92,18 +98,32 @@ void World::buildEnemies(uint8_t roomIndex) {
         const level_data::EnemyDef& ed = d.enemies[i];
         if (ed.room != roomIndex) continue;
         Enemy e;
-        e.type = (ed.type == 1) ? EnemyType::Koopa : EnemyType::Goomba;
+        switch (ed.type) {
+            case 1: e.type = EnemyType::Koopa; break;
+            case 2: e.type = EnemyType::RedKoopa; break;
+            case 3: e.type = EnemyType::PiranhaPlant; break;
+            default: e.type = EnemyType::Goomba; break;
+        }
         e.state = EnemyState::Inactive;
         e.spawnX = ed.x;
         e.spawnFeetRow = ed.y;
         e.spawnRoom = ed.room;
         e.spawnGroup = ed.group;
         e.spawned = false;
-        e.dir = -1;
-        e.w = kGoombaW;
-        e.h = (e.type == EnemyType::Koopa) ? kKoopaH : kGoombaH;
-        e.x = static_cast<float>(ed.x) * 16.0f + 1.0f;
-        e.y = static_cast<float>(ed.y) * 16.0f - static_cast<float>(e.h);
+        if (e.type == EnemyType::PiranhaPlant) {
+            // Bound to the top row of a 2-tile pipe (x is the left tile).
+            e.dir = 0;
+            e.w = 16;
+            e.h = static_cast<int>(kPiranhaHeight);
+            e.x = static_cast<float>(ed.x + 1) * 16.0f - 8.0f;
+            e.y = static_cast<float>(ed.y) * 16.0f;
+        } else {
+            e.dir = -1;
+            e.w = kGoombaW;
+            e.h = (e.type == EnemyType::Goomba) ? kGoombaH : kKoopaH;
+            e.x = static_cast<float>(ed.x) * 16.0f + 1.0f;
+            e.y = static_cast<float>(ed.y) * 16.0f - static_cast<float>(e.h);
+        }
         enemies[enemyCount++] = e;
     }
     for (int i = enemyCount; i < kMaxEnemies; ++i) {
@@ -581,6 +601,35 @@ void World::bumpBlockAt(int tx, int ty) {
                 emitSfx(Sfx::Bump);
             }
             break;
+
+        case BlockKind::PowerBrick:
+            // Item brick (B-power): releases the power-up on the first hit
+            // and turns into a used block; never breaks.
+            if (b.state == BlockState::Active) {
+                b.state = BlockState::Used;
+                b.bumpTimer = 8;
+                spawnItem(player.big ? ItemType::FireFlower : ItemType::Mushroom, tx, ty);
+                emitSfx(Sfx::PowerupAppear);
+                bumpEnemiesOnBlock(tx, ty);
+            } else {
+                b.bumpTimer = 4;
+                emitSfx(Sfx::Bump);
+            }
+            break;
+
+        case BlockKind::OneUpBrick:
+            // Item brick (B-1up): releases a 1-Up mushroom on the first hit.
+            if (b.state == BlockState::Active) {
+                b.state = BlockState::Used;
+                b.bumpTimer = 8;
+                spawnItem(ItemType::OneUp, tx, ty);
+                emitSfx(Sfx::PowerupAppear);
+                bumpEnemiesOnBlock(tx, ty);
+            } else {
+                b.bumpTimer = 4;
+                emitSfx(Sfx::Bump);
+            }
+            break;
     }
 }
 
@@ -780,14 +829,27 @@ void World::stepEnemies() {
         if (!e.spawned) {
             // SMB1: an enemy appears once the screen's right edge plus 48 px
             // reaches its column. Singles appear at their column's left edge;
-            // pairs appear at the screen's right edge, 24 px apart.
+            // groups appear at the screen's right edge, 24 px apart.
             const float trigger = cameraX + static_cast<float>(kScreenW) + 48.0f;
             if (static_cast<float>(e.spawnX) * 16.0f <= trigger) {
                 e.spawned = true;
+                e.animTicks = 0;
+                e.timer = 0;
+                if (e.type == EnemyType::PiranhaPlant) {
+                    e.state = EnemyState::Piranha;
+                    e.dir = 0;
+                    e.w = 16;
+                    e.h = static_cast<int>(kPiranhaHeight);
+                    e.x = static_cast<float>(e.spawnX + 1) * 16.0f - 8.0f;
+                    e.y = static_cast<float>(e.spawnFeetRow) * 16.0f;
+                    e.emerge = 0;
+                    e.piranhaStage = 0;
+                    continue;
+                }
                 e.state = EnemyState::Walk;
                 e.dir = -1;
                 e.w = kGoombaW;
-                e.h = (e.type == EnemyType::Koopa) ? kKoopaH : kGoombaH;
+                e.h = (e.type == EnemyType::Goomba) ? kGoombaH : kKoopaH;
                 e.x = (e.spawnGroup == 0)
                     ? static_cast<float>(e.spawnX) * 16.0f + 1.0f
                     : cameraX + static_cast<float>(kScreenW) +
@@ -795,11 +857,13 @@ void World::stepEnemies() {
                 e.y = static_cast<float>(e.spawnFeetRow) * 16.0f - static_cast<float>(e.h);
                 e.vx = 0.0f;
                 e.vy = 0.0f;
-                e.animTicks = 0;
-                e.timer = 0;
             } else {
                 continue;
             }
+        }
+        if (e.type == EnemyType::PiranhaPlant) {
+            if (e.state == EnemyState::Piranha) stepPiranha(e);
+            continue;
         }
         if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) continue;
         if (e.state == EnemyState::Squashed) {
@@ -828,6 +892,19 @@ void World::stepEnemies() {
         if (floor) e.vy = 0.0f;
         ++e.animTicks;
 
+        // Red Koopa Troopas turn around at ledges instead of walking off.
+        if (floor && e.state == EnemyState::Walk && e.type == EnemyType::RedKoopa) {
+            const float probeX = (e.dir > 0)
+                ? e.x + static_cast<float>(e.w) + 1.0f
+                : e.x - 1.0f;
+            const int ptx = static_cast<int>(std::floor(probeX / 16.0f));
+            const int pty = static_cast<int>(
+                std::floor((e.y + static_cast<float>(e.h) + 2.0f) / 16.0f));
+            if (!isCellSolid(ptx, pty)) {
+                e.dir = static_cast<int8_t>(-e.dir);
+            }
+        }
+
         if (e.y > 260.0f) {
             e.state = EnemyState::Dead;
             continue;
@@ -854,6 +931,55 @@ void World::stepEnemies() {
             }
         }
     }
+}
+
+bool World::playerOverPipe(const Enemy& e) const {
+    const float pipeCx = static_cast<float>(e.spawnX + 1) * 16.0f;
+    const float pipeTop = static_cast<float>(e.spawnFeetRow) * 16.0f;
+    const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
+    const float feet = player.y + static_cast<float>(player.height);
+    return std::fabs(pcx - pipeCx) <= 28.0f &&
+           feet >= pipeTop - 48.0f && feet <= pipeTop + 16.0f;
+}
+
+void World::stepPiranha(Enemy& e) {
+    switch (e.piranhaStage) {
+        case 0:  // hidden inside the pipe
+            ++e.timer;
+            if (e.timer >= kPiranhaHideTicks) {
+                if (playerOverPipe(e)) {
+                    e.timer = kPiranhaHideTicks;  // stay down while the hero is on/over the pipe
+                } else {
+                    e.piranhaStage = 1;
+                    e.timer = 0;
+                }
+            }
+            break;
+        case 1:  // rising
+            ++e.emerge;
+            if (e.emerge >= kPiranhaHeight) {
+                e.emerge = kPiranhaHeight;
+                e.piranhaStage = 2;
+                e.timer = 0;
+            }
+            break;
+        case 2:  // out of the pipe
+            ++e.timer;
+            if (e.timer >= kPiranhaOutTicks) {
+                e.piranhaStage = 3;
+                e.timer = 0;
+            }
+            break;
+        default:  // lowering
+            if (e.emerge > 0) --e.emerge;
+            if (e.emerge == 0) {
+                e.piranhaStage = 0;
+                e.timer = 0;
+            }
+            break;
+    }
+    e.y = static_cast<float>(e.spawnFeetRow) * 16.0f - static_cast<float>(e.emerge);
+    ++e.animTicks;
 }
 
 void World::spawnFireball() {
@@ -906,7 +1032,8 @@ void World::stepFireballs() {
         }
         for (int i = 0; i < enemyCount; ++i) {
             Enemy& e = enemies[i];
-            if (e.state != EnemyState::Walk) continue;
+            if (e.state != EnemyState::Walk && e.state != EnemyState::Piranha) continue;
+            if (e.type == EnemyType::PiranhaPlant && e.emerge < 8) continue;
             if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
                 e.state = EnemyState::Dead;
                 addScorePopup(100, e.x + 7.0f, e.y);
@@ -1072,9 +1199,11 @@ void World::stepPlayerEnemyInteractions() {
     for (int i = 0; i < enemyCount; ++i) {
         Enemy& e = enemies[i];
         if (e.state != EnemyState::Walk && e.state != EnemyState::ShellIdle &&
-            e.state != EnemyState::ShellMoving) {
+            e.state != EnemyState::ShellMoving && e.state != EnemyState::Piranha) {
             continue;
         }
+        // A hidden (or barely peeking) Piranha Plant inside its pipe is safe.
+        if (e.state == EnemyState::Piranha && e.emerge < 8) continue;
         if (!overlapPlayer(e.x, e.y, e.w, e.h)) continue;
 
         // Invincible (Starman): enemies die on contact, the hero takes no hit.
@@ -1082,6 +1211,13 @@ void World::stepPlayerEnemyInteractions() {
             e.state = EnemyState::Dead;
             awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
             emitSfx(Sfx::Kick);
+            continue;
+        }
+
+        // Piranha Plants hurt on contact and cannot be stomped.
+        if (e.type == EnemyType::PiranhaPlant) {
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
             continue;
         }
 

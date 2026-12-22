@@ -82,7 +82,8 @@ struct PlayerState {
 };
 
 enum class BlockKind : uint8_t {
-    QuestionCoin, QuestionPower, Brick, TenCoinBrick, HiddenOneUp, StarBrick
+    QuestionCoin, QuestionPower, Brick, TenCoinBrick, HiddenOneUp, StarBrick,
+    PowerBrick, OneUpBrick
 };
 enum class BlockState : uint8_t { Active, Used, Broken };
 
@@ -102,8 +103,10 @@ struct Coin {
     bool collected = false;
 };
 
-enum class EnemyType : uint8_t { Goomba, Koopa };
-enum class EnemyState : uint8_t { Inactive, Walk, Squashed, ShellIdle, ShellMoving, Dead };
+enum class EnemyType : uint8_t { Goomba, Koopa, RedKoopa, PiranhaPlant };
+enum class EnemyState : uint8_t {
+    Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
+};
 
 struct Enemy {
     EnemyType type = EnemyType::Goomba;
@@ -115,9 +118,13 @@ struct Enemy {
     uint8_t timer = 0;
     uint8_t spawnX = 0, spawnFeetRow = 13;
     uint8_t spawnRoom = 0;
-    /// 0 = single at its column; 1/2 = pair member spawned at screen edge.
+    /// 0 = single at its column; 1..3 = group member spawned at screen edge.
     uint8_t spawnGroup = 0;
     bool spawned = false;
+    /// Piranha Plant: pixels currently out of the pipe (0 hidden, 24 out)
+    /// and cycle stage (0 hidden wait, 1 rising, 2 out wait, 3 lowering).
+    uint8_t emerge = 0;
+    uint8_t piranhaStage = 0;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
@@ -202,6 +209,11 @@ public:
     static constexpr uint8_t kPopupTicks = 48;
     static constexpr uint8_t kDebrisTicks = 90;
     static constexpr uint8_t kPipeTicks = 28;
+    /// Piranha Plant cycle (SMB1 style): hidden wait, rise 1 px/tick, out
+    /// wait, sink 1 px/tick. 24 px of plant come out of the pipe.
+    static constexpr uint8_t kPiranhaHeight = 24;
+    static constexpr uint8_t kPiranhaHideTicks = 80;
+    static constexpr uint8_t kPiranhaOutTicks = 64;
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -363,6 +375,8 @@ private:
     void applyPlatformCarry();
 
     void stepEnemies();
+    void stepPiranha(Enemy& e);
+    bool playerOverPipe(const Enemy& e) const;
     void stepItems();
     void stepFireballs();
     void stepPlayerEnemyInteractions();

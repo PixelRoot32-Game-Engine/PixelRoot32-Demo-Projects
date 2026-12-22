@@ -121,6 +121,9 @@ enum EnemyFrame : uint8_t {
     kGoombaWalk0 = 0, kGoombaWalk1, kGoombaWalk2, kGoombaWalk3, kGoombaFlat,
     kKoopaWalk0, kKoopaWalk1, kKoopaWalk2, kKoopaWalk3,
     kShellSpin0, kShellSpin1, kShellSpin2, kShellSpin3,
+    kKoopaRedWalk0, kKoopaRedWalk1, kKoopaRedWalk2, kKoopaRedWalk3,
+    kShellRed0, kShellRed1, kShellRed2, kShellRed3,
+    kPiranhaClosed, kPiranhaOpen,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -138,6 +141,18 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_shell_spin1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_shell_spin2_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_shell_spin3_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    // Red Koopa Troopa (ledge turner): same art with red shell colours.
+    PR32_SPRITE(ENEMY_koopa_red_walk0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_walk2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_walk3_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_shell_red0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_shell_red1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_shell_red2_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_shell_red3_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    // Piranha Plant: 16x24 art bottom-aligned in the 16x32 cell.
+    PR32_SPRITE(ENEMY_piranha0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_piranha1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
 };
 
 enum ItemFrame : uint8_t {
