@@ -88,12 +88,16 @@ and generated sources; regenerate the exports from ToolSuite if you edit them.
 
 **Tilemap exporter notes.**
 
-- ToolSuite's `ImageProcessor::toMultibpp` writes nibble `k` for colour `k`,
-  while `buildPaletteMetadata` reserves index 0 for transparent and emits colour
-  `k` at `k+1`. The exported tilemap data committed here already has the
-  non-zero nibbles of both `TILESET_DATA_POOL`s shifted by one; if you re-export
-  from the same ToolSuite build, apply that +1 shift (the engine's 4bpp tile
-  path skips index 0).
+- ToolSuite's tilemap exporter builds its conversion palette by prepending
+  `#000000` (transparent) to the sorted colour list, which already starts with
+  `#000000` when the art uses ink black. The duplicate makes black collide with
+  the next colour's 4bpp index and every emitted nibble lands one slot early
+  (hills grey, clouds green, black glyphs green dark). Shifting nibbles cannot
+  recover the black pixels, so `_ref/tools/build_assets.py::rebuild_tilemap_pool`
+  re-encodes both `TILESET_DATA_POOL`s from the authored `tileset.png` using the
+  colour order in the exported `CUSTOM_PALETTE_DATA`; the committed tilemaps are
+  already re-encoded. If you re-export from the same ToolSuite build, re-run that
+  step (the engine's 4bpp tile path skips index 0).
 - ToolSuite's `ExportOrchestrator::collectBehaviorLayerData` forces `TILE_SOLID`
   on every cell (`tileIndex >= 0`, including blank tile 0) of a layer marked
   `collisionLayer`. The scene specs therefore set `"collisionLayer": false` and
@@ -119,7 +123,10 @@ maroon `#8C2543`, crimson `#BE2856`, red `#CD2F50`, yellow `#FBCD1E`, skin
 swaps red and white (sprite palette slot 1). The ground grass strip uses green
 shade `#3FA753` so it reads apart from the bright-green hills and bushes; the
 Koopa Troopa and spinning shell use a green dark `#2C6335` dome with green
-shade `#3FA753` scutes for the same reason.
+shade `#3FA753` scutes for the same reason. The overworld sky is a solid
+`#5C94FC` fill drawn by the scene behind the tilemap (`drawFilledRectangleW`,
+outside the 15-colour palette), with white clouds and ink-black castle
+openings; the bonus room keeps its black background.
 
 Sizes and proportions follow the NES reference sheets:
 

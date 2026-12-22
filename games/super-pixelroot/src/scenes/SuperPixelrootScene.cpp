@@ -48,6 +48,11 @@ constexpr Color kColWhite = static_cast<Color>(15);    // #FFFFFF
 constexpr Color kColRed = static_cast<Color>(11);      // #CD2F50
 constexpr Color kColYellow = static_cast<Color>(14);   // #FBCD1E
 
+// Overworld sky: raw RGB565 fill behind the tilemap (blank cells are
+// transparent).  NES sky blue #5C94FC.  Not part of the 15-colour sprite
+// palette, so it is drawn with drawFilledRectangleW instead of a Color index.
+constexpr uint16_t kColSkyBlue = 0x5CBF;               // RGB(92, 148, 252)
+
 inline float sc(Scalar v) {
     return static_cast<float>(v);  // Scalar is float or Fixed16 (explicit operator float)
 }
@@ -398,7 +403,11 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     const int camX = rnd(world.cameraX);
 
     renderer.setDisplayOffset(0, 0);
-    renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
+    if (world.level == rules::LevelId::Overworld) {
+        renderer.drawFilledRectangleW(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColSkyBlue);
+    } else {
+        renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
+    }
     renderer.setDisplayOffset(-camX, 0);
 
     if (world.level == rules::LevelId::Overworld) {
@@ -433,7 +442,7 @@ void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) 
     for (int i = 0; i < world.blockCount; ++i) {
         const rules::Block& b = world.blocks[i];
         if (b.state == rules::BlockState::Broken) {
-            renderer.drawFilledRectangle(b.tx * 16, b.ty * 16, 16, 16, kColBlack);
+            renderer.drawFilledRectangleW(b.tx * 16, b.ty * 16, 16, 16, kColSkyBlue);
         }
     }
     // Used blocks (question blocks after being hit, hidden block revealed).
