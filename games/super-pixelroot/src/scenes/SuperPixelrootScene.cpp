@@ -26,6 +26,7 @@
 #include "generated/audio/smb_gameover.h"
 #include "generated/audio/smb_sfx.h"
 #include "generated/tilemaps/superpixelroot_level_1_1.h"
+#include "generated/tilemaps/superpixelroot_level_1_2.h"
 
 namespace pr32 = pixelroot32;
 
@@ -44,11 +45,13 @@ using pr32::math::Vector2;
 
 // Palette-relative colours. kSpritePalette orders its entries by sorted RGB,
 // so these indices resolve to the style palette (see _ref/tools/STYLE_SPEC.md).
-constexpr Color kColBlack = static_cast<Color>(0);     // #000000
-constexpr Color kColGray = static_cast<Color>(7);      // #868686 (gray mid)
-constexpr Color kColWhite = static_cast<Color>(15);    // #FFFFFF
-constexpr Color kColRed = static_cast<Color>(11);      // #CD2F50
-constexpr Color kColYellow = static_cast<Color>(14);   // #FBCD1E
+constexpr Color kColBlack = static_cast<Color>(0);      // #000000
+constexpr Color kColCharcoal = static_cast<Color>(3);   // #3A3634
+constexpr Color kColGray = static_cast<Color>(7);       // #868686 (gray mid)
+constexpr Color kColOrange = static_cast<Color>(12);    // #E76F48
+constexpr Color kColRed = static_cast<Color>(11);       // #CD2F50
+constexpr Color kColYellow = static_cast<Color>(14);    // #FBCD1E
+constexpr Color kColWhite = static_cast<Color>(15);     // #FFFFFF
 
 // Overworld sky: raw RGB565 fill behind the tilemap (blank cells are
 // transparent).  Deep sky blue #3568D8, darker than the NES #5C94FC so the
@@ -64,8 +67,40 @@ inline int rnd(float v) {
     return static_cast<int>(std::floor(v + 0.5f));
 }
 
-constexpr uint16_t kOverworldRoomIndex = 0;
-constexpr uint16_t kBonusRoomIndex = 1;
+// Per-level rendering assets. The room order of every exported Room layer
+// matches the rules layer's room order (Levels.cpp).
+struct LevelVisuals {
+    pr32::graphics::TileMap4bpp* tilemap;
+    const pr32::gameplay::RoomLayer* roomLayer;
+    const pr32::physics::TileBehaviorLayer* behaviorLayer;
+    void (*initTilemap)();
+    int cells;
+};
+
+const LevelVisuals kLevelVisuals[] = {
+    {
+        &level_1_1::background,
+        &level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER,
+        &level_1_1::behavior_layers[0],
+        &level_1_1::init,
+        211 * 30,
+    },
+    {
+        &level_1_2::background,
+        &level_1_2::SUPERPIXELROOT_LEVEL_1_2_ROOM_LAYER,
+        &level_1_2::behavior_layers[0],
+        &level_1_2::init,
+        192 * 45,
+    },
+};
+
+inline const LevelVisuals& visualsFor(rules::LevelId level) {
+    const int idx = static_cast<int>(level);
+    if (idx < 0 || idx >= static_cast<int>(sizeof(kLevelVisuals) / sizeof(kLevelVisuals[0]))) {
+        return kLevelVisuals[0];
+    }
+    return kLevelVisuals[idx];
+}
 
 #ifdef SUPER_PIXELROOT_PROFILE
 inline uint32_t profileMicros() {
@@ -80,28 +115,20 @@ inline uint32_t profileMicros() {
 }
 #endif
 
-// The overworld and the bonus room share one scene tilemap: the bonus room
-// sits below the overworld at its exported Room origin (as painted in the
-// reference sheet). The rules layer keeps bonus coordinates local, so drawing
-// the map for the bonus room shifts it by this many pixels.
-inline int bonusRoomOriginX() {
-    return static_cast<int>(
-               level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER.rooms[kBonusRoomIndex].originCol) *
-           static_cast<int>(level_1_1::TILE_SIZE);
-}
-
-inline int bonusRoomOriginY() {
-    return static_cast<int>(
-               level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER.rooms[kBonusRoomIndex].originRow) *
-           static_cast<int>(level_1_1::TILE_SIZE);
-}
-
 // Jump animation frame (0 takeoff, 1 rise, 2 apex/slow, 3 fall) from vy (px/tick).
 inline uint8_t jumpFrameFor(float vy) {
     if (vy < -2.4f) return 0u;
     if (vy < -0.8f) return 1u;
     if (vy < 1.2f) return 2u;
     return 3u;
+}
+
+inline bool maskBit(const uint8_t* mask, int index) {
+    return (mask[index >> 3] & static_cast<uint8_t>(1u << (index & 7))) != 0;
+}
+
+inline void setMaskBit(uint8_t* mask, int index) {
+    mask[index >> 3] |= static_cast<uint8_t>(1u << (index & 7));
 }
 
 }  // namespace
@@ -145,7 +172,9 @@ SuperPixelrootScene::SuperPixelrootScene()
     : playerActor(pr32::math::toScalar(0.0f), pr32::math::toScalar(0.0f),
                   rules::kPlayerWidth, rules::kPlayerSmallHeight) {
     tileBodyCount = 0;
+    platformActorCount = 0;
     for (auto& b : blockBodies) b = nullptr;
+    for (auto& p : platformActors) p = nullptr;
 }
 
 void SuperPixelrootScene::init() {
@@ -154,6 +183,7 @@ void SuperPixelrootScene::init() {
     // Delete any bodies from a previous init (the base reset already cleared
     // the scene and collision system).
     cleanupStaticBodies();
+    cleanupPlatformActors();
 
     fixedStep.reset();
     animCounter = 0;
@@ -161,28 +191,6 @@ void SuperPixelrootScene::init() {
     pr32::graphics::enableDualPaletteMode(true);
     pr32::graphics::setSpriteCustomPaletteSlot(0, generated::kSpritePalette);
     pr32::graphics::setSpriteCustomPaletteSlot(1, generated::kSpritePaletteFire);
-    level_1_1::init();
-    // Blank-cell mask: the exported map uses tile 1 for empty cells; every
-    // other tile draws. runtimeMask makes drawTileMap skip the blank cells
-    // before the 16x16 pixel loop.
-    std::memset(tileVisibleMask, 0, sizeof(tileVisibleMask));
-    {
-        const uint8_t* indices = level_1_1::background.indices;
-        const int cells = static_cast<int>(level_1_1::background.width) *
-                          static_cast<int>(level_1_1::background.height);
-        for (int i = 0; i < cells; ++i) {
-            if (indices[i] > 1) {
-                tileVisibleMask[i >> 3] |= static_cast<uint8_t>(1u << (i & 7));
-            }
-        }
-        level_1_1::background.runtimeMask = tileVisibleMask;
-    }
-    // The exported Room layer is the single source of truth for both areas:
-    // room 0 is the overworld, room 1 the bonus room inside the same tilemap.
-    if (pr32::gameplay::buildRoomGraph(level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER,
-                                       roomGraph) > 0) {
-        setRoomGraph(&roomGraph);
-    }
 
     // Sound profile is configuration; apply it before the first music play.
     {
@@ -204,8 +212,14 @@ void SuperPixelrootScene::init() {
     playerActor.setCollisionMask(kLayerTiles);
     addEntity(&playerActor);
 
-    world.newGame();
     builtRevision = 0xFF;
+    builtBlockRevision = 0xFF;
+    builtLevel = 0xFF;
+    world.newGame();
+    if (startLevelOverride_ != rules::LevelId::Count) {
+        world.debugStartInLevel(startLevelOverride_);
+        startLevelOverride_ = rules::LevelId::Count;
+    }
     rebuildForLevel();
     syncActorFromRules();
 }
@@ -232,14 +246,19 @@ void SuperPixelrootScene::cleanupStaticBodies() {
     }
 }
 
-bool SuperPixelrootScene::isBreakableBrickAt(int tx, int ty) const {
-    const int bi = world.findBlock(tx, ty);
-    return bi >= 0 && world.blocks[bi].kind == rules::BlockKind::Brick;
+void SuperPixelrootScene::cleanupPlatformActors() {
+    for (int i = 0; i < platformActorCount; ++i) {
+        if (platformActors[i] != nullptr) {
+            removeEntity(platformActors[i]);
+            delete platformActors[i];
+            platformActors[i] = nullptr;
+        }
+    }
+    platformActorCount = 0;
 }
 
 void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer& layer,
-                                          const pr32::gameplay::RoomData& room,
-                                          bool excludeBreakableBricks) {
+                                          const pr32::gameplay::RoomData& room) {
     const int layerW = static_cast<int>(layer.width);
     const int layerH = static_cast<int>(layer.height);
     const int colStart = static_cast<int>(room.originCol);
@@ -250,19 +269,21 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     if (colStart < 0 || rowStart < 0 || colStart + w > layerW || rowStart + h > layerH) return;
     if (w > 211 || h > 255) return;
 
-    // Each room builds bodies in its own local coordinates: the scene draws
-    // and simulates the bonus room with the rules layer's local coordinates.
-    //
-    // Breakable bricks are excluded: they get one individual body each (see
-    // buildBlockBodies) so breaking one removes exactly its body. Every other
-    // block (question, ten-coin, hidden 1-Up) stays solid forever, so it is
-    // merged into the tile rectangles. No temporary layer copy is kept: the
-    // exclusion is checked against the block table while sweeping.
+    // Broken bricks are excluded so the player can walk through them; every
+    // other solid cell (including active bricks and interactive blocks) is
+    // merged into rectangles. `brokenMask` is built once per rebuild instead
+    // of scanning the block table per cell.
+    std::memset(brokenMask, 0, sizeof(brokenMask));
+    for (int i = 0; i < world.blockCount; ++i) {
+        const rules::Block& b = world.blocks[i];
+        if (b.state != rules::BlockState::Broken) continue;
+        if (b.tx < w && b.ty < h) {
+            setMaskBit(brokenMask, static_cast<int>(b.ty) * w + static_cast<int>(b.tx));
+        }
+    }
     auto solid = [&](int x, int y) -> bool {
         if (layer.data[(rowStart + y) * layerW + colStart + x] == 0) return false;
-        if (excludeBreakableBricks && isBreakableBrickAt(colStart + x, rowStart + y)) {
-            return false;
-        }
+        if (maskBit(brokenMask, y * w + x)) return false;
         return true;
     };
 
@@ -310,14 +331,12 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
 
 void SuperPixelrootScene::buildBlockBodies() {
     for (auto& b : blockBodies) b = nullptr;
-    if (world.level != rules::LevelId::Overworld) return;
-
-    // Only breakable bricks need their own body: the tile sweep merges every
-    // other block kind (never broken) into the static tile rectangles.
+    // Bricks and question blocks are part of the merged tile rectangles
+    // (broken bricks are excluded on rebuild). Only invisible hidden blocks
+    // need their own body because they are not painted in the tilemap.
     for (int i = 0; i < world.blockCount && i < rules::World::kMaxBlocks; ++i) {
         const rules::Block& b = world.blocks[i];
-        if (b.kind != rules::BlockKind::Brick) continue;
-        if (b.state == rules::BlockState::Broken) continue;
+        if (b.kind != rules::BlockKind::HiddenOneUp) continue;
         auto* body = new pr32::physics::StaticActor(
             pr32::math::toScalar(static_cast<float>(b.tx) * 16.0f),
             pr32::math::toScalar(static_cast<float>(b.ty) * 16.0f), 16, 16);
@@ -328,37 +347,95 @@ void SuperPixelrootScene::buildBlockBodies() {
     }
 }
 
-void SuperPixelrootScene::syncBlockBodies() {
-    if (world.level != rules::LevelId::Overworld) return;
-    for (int i = 0; i < world.blockCount && i < rules::World::kMaxBlocks; ++i) {
-        if (blockBodies[i] != nullptr && world.blocks[i].state == rules::BlockState::Broken) {
-            removeEntity(blockBodies[i]);
-            delete blockBodies[i];
-            blockBodies[i] = nullptr;
-        }
+void SuperPixelrootScene::rebuildPlatforms() {
+    cleanupPlatformActors();
+    for (int i = 0; i < world.platformCount && i < rules::World::kMaxPlatforms; ++i) {
+        const rules::Platform& p = world.platforms[i];
+        auto* actor = new pr32::physics::KinematicActor(
+            pr32::math::toScalar(p.x), pr32::math::toScalar(p.y), p.w, p.h);
+        actor->setCollisionLayer(kLayerTiles);
+        actor->setCollisionMask(0);
+        actor->setOneWay(true);
+        addEntity(actor);
+        platformActors[platformActorCount++] = actor;
     }
 }
 
 void SuperPixelrootScene::rebuildForLevel() {
     builtRevision = world.levelRevision;
-    cleanupStaticBodies();
-    const bool bonus = world.level == rules::LevelId::Bonus;
-    const auto& roomLayer = level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER;
-    const auto& layer = level_1_1::behavior_layers[0];
-    if (!bonus) {
-        buildTileBodies(layer, roomLayer.rooms[kOverworldRoomIndex], true);
-    } else {
-        buildTileBodies(layer, roomLayer.rooms[kBonusRoomIndex], false);
+    builtBlockRevision = world.blockRevision;
+
+    const LevelVisuals& vis = visualsFor(world.level);
+    const bool levelChanged = builtLevel != static_cast<uint8_t>(world.level);
+    if (levelChanged) {
+        builtLevel = static_cast<uint8_t>(world.level);
+        // Each exported tilemap installs its own background palette; tiles
+        // reference that palette's indices.
+        vis.initTilemap();
+        std::memset(tileVisibleMask, 0, sizeof(tileVisibleMask));
+        const uint8_t* indices = vis.tilemap->indices;
+        for (int i = 0; i < vis.cells; ++i) {
+            if (indices[i] > 1) setMaskBit(tileVisibleMask, i);
+        }
+        vis.tilemap->runtimeMask = tileVisibleMask;
+        if (pr32::gameplay::buildRoomGraph(*vis.roomLayer, roomGraph) > 0) {
+            setRoomGraph(&roomGraph);
+        }
     }
-    if (roomGraph.roomCount() > 0) {
-        roomGraph.enterRoom(bonus ? kBonusRoomIndex : kOverworldRoomIndex, nullptr);
+
+    cleanupStaticBodies();
+    const uint8_t roomIdx = world.room;
+    if (roomIdx < vis.roomLayer->roomCount) {
+        buildTileBodies(*vis.behaviorLayer, vis.roomLayer->rooms[roomIdx]);
+        if (roomGraph.roomCount() > 0) {
+            roomGraph.enterRoom(roomIdx, nullptr);
+        }
+    }
+    buildBlockBodies();
+    rebuildPlatforms();
+    syncPlatformActors();
+}
+
+void SuperPixelrootScene::rebuildTileBodiesOnly() {
+    builtBlockRevision = world.blockRevision;
+    const LevelVisuals& vis = visualsFor(world.level);
+    cleanupStaticBodies();
+    const uint8_t roomIdx = world.room;
+    if (roomIdx < vis.roomLayer->roomCount) {
+        buildTileBodies(*vis.behaviorLayer, vis.roomLayer->rooms[roomIdx]);
     }
     buildBlockBodies();
 }
 
 void SuperPixelrootScene::debugStartInBonusRoom() {
-    world.debugStartInBonusRoom();
+    debugStartInRoom(rules::LevelId::World11, 1);
+}
+
+void SuperPixelrootScene::debugStartInLevel(rules::LevelId id) {
+    world.debugStartInLevel(id);
     rebuildForLevel();
+    syncActorFromRules();
+}
+
+void SuperPixelrootScene::debugStartInRoom(rules::LevelId id, uint8_t roomIndex) {
+    world.debugStartInRoom(id, roomIndex);
+    rebuildForLevel();
+    syncActorFromRules();
+}
+
+void SuperPixelrootScene::debugTeleportPlayer(float x, float feetY) {
+    world.teleportPlayerFeet(x, feetY);
+    world.player.onGround = false;
+    syncActorFromRules();
+}
+
+void SuperPixelrootScene::debugSetPlayerBig(bool big) {
+    const float feet = world.player.y + static_cast<float>(world.player.height);
+    world.player.big = big;
+    world.player.fire = big && world.player.fire;
+    world.player.crouching = false;
+    world.player.height = big ? rules::kPlayerBigHeight : rules::kPlayerSmallHeight;
+    world.player.y = feet - static_cast<float>(world.player.height);
     syncActorFromRules();
 }
 
@@ -374,6 +451,21 @@ void SuperPixelrootScene::syncActorFromRules() {
         std::fabs(ay - world.player.y) > 0.001f) {
         playerActor.setPosition(Vector2(pr32::math::toScalar(world.player.x),
                                         pr32::math::toScalar(world.player.y)));
+    }
+}
+
+void SuperPixelrootScene::syncPlatformActors() {
+    const int count = world.platformCount < platformActorCount
+        ? world.platformCount : platformActorCount;
+    for (int i = 0; i < count; ++i) {
+        const rules::Platform& p = world.platforms[i];
+        auto* actor = platformActors[i];
+        if (actor == nullptr) continue;
+        actor->setPosition(Vector2(pr32::math::toScalar(p.x), pr32::math::toScalar(p.y)));
+        // The engine carries a rider by the floor body's velocity; a wrap tick
+        // must not carry (the platform teleports to the other end).
+        const float vy = p.wrapped ? 0.0f : p.dir * p.speed * rules::kTicksPerSecond;
+        actor->setVelocity(Vector2(pr32::math::toScalar(0.0f), pr32::math::toScalar(vy)));
     }
 }
 
@@ -415,6 +507,9 @@ void SuperPixelrootScene::runOneTick() {
 
     if (world.isEngineDriven()) {
         syncActorFromRules();
+        // Platform actors get this tick's position and velocity before the
+        // player moves, so the engine's KINEMATIC-floor carry uses them.
+        syncPlatformActors();
 
         // Engine quirk workaround: Rect::intersects() is inclusive, so an actor
         // whose bottom edge sits exactly on the floor top counts as colliding
@@ -454,8 +549,9 @@ void SuperPixelrootScene::runOneTick() {
 
     if (world.levelRevision != builtRevision) {
         rebuildForLevel();
+    } else if (world.blockRevision != builtBlockRevision) {
+        rebuildTileBodiesOnly();
     }
-    syncBlockBodies();
     syncActorFromRules();
 
     for (uint8_t i = 0; i < world.sfxCount; ++i) {
@@ -523,9 +619,10 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     uint32_t profMark = profDraw0;
 #endif
     const int camX = rnd(world.cameraX);
+    const bool overworldTheme = world.roomTheme() == rules::RoomTheme::Overworld;
 
     renderer.setDisplayOffset(0, 0);
-    if (world.level == rules::LevelId::Overworld) {
+    if (overworldTheme) {
         renderer.drawFilledRectangleW(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColSkyBlue);
     } else {
         renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
@@ -536,18 +633,25 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     profMark = profileMicros();
 #endif
 
-    if (world.level == rules::LevelId::Overworld) {
-        renderer.drawTileMap(level_1_1::background, 0, 0, pr32::graphics::LayerType::Static);
-    } else {
-        // Bonus room shares the scene tilemap at its Room origin; the rules
-        // layer keeps local bonus coordinates, so the map shifts by the origin.
-        renderer.drawTileMap(level_1_1::background, -bonusRoomOriginX(), -bonusRoomOriginY(),
-                             pr32::graphics::LayerType::Static);
+    {
+        const LevelVisuals& vis = visualsFor(world.level);
+        const uint8_t roomIdx = world.room;
+        if (roomIdx < vis.roomLayer->roomCount) {
+            const auto& room = vis.roomLayer->rooms[roomIdx];
+            // The rules layer keeps room-local coordinates; the exported map
+            // holds every room at its sheet position, so shift by the origin.
+            renderer.drawTileMap(*vis.tilemap,
+                                 -static_cast<int>(room.originCol) * 16,
+                                 -static_cast<int>(room.originRow) * 16,
+                                 pr32::graphics::LayerType::Static);
+        }
     }
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.tilemapUs += profileMicros() - profMark;
     profMark = profileMicros();
 #endif
+    drawLevelTexts(renderer);
+    drawPlatforms(renderer);
     drawBlocksOverlay(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.blocksUs += profileMicros() - profMark;
@@ -583,23 +687,62 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
 #endif
 }
 
+void SuperPixelrootScene::drawLevelTexts(pr32::graphics::Renderer& renderer) {
+    // Decorative level texts (e.g. the warp zone sign); drawn in room-local
+    // coordinates while the world camera offset is active.
+    const rules::LevelDef& d = world.def();
+    const Font* font = &generated::kFont;
+    for (int i = 0; i < d.textCount; ++i) {
+        const level_data::TextDef& t = d.texts[i];
+        if (t.room != world.room || t.text == nullptr) continue;
+        int x = static_cast<int>(t.x) * 16;
+        const int y = static_cast<int>(t.y) * 16 + 4;
+        if (t.text[0] != '\0' && t.text[1] == '\0') x += 4;  // single glyph centred
+        renderer.drawText(t.text, x, y, kColWhite, 1, font);
+    }
+}
+
+void SuperPixelrootScene::drawPlatforms(pr32::graphics::Renderer& renderer) {
+    for (int i = 0; i < world.platformCount; ++i) {
+        const rules::Platform& p = world.platforms[i];
+        const int x = rnd(p.x);
+        const int y = rnd(p.y);
+        const int w = p.w;
+        // Flat platform: yellow top band, orange body with charcoal notches,
+        // charcoal underside (mirrors the reference's orange strip).
+        renderer.drawFilledRectangle(x, y, w, 4, kColYellow);
+        renderer.drawFilledRectangle(x, y + 4, w, 8, kColOrange);
+        renderer.drawFilledRectangle(x, y + 12, w, 4, kColCharcoal);
+        for (int nx = 6; nx < w - 4; nx += 14) {
+            renderer.drawFilledRectangle(x + nx, y + 4, 4, 4, kColCharcoal);
+        }
+    }
+}
+
 void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) {
     using namespace assets;
-    if (world.level == rules::LevelId::Bonus) {
-        for (int i = 0; i < world.bonusCoinCount; ++i) {
-            const rules::Coin& c = world.bonusCoins[i];
-            if (c.collected) {
-                renderer.drawFilledRectangle(c.tx * 16, c.ty * 16, 16, 16, kColBlack);
-            }
+    const bool overworldTheme = world.roomTheme() == rules::RoomTheme::Overworld;
+    auto eraseTile = [&](int x, int y) {
+        if (overworldTheme) {
+            renderer.drawFilledRectangleW(x, y, 16, 16, kColSkyBlue);
+        } else {
+            renderer.drawFilledRectangle(x, y, 16, 16, kColBlack);
         }
-        return;
+    };
+
+    // Collected coins of the current room are erased to the room background.
+    for (int i = 0; i < world.coinCount; ++i) {
+        const rules::Coin& c = world.coins[i];
+        if (c.room == world.room && c.collected) {
+            eraseTile(c.tx * 16, c.ty * 16);
+        }
     }
 
-    // Broken bricks and the picked-up hidden block area are erased to sky.
+    // Broken bricks are erased to the room background.
     for (int i = 0; i < world.blockCount; ++i) {
         const rules::Block& b = world.blocks[i];
         if (b.state == rules::BlockState::Broken) {
-            renderer.drawFilledRectangleW(b.tx * 16, b.ty * 16, 16, 16, kColSkyBlue);
+            eraseTile(b.tx * 16, b.ty * 16);
         }
     }
     // Used blocks (question blocks after being hit, hidden block revealed).
@@ -780,7 +923,7 @@ void SuperPixelrootScene::drawHud(pr32::graphics::Renderer& renderer) {
     renderer.drawText(buf, 104, 22, kColWhite, 1, font);
 
     renderer.drawText("WORLD", 144, 12, kColWhite, 1, font);
-    renderer.drawText("1-1", 152, 22, kColWhite, 1, font);
+    renderer.drawText(world.def().label, 152, 22, kColWhite, 1, font);
 
     renderer.drawText("TIME", 200, 12, kColWhite, 1, font);
     std::snprintf(buf, sizeof(buf), "%03u", static_cast<unsigned>(world.timeLeft));

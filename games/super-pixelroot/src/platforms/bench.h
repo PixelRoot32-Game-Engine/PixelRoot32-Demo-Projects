@@ -10,8 +10,12 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto   (default: runjump)
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl
+//                 (default: runjump)
 //   frames        frame count override
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
+//   --room <n>    with --level, start in a room of that level (default 0)
+//   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
 //   --shot <frame>=<path.ppm>   save the RGB framebuffer at that frame (repeatable)
 //   --realtime    replicate the native loop pacing (SDL present + SDL_Delay(1))
@@ -24,11 +28,18 @@
 //   idle      no input
 //   walk      Right held
 //   runjump   Right + Run (B) held, Jump (A) pulsed 12 of every 48 frames
-//   bonus     start in the bonus room, run onto the pipe, step into the gap,
-//             exit pipe to the overworld, then run/jump
+//   bonus     start in the 1-1 bonus room, run onto the pipe, step into the
+//             gap, exit pipe to the overworld, then run/jump
 //   full      idle 60 -> walk 120 -> runjump for the rest
 //   auto      closed-loop bot: reads World state each frame, jumps for pits,
 //             walls and enemies ahead (soak test of the whole play loop)
+//   w12       start in World 1-2: run right into the start pipe, then run/jump
+//             through the underground room (warps, platforms, enemies)
+//   underground  start directly in the 1-2 underground room (densest room)
+//   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
+//             gap), crouch-slides under it and stands up after; must pass x=896
+//   crawl     same overhang, but Down is pressed only after stopping at the
+//             wall (crouch-crawl fallback); must pass x=896 standing again
 
 #ifdef PLATFORM_BENCH
 
@@ -132,6 +143,14 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.jump = (f % 48) < 12;
         return;
     }
+    if (scenario == "w12" || scenario == "underground") {
+        // Run right and pulse jumps: crosses the start pipe warp into the
+        // underground room and exercises warps, platforms and enemies.
+        in.right = true;
+        in.run = true;
+        in.jump = (frame % 48) < 12;
+        return;
+    }
     // runjump (default)
     in.right = true;
     in.run = true;
@@ -144,6 +163,10 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "bonus") return 600;
     if (scenario == "full") return 1200;
     if (scenario == "auto") return 3600;
+    if (scenario == "w12") return 1200;
+    if (scenario == "underground") return 900;
+    if (scenario == "slide") return 240;
+    if (scenario == "crawl") return 300;
     return 900;
 }
 
@@ -193,6 +216,23 @@ void applyAuto(const superpixelroot::rules::World& w, int& jumpFrames, InputStat
     if (jumpFrames > 0) {
         in.jump = true;
         --jumpFrames;
+    }
+}
+
+// Crouch-slide harness: big hero runs right along the 1-2 underground floor
+// toward the low brick overhang at cols 54..55 (row 11 solid, row 12 free =
+// one-tile-high gap). `slide` crouches before the overhang and releases Down
+// mid-gap (the hero must stay crouched while the brick is above him); `crawl`
+// presses Down only after stopping at the wall (crawl fallback).
+void applySlide(const superpixelroot::rules::World& w, bool crawl, InputState& in) {
+    in = InputState{};
+    in.right = true;
+    in.run = true;
+    const float x = w.player.x;
+    if (crawl) {
+        if (x > 851.5f && x < 56.0f * 16.0f + 12.0f) in.down = true;
+    } else if (x > 54.0f * 16.0f - 44.0f && x < 54.0f * 16.0f + 8.0f) {
+        in.down = true;
     }
 }
 
@@ -251,6 +291,11 @@ int main(int argc, char* argv[]) {
     bool present = false;
     bool window = false;
     bool focus = false;
+    std::string levelArg;
+    int roomArg = -1;
+    bool hasTeleport = false;
+    float teleportX = 0.0f;
+    float teleportFeetY = 0.0f;
 
     int argi = 1;
     while (argi < argc) {
@@ -262,6 +307,18 @@ int main(int argc, char* argv[]) {
             const size_t eq = spec.find('=');
             if (eq != std::string::npos) {
                 shots.emplace_back(std::atoi(spec.substr(0, eq).c_str()), spec.substr(eq + 1));
+            }
+        } else if (a == "--level" && argi + 1 < argc) {
+            levelArg = argv[++argi];
+        } else if (a == "--room" && argi + 1 < argc) {
+            roomArg = std::atoi(argv[++argi]);
+        } else if (a == "--teleport" && argi + 1 < argc) {
+            const std::string v = argv[++argi];
+            const size_t comma = v.find(',');
+            if (comma != std::string::npos) {
+                teleportX = static_cast<float>(std::atof(v.substr(0, comma).c_str()));
+                teleportFeetY = static_cast<float>(std::atof(v.substr(comma + 1).c_str()));
+                hasTeleport = true;
             }
         } else if (a == "--realtime") {
             realtime = true;
@@ -292,6 +349,27 @@ int main(int argc, char* argv[]) {
     engine.setScene(&superPixelrootScene);
     if (scenario == "bonus") {
         superPixelrootScene.debugStartInBonusRoom();
+    } else if (scenario == "w12") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World12);
+    } else if (scenario == "underground") {
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+    } else if (scenario == "slide" || scenario == "crawl") {
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();  // Goombas at cols 48/50 guard the run-up
+        superPixelrootScene.debugTeleportPlayer(48.0f * 16.0f, 13.0f * 16.0f);
+        superPixelrootScene.debugSetPlayerBig(true);
+    } else if (!levelArg.empty()) {
+        const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
+        const auto id = world12 ? superpixelroot::rules::LevelId::World12
+                                : superpixelroot::rules::LevelId::World11;
+        if (roomArg >= 0) {
+            superPixelrootScene.debugStartInRoom(id, static_cast<uint8_t>(roomArg));
+        } else {
+            superPixelrootScene.debugStartInLevel(id);
+        }
+    }
+    if (hasTeleport) {
+        superPixelrootScene.debugTeleportPlayer(teleportX, teleportFeetY);
     }
 
     auto& renderer = engine.getRenderer();
@@ -327,6 +405,8 @@ int main(int argc, char* argv[]) {
         for (int frame = 0; frame < frames; ++frame) {
             if (scenario == "auto") {
                 applyAuto(superPixelrootScene.worldState(), autoJumpFrames, input);
+            } else if (scenario == "slide" || scenario == "crawl") {
+                applySlide(superPixelrootScene.worldState(), scenario == "crawl", input);
             } else {
                 applyScript(scenario, frame, input);
             }
@@ -384,6 +464,8 @@ int main(int argc, char* argv[]) {
         for (int frame = 0; frame < frames; ++frame) {
             if (scenario == "auto") {
                 applyAuto(superPixelrootScene.worldState(), autoJumpFrames, input);
+            } else if (scenario == "slide" || scenario == "crawl") {
+                applySlide(superPixelrootScene.worldState(), scenario == "crawl", input);
             } else {
                 applyScript(scenario, frame, input);
             }
@@ -484,8 +566,10 @@ int main(int argc, char* argv[]) {
     }
 #endif
     const auto& w = superPixelrootScene.worldState();
-    std::printf("final level=%d px=%.2f py=%.2f score=%u coins=%u\n",
-                static_cast<int>(w.level), w.player.x, w.player.y,
+    std::printf("final level=%d room=%u px=%.2f py=%.2f h=%d big=%d crouch=%d score=%u coins=%u\n",
+                static_cast<int>(w.level), static_cast<unsigned>(w.room),
+                w.player.x, w.player.y, w.player.height, (int)w.player.big,
+                (int)w.player.crouching,
                 static_cast<unsigned>(w.score), static_cast<unsigned>(w.coinsCollected));
     return 0;
 }

@@ -18,14 +18,19 @@ namespace pr32 = pixelroot32;
 
 /**
  * @class SuperPixelrootScene
- * @brief Engine-facing World 1-1 scene.
+ * @brief Engine-facing scene for every level (World 1-1, World 1-2, ...).
  *
  * All SMB decisions live in `rules::World` (engine-free, host-tested). This
  * scene turns frame time into fixed 60 Hz ticks, drives the engine physics
  * module for the player (`KinematicActor::moveAndSlide` against `StaticActor`
  * bodies built from the exported tilemap behavior layer + interactive block
- * bodies), renders the ToolSuite tilemaps/sprites and the HUD, and plays the
- * ToolSuite music/SFX through the engine audio API.
+ * bodies) and for the moving platforms (`KinematicActor` one-way floors whose
+ * velocity is fed from the rules layer), renders the ToolSuite tilemaps/sprites
+ * and the HUD, and plays the ToolSuite music/SFX through the engine audio API.
+ *
+ * Per-level visuals (tilemap, room layer, behavior layer, palette init) are
+ * selected by `world.level`; each level's rooms are exported by the Tilemap
+ * Editor in the same order as the rules layer's rooms.
  */
 class SuperPixelrootScene : public pixelroot32::core::Scene {
 public:
@@ -42,12 +47,23 @@ public:
     /// Read-only rules state for automated tools (bench/autoplay).
     const rules::World& worldState() const { return world; }
 
-    /// Tool hook: reset into the bonus room and rebuild its bodies now.
+    /// Tool hooks: reset into a level/room and rebuild bodies now.
     void debugStartInBonusRoom();
+    void debugStartInLevel(rules::LevelId id);
+    void debugStartInRoom(rules::LevelId id, uint8_t roomIndex);
+    /// Tool hook: teleport the player to room-local pixels (x, feet y).
+    void debugTeleportPlayer(float x, float feetY);
+    /// Tool hook: force the big/small form (feet stay planted).
+    void debugSetPlayerBig(bool big);
+    /// Tool hook: remove every enemy of the current room (deterministic tests).
+    void debugClearEnemies() { world.enemyCount = 0; }
+    /// Selects the level started by the next `init()` (native `--level 2`).
+    void setStartLevel(rules::LevelId id) { startLevelOverride_ = id; }
 
     /// Tool counters (bench): entities in the scene and merged tile bodies.
     int entityCountForTools() const { return entityCount; }
     int tileBodyCountForTools() const { return tileBodyCount; }
+    int platformActorCountForTools() const { return platformActorCount; }
 
 #ifdef SUPER_PIXELROOT_PROFILE
     /// Per-frame section timings for the bench tool (microseconds).
@@ -71,6 +87,8 @@ public:
 
 private:
     static constexpr int kMaxTileBodies = 128;
+    static constexpr int kMaxMaskBytes = (192 * 45 + 7) / 8;   // largest level map
+    static constexpr int kMaxBrokenBytes = (211 * 15 + 7) / 8; // largest room grid
     static constexpr int kLayerPlayer = 1;    // bit 0
     static constexpr int kLayerTiles = 16;    // bit 4 (TileCollisionBuilder convention)
 
@@ -81,15 +99,21 @@ private:
     pixelroot32::physics::StaticActor* tileBodies[kMaxTileBodies];
     int tileBodyCount = 0;
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
+    pixelroot32::physics::KinematicActor* platformActors[rules::World::kMaxPlatforms];
+    int platformActorCount = 0;
     uint8_t builtRevision = 0xFF;
-    // One bit per scene cell: 1 = non-blank tile. Handed to the tilemap's
-    // runtimeMask so the renderer skips the transparent cells (the exported
-    // map is mostly sky; each skipped cell saves a full 16x16 pixel loop).
-    uint8_t tileVisibleMask[(211 * 30 + 7) / 8];
+    uint8_t builtBlockRevision = 0xFF;
+    uint8_t builtLevel = 0xFF;
+    // One bit per scene cell: 1 = non-blank tile. Handed to the active
+    // tilemap's runtimeMask so the renderer skips transparent cells.
+    uint8_t tileVisibleMask[kMaxMaskBytes];
+    // One bit per room cell: 1 = broken brick (excluded from merged bodies).
+    uint8_t brokenMask[kMaxBrokenBytes];
     uint32_t animCounter = 0;
-    // Rooms exported by the Tilemap Editor (0 = overworld, 1 = bonus room).
+    // Rooms exported by the Tilemap Editor (same order as rules rooms).
     pixelroot32::gameplay::RoomGraph<4> roomGraph;
     const rules::InputState* inputOverride_ = nullptr;
+    rules::LevelId startLevelOverride_ = rules::LevelId::Count;
 
     class SfxScheduler final : public pixelroot32::audio::SfxDelayScheduler {
     public:
@@ -112,19 +136,22 @@ private:
 
     void runOneTick();
     void syncActorFromRules();
+    void syncPlatformActors();
     void cleanupStaticBodies();
+    void cleanupPlatformActors();
     void rebuildForLevel();
+    void rebuildTileBodiesOnly();
+    void rebuildPlatforms();
     void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer,
-                         const pixelroot32::gameplay::RoomData& room,
-                         bool excludeBreakableBricks);
-    bool isBreakableBrickAt(int tx, int ty) const;
+                         const pixelroot32::gameplay::RoomData& room);
     void buildBlockBodies();
-    void syncBlockBodies();
     void applyMusicCue(rules::MusicCue cue);
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
 
     void drawWorld(pr32::graphics::Renderer& renderer, int cameraX);
+    void drawPlatforms(pr32::graphics::Renderer& renderer);
+    void drawLevelTexts(pr32::graphics::Renderer& renderer);
     void drawBlocksOverlay(pr32::graphics::Renderer& renderer);
     void drawEnemies(pr32::graphics::Renderer& renderer);
     void drawItems(pr32::graphics::Renderer& renderer);

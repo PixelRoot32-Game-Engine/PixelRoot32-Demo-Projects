@@ -1,5 +1,7 @@
 #ifdef PLATFORM_NATIVE
 
+#include <cstring>
+
 #include <SDL2/SDL.h>
 
 #include <drivers/native/SDL2_Drawer.h>
@@ -37,8 +39,22 @@ pr32::core::Engine engine(config, inputConfig, audioConfig);
 superpixelroot::SuperPixelrootScene superPixelrootScene;
 
 int main(int argc, char* argv[]) {
-    (void)argc;
-    (void)argv;
+    // Optional `--level <1-1|1-2|11|12|1|2>` to start a specific level.
+    for (int i = 1; i < argc; ++i) {
+        const char* a = argv[i];
+        if (std::strcmp(a, "--level") == 0 && i + 1 < argc) {
+            const char* v = argv[++i];
+            if (std::strcmp(v, "2") == 0 || std::strcmp(v, "1-2") == 0 ||
+                std::strcmp(v, "12") == 0) {
+                superPixelrootScene.setStartLevel(
+                    superpixelroot::rules::LevelId::World12);
+            } else if (std::strcmp(v, "1") == 0 || std::strcmp(v, "1-1") == 0 ||
+                       std::strcmp(v, "11") == 0) {
+                superPixelrootScene.setStartLevel(
+                    superpixelroot::rules::LevelId::World11);
+            }
+        }
+    }
 
     engine.init();
     engine.setScene(&superPixelrootScene);
