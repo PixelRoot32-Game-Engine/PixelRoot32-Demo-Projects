@@ -451,6 +451,8 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
                                 0, flip);
         } else {
             if (e.state == rules::EnemyState::Walk) {
+                // Koopa art is 16x24 (NES size) bottom-aligned in its 16x32
+                // cell, so the 24 px hitbox lines up with the feet and cap.
                 const Sprite4bpp* spr =
                     &kEnemies[kKoopaWalk0 + (e.animTicks / 8) % kKoopaWalkFrames];
                 renderer.drawSprite(*spr, rnd(e.x - 1.0f),
@@ -490,7 +492,7 @@ void SuperPixelrootScene::drawItems(pr32::graphics::Renderer& renderer) {
     }
     for (const rules::Fireball& f : world.fireballs) {
         if (!f.active) continue;
-        const Sprite4bpp* spr = &kItems[kItemFireball0 + ((f.anim / 4) % 2)];
+        const Sprite4bpp* spr = &kItems[kItemFireball0 + ((f.anim / 4) % 4)];
         renderer.drawSprite(*spr, rnd(f.x - 4.0f), rnd(f.y - 4.0f), 0, false);
     }
     for (const rules::Debris& d : world.debris) {
@@ -574,9 +576,8 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
     }
 
     if (spr == nullptr) return;
-    // Both hero sheets are 16x32 cells; the small hero art (16x19 reference
-    // proportions) is bottom-aligned inside its cell.
-    const int spriteH = 32;
+    // NES cell sizes: small hero 16x16, big hero 16x32 (row 0 = cap).
+    const int spriteH = useBig ? 32 : 16;
     const float px = p.x - 2.0f;
     const float py = p.y + static_cast<float>(p.height) - static_cast<float>(spriteH);
     renderer.drawSprite(*spr, rnd(px), rnd(py), slot, !p.facingRight);

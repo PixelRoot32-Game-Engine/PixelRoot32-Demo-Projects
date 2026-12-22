@@ -58,31 +58,45 @@
       "gy": 0,
       "gw": 1,
       "gh": 1,
-      "name": "coin0"
+      "name": "fireball2"
     },
     {
       "gx": 7,
       "gy": 0,
       "gw": 1,
       "gh": 1,
-      "name": "coin1"
+      "name": "fireball3"
     },
     {
       "gx": 0,
       "gy": 1,
       "gw": 1,
       "gh": 1,
-      "name": "coin2"
+      "name": "coin0"
     },
     {
       "gx": 1,
       "gy": 1,
       "gw": 1,
       "gh": 1,
-      "name": "coin3"
+      "name": "coin1"
     },
     {
       "gx": 2,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "coin2"
+    },
+    {
+      "gx": 3,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "coin3"
+    },
+    {
+      "gx": 4,
       "gy": 1,
       "gw": 1,
       "gh": 1,

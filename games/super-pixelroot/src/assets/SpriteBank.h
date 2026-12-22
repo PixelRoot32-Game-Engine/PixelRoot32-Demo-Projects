@@ -6,16 +6,22 @@
 // joins the generated 4bpp arrays into engine Sprite4bpp descriptors.
 //
 // Art style: flat geometric PixelRoot look (see _ref/Super - PixelRoot -
-// Style.png and _ref/Player Sprite - Style.png) -- solid palette fills, crisp
-// stair-step shapes, no outlines. Animation frame ranges:
-//   small hero : 16x19 reference-sheet art bottom-aligned in 16x32 cells;
-//                idle 2 (blink), walk 4, run 4, skid, jump 4 (takeoff, rise,
-//                apex, fall), dead, climb 2
-//   big hero   : idle 2, walk 4, run 4, skid, jump 4, crouch, climb 2
-//   enemies    : Goomba walk 4 (waddle + blink) + flat, Koopa walk 4 (feet
-//                shuffle, head bob, blink), spinning shell 4
-//   items      : mushroom, 1-Up, fire flower 2 (color flash), fireball 2,
-//                coin spin 4, brick debris
+// Style.png and _ref/Player Sprite - Style.png) with cell sizes and general
+// proportions taken from the NES reference sheets (_ref/mario adnd luigi.png,
+// items.png, enemies.png) -- solid palette fills, crisp stair-step shapes, no
+// outlines. Animation frame ranges:
+//   small hero : 16x16 cells (NES small-Mario size); idle 2 (blink), walk 4,
+//                run 4, skid, jump 4 (takeoff, rise, apex, fall), dead,
+//                climb 2
+//   big hero   : 16x32 cells (NES big-Mario size, 13-row head); idle 2, walk
+//                4, run 4, skid, jump 4, crouch (16 px, bottom-aligned),
+//                climb 2
+//   enemies    : Goomba walk 4 (waddle + blink) + flat (16x8 art), Koopa walk
+//                4 (16x24 art bottom-aligned in a 16x32 cell; feet shuffle,
+//                head bob, blink), spinning shell 4 (16x16)
+//   items      : mushroom, 1-Up, fire flower 2 (color flash), fireball 4
+//                (orange/yellow/white flash), coin spin 4 (8x14 NES oval),
+//                brick debris
 
 #include "platforms/PlatformDefaults.h"
 
@@ -60,24 +66,24 @@ enum SmallFrame : uint8_t {
     kSmallFrameCount
 };
 inline const Sprite4bpp kMarioSmall[kSmallFrameCount] = {
-    PR32_SPRITE(MARIO_S_idle0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_idle1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_walk0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_walk1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_walk2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_walk3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_run0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_run1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_run2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_run3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_skid_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_jump0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_jump1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_jump2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_jump3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_dead_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_climb0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_S_climb1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_S_idle0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_idle1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_walk0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_walk1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_walk2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_walk3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_skid_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_dead_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_climb0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_climb1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
 };
 
 enum BigFrame : uint8_t {
@@ -123,6 +129,7 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_goomba_walk2_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_goomba_walk3_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_goomba_flat_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    // Koopa art is 16x24 (NES size) bottom-aligned in the 16x32 sheet cell.
     PR32_SPRITE(ENEMY_koopa_walk0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_koopa_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_koopa_walk2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
@@ -136,7 +143,7 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
 enum ItemFrame : uint8_t {
     kItemMushroom = 0, kItemOneUp,
     kItemFireFlower0, kItemFireFlower1,
-    kItemFireball0, kItemFireball1,
+    kItemFireball0, kItemFireball1, kItemFireball2, kItemFireball3,
     kItemCoin0, kItemCoin1, kItemCoin2, kItemCoin3,
     kItemBrickPiece,
     kItemFrameCount
@@ -148,6 +155,8 @@ inline const Sprite4bpp kItems[kItemFrameCount] = {
     PR32_SPRITE(ITEM_fire_flower1_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_fireball0_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_fireball1_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ITEM_fireball2_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ITEM_fireball3_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_coin0_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_coin1_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_coin2_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
