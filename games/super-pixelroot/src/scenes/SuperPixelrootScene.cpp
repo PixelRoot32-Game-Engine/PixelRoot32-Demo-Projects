@@ -552,6 +552,13 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
         } else {
             spr = &kMarioSmall[f1 ? kSmallClimb1 : kSmallClimb0];
         }
+    } else if (world.phase == rules::Phase::FlagWalk) {
+        // Walk to the castle door along the ground.
+        if (useBig) {
+            spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
+        } else {
+            spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
+        }
     } else if (useBig) {
         if (p.crouching) {
             spr = &kMarioBig[kBigCrouch];

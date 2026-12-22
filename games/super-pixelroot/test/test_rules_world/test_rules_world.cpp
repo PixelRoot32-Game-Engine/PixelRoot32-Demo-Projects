@@ -406,14 +406,25 @@ void test_flagpole_slide_walk_and_clear_bonus(void) {
     w.debugStep(InputState{});
     TEST_ASSERT_TRUE(w.phase == Phase::FlagSlide);
     TEST_ASSERT_TRUE(hasSfx(w, Sfx::Flagpole));
-    TEST_ASSERT_EQUAL_UINT32(400, w.score);   // 192 - 165 = 27 px above base
+    TEST_ASSERT_EQUAL_UINT32(400, w.score);   // 208 - 165 = 43 px above ground
     TEST_ASSERT_TRUE(w.musicCue == MusicCue::Stop);
 
+    // The slide ends with the hero standing on the ground row, then the walk
+    // to the castle door stays on the ground.
     int guard = 0;
+    while (w.phase == Phase::FlagSlide && guard++ < 900) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::FlagWalk);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+
     while (w.phase != Phase::LevelComplete && guard++ < 900) {
         w.debugStep(InputState{});
     }
     TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
     TEST_ASSERT_FALSE(w.player.visible);
     TEST_ASSERT_EQUAL_UINT16(0, w.timeLeft);
     TEST_ASSERT_EQUAL_UINT32(400 + 400u * 50u, w.score);

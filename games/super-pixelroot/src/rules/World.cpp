@@ -1061,7 +1061,9 @@ void World::updateCamera() {
 void World::handleFlagpole() {
     if (flagGrabbed_) return;
     const float poleX = static_cast<float>(level_data::kFlagpoleX) * 16.0f + 8.0f;
-    const float baseTop = static_cast<float>(level_data::kFlagpoleBaseY) * 16.0f;
+    // The bottom pole tile rests on the ground row, so the slide ends at the
+    // tile's bottom edge (ground top), not its top edge.
+    const float baseTop = static_cast<float>(level_data::kFlagpoleBaseY + 1) * 16.0f;
     const float topY = static_cast<float>(level_data::kFlagpoleTopY) * 16.0f;
     if (player.x + static_cast<float>(player.width) < poleX - 4.0f) return;
     if (player.x > poleX + 16.0f) return;
@@ -1214,7 +1216,7 @@ void World::endTick() {
         }
 
         case Phase::FlagSlide: {
-            const float baseTop = static_cast<float>(level_data::kFlagpoleBaseY) * 16.0f;
+            const float baseTop = static_cast<float>(level_data::kFlagpoleBaseY + 1) * 16.0f;
             player.y += kFlagSlideSpeed;
             ++player.animTicks;
             if (player.y + static_cast<float>(player.height) >= baseTop) {

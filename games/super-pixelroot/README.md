@@ -116,7 +116,10 @@ transparent): ink black `#000000`, white `#FFFFFF`, cloud gray `#4D4C4C`,
 charcoal `#3A3634`, green `#4ECA64`, green shade `#3FA753`, green dark `#2C6335`,
 maroon `#8C2543`, crimson `#BE2856`, red `#CD2F50`, yellow `#FBCD1E`, skin
 `#F6D7AA`, brown `#8A6947`, orange `#E76F48`, gray mid `#868686`. Fire form
-swaps red and white (sprite palette slot 1).
+swaps red and white (sprite palette slot 1). The ground grass strip uses green
+shade `#3FA753` so it reads apart from the bright-green hills and bushes; the
+Koopa Troopa and spinning shell use a green dark `#2C6335` dome with green
+shade `#3FA753` scutes for the same reason.
 
 Sizes and proportions follow the NES reference sheets:
 
@@ -157,8 +160,9 @@ Known limitations / not verified:
 - Audio (music loops and the 16-effect SFX bank with the `Nes` profile) has not
   been auditioned by ear.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, bonus
-  room pipe entry/exit, flagpole and course clear, game over/restart; a full
-  human playthrough is still recommended.
+  room pipe entry/exit, flagpole and course clear (the rules test covers the
+  slide to the ground and the walk to the castle door), game over/restart; a
+  full human playthrough is still recommended.
 - Only the native simulator environment is configured in `platformio.ini`; the
   ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
 - The Tilemap Editor palette-offset workaround and the `collisionLayer`
