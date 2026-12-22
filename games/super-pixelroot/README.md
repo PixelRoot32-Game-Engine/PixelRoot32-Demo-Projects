@@ -5,9 +5,10 @@ Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
 - 256×240 NES canvas (16×15 tiles of 16 px), 2x window in the native simulator.
-- One 227×15 scene tilemap: overworld (cols 0..210) + 16×15 underground bonus
-  room (cols 211..226) declared as Room 1 of the Tilemap Editor Room layer,
-  1:1 with the reference map.
+- One 211×30 scene tilemap placed as in the reference sheet: overworld on
+  rows 0..14 (cols 0..210) and the 16×15 underground bonus room below it at
+  cols 48..63 rows 15..29, declared as Room 1 of the Tilemap Editor Room
+  layer, 1:1 with the reference map.
 - Engine physics (`PIXELROOT32_ENABLE_PHYSICS=1`): SMB movement and collision run
   through `KinematicActor::moveAndSlide` against merged static tile bodies.
 - Art style: flat geometric PixelRoot palette (see below) with cell sizes and
@@ -72,7 +73,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/world_1_1/world_1_1.pr32scene.bin` (+ `*.spec.json`, `tileset.png`; one 227×15 scene with Rooms) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/world_1_1/world_1_1.pr32scene.bin` (+ `*.spec.json`, `tileset.png`; one 211×30 scene with Rooms) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -83,9 +84,10 @@ Export settings used in the app:
   C++ Namespace `superpixelroot`, Store data in Flash on, Install palette in
   `init()` = `Background`, output folder `src/generated/tilemaps`. The scene
   is `level_1_1`, so the files and namespace come out as
-  `superpixelroot_level_1_1` / `superpixelroot::level_1_1`. The scene holds
-  Room 0 `(0,0,211,15)` (overworld) and Room 1 `(211,0,16,15)` (bonus room)
-  and exports `SUPERPIXELROOT_LEVEL_1_1_ROOMS` / `_ROOM_LAYER` under
+  `superpixelroot_level_1_1` / `superpixelroot::level_1_1`. The 211×30 scene
+  holds Room 0 `(0,0,211,15)` (overworld) and Room 1 `(48,15,16,15)` (bonus
+  room below it, as painted in the reference sheet) and exports
+  `SUPERPIXELROOT_LEVEL_1_1_ROOMS` / `_ROOM_LAYER` under
   `PIXELROOT32_ENABLE_GAMEPLAY_ROOM` (enabled in `platformio.ini`). The batch
   export also writes an unused `superpixelroot_tilemap_palette.h`
   (single-palette scenes embed their own palette); do not commit it.
@@ -187,15 +189,18 @@ Verified:
   camera scrolling, block bump from below (question block becomes used block,
   mushroom emerges and walks), power-up pickup (1000 popup, grow to big hero),
   Goomba spawn/walk/stomp/damage, HUD score/time updates.
-- Bonus room: it is Room 1 `(211,0,16,15)` of the single 227×15 `level_1_1`
-  scene tilemap (the scene draws the same tilemap shifted by the Room origin
-  and builds its tile bodies from the Room rect). Starting the scene in the
-  bonus room (temporary debug start, reverted before the final build) renders
-  it from the shared tilemap with the shared 4bpp palette: maroon/crimson
-  bricks, yellow coin squares, green two-tone pipes, gray/charcoal floor, and
-  the hero walks on its floor bodies.
+- Bonus room: it is Room 1 `(48,15,16,15)` of the single 211×30 `level_1_1`
+  scene tilemap, painted below the overworld where the reference sheet puts
+  it (the scene draws the same tilemap shifted by the Room origin and builds
+  its tile bodies from the Room rect). Starting the scene in the bonus room
+  (temporary debug start, reverted before the final build) renders it from
+  the shared tilemap with the shared 4bpp palette: maroon/crimson bricks,
+  yellow coin squares, green two-tone pipes, gray/charcoal floor; the hero
+  walks on its floor bodies, collects the 19 coins, enters the exit pipe and
+  returns to the overworld at the return pipe (captured at the flagpole/castle
+  section, score 4350, coins 19).
 - All `src/generated/` files were re-exported from the ToolSuite desktop app
-  (`feature/visual-redesign`): the single 227×15 tilemap (with `ROOMS` /
+  (`feature/visual-redesign`): the single 211×30 tilemap (with `ROOMS` /
   `ROOM_LAYER`), the five sprite sheets, the five music headers and the SFX
   bank. The sprite/audio outputs match the previously committed data; the
   tilemap export now carries the Room layer and the 10-colour palette.
@@ -207,11 +212,11 @@ Known limitations / not verified:
 - Audio (music loops and the 16-effect SFX bank with the `Nes` profile) has not
   been auditioned by ear.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
-  overworld warp pipe into the bonus room and its exit pipe back (the rules
-  tests cover the warp and the bonus-room bodies/draw are verified from a
-  direct bonus start), flagpole and course clear (the rules test covers the
-  slide to the ground and the walk to the castle door), game over/restart; a
-  full human playthrough is still recommended.
+  overworld warp pipe into the bonus room (the rules tests cover the warp;
+  the bonus-room bodies/draw and the exit pipe back to the overworld were
+  verified from a direct bonus start), flagpole and course clear (the rules
+  test covers the slide to the ground and the walk to the castle door), game
+  over/restart; a full human playthrough is still recommended.
 - Only the native simulator environment is configured in `platformio.ini`; the
   ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
 - The Tilemap Editor `collisionLayer` workaround lives in the scene specs /

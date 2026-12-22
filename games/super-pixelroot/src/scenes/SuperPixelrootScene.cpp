@@ -65,12 +65,18 @@ constexpr uint16_t kOverworldRoomIndex = 0;
 constexpr uint16_t kBonusRoomIndex = 1;
 
 // The overworld and the bonus room share one scene tilemap: the bonus room
-// sits at its exported Room origin (to the right of the overworld). The rules
-// layer keeps bonus coordinates local, so drawing the map for the bonus room
-// shifts it left by this many pixels.
-inline int bonusRoomOriginPx() {
+// sits below the overworld at its exported Room origin (as painted in the
+// reference sheet). The rules layer keeps bonus coordinates local, so drawing
+// the map for the bonus room shifts it by this many pixels.
+inline int bonusRoomOriginX() {
     return static_cast<int>(
                level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER.rooms[kBonusRoomIndex].originCol) *
+           static_cast<int>(level_1_1::TILE_SIZE);
+}
+
+inline int bonusRoomOriginY() {
+    return static_cast<int>(
+               level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER.rooms[kBonusRoomIndex].originRow) *
            static_cast<int>(level_1_1::TILE_SIZE);
 }
 
@@ -449,8 +455,8 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
         renderer.drawTileMap(level_1_1::background, 0, 0, pr32::graphics::LayerType::Static);
     } else {
         // Bonus room shares the scene tilemap at its Room origin; the rules
-        // layer keeps local bonus coordinates, so the map shifts left.
-        renderer.drawTileMap(level_1_1::background, -bonusRoomOriginPx(), 0,
+        // layer keeps local bonus coordinates, so the map shifts by the origin.
+        renderer.drawTileMap(level_1_1::background, -bonusRoomOriginX(), -bonusRoomOriginY(),
                              pr32::graphics::LayerType::Static);
     }
     drawBlocksOverlay(renderer);

@@ -48,7 +48,7 @@ private:
     int tileBodyCount = 0;
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
     uint8_t builtRevision = 0xFF;
-    uint8_t filterLayer[227 * 15];
+    uint8_t filterLayer[211 * 15];
     uint32_t animCounter = 0;
     // Rooms exported by the Tilemap Editor (0 = overworld, 1 = bonus room).
     pixelroot32::gameplay::RoomGraph<4> roomGraph;
