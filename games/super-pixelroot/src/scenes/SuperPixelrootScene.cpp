@@ -922,6 +922,8 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
             spr = &kMarioBig[kBigJump0 + jumpFrameFor(p.vy)];
         } else if (world.phase == rules::Phase::Playing && p.skidding) {
             spr = &kMarioBig[kBigSkid];
+        } else if (world.phase == rules::Phase::PipeWarp) {
+            spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
         } else if (world.phase == rules::Phase::Playing && std::fabs(p.vx) > 0.1f) {
             const float speed = std::fabs(p.vx);
             if (speed > 1.6f) {
@@ -937,6 +939,8 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
             spr = &kMarioSmall[kSmallJump0 + jumpFrameFor(p.vy)];
         } else if (world.phase == rules::Phase::Playing && p.skidding) {
             spr = &kMarioSmall[kSmallSkid];
+        } else if (world.phase == rules::Phase::PipeWarp) {
+            spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
         } else if (world.phase == rules::Phase::Playing && std::fabs(p.vx) > 0.1f) {
             const float speed = std::fabs(p.vx);
             if (speed > 1.6f) {

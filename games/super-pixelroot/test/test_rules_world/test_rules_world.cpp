@@ -785,6 +785,51 @@ void test_world12_start_pipe_a_to_underground(void) {
     TEST_ASSERT_TRUE(w.player.y < 0.0f);          // falling in from the ceiling gap
 }
 
+void test_world12_intro_is_autonomous(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World12);
+    TEST_ASSERT_TRUE(w.def().autoIntro);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+
+    // Player input is ignored in the intro area: holding Left/Jump/Run still
+    // walks the hero right on the ground without jumping or firing.
+    w.player.fire = true;
+    w.player.onGround = true;
+    InputState in;
+    in.left = true;
+    in.jump = true;
+    in.run = true;
+    w.debugStep(in);
+    TEST_ASSERT_TRUE(w.player.vx > 0.0f);
+    TEST_ASSERT_TRUE(w.player.vy >= 0.0f);
+    TEST_ASSERT_FALSE(w.fireballs[0].active);
+
+    // With no input at all, reaching the pipe mouth enters it automatically;
+    // the hero slides into the mouth, vanishes, and the warp starts.
+    w.teleportPlayerFeet(10.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f,
+                         13.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeWarp);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Pipe));
+    stepN(w, 6);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             10.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f + 4.5f,
+                             w.player.x);
+    stepN(w, World::kPipeTicks - 6);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.player.visible);
+
+    // Control returns once underground: Left now walks left.
+    w.teleportPlayerFeet(2.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    InputState left;
+    left.left = true;
+    w.debugStep(left);
+    TEST_ASSERT_TRUE(w.player.vx < 0.0f);
+}
+
 void test_world12_pipe_b_coin_room_and_pipe_c_back(void) {
     World w;
     w.debugStartInRoom(LevelId::World12, 1);
@@ -1419,6 +1464,7 @@ int main(int, char**) {
     RUN_TEST(test_enemy_activates_as_camera_approaches);
     RUN_TEST(test_goomba_patrols_and_reverses_on_wall);
     RUN_TEST(test_world12_start_pipe_a_to_underground);
+    RUN_TEST(test_world12_intro_is_autonomous);
     RUN_TEST(test_world12_pipe_b_coin_room_and_pipe_c_back);
     RUN_TEST(test_world12_pipe_d_to_end_flagpole_and_new_game);
     RUN_TEST(test_world12_moving_platforms_move_and_carry);

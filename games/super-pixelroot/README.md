@@ -143,8 +143,11 @@ that many bursts at 500 points each), 100-coin extra life, death and lives,
 World 1-2 (underground) continues from 1-1 after `COURSE CLEAR!` + Start,
 keeping score, coins, lives and power form:
 
-- Start overworld with the horizontal pipe (walk right into its mouth) drops
-  into the underground room.
+- Start overworld is the SMB1 pipe-intro area: an autonomous animation. On
+  level start the hero walks right on his own into the horizontal pipe mouth
+  (player input — Left, Jump, Run — is ignored), slides into the mouth behind
+  the rim and the warp drops into the underground room; control returns in
+  the underground. This replays after a death restart of 1-2.
 - Underground: 192 tiles wide, ceiling and brick/hard-block structures, 5
   question blocks at cols 10..14 row 9 (the first, (10,9), is the power-up and
   the other four hold coins), 225 breakable bricks (ceiling, left wall and
@@ -324,16 +327,17 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 48/48 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 49/49 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
   block contents, enemy table/pair spawn, Starman brick/invincibility, bonus
-  room bricks and fireworks; and the 1-2 fidelity batch: ? row and item bricks
+  room bricks and fireworks; the 1-2 fidelity batch: ? row and item bricks
   (B-coins/B-power/B-star/B-1up, ceiling 1-Up), coin-room 17 coins + ten-coin
   brick, exact 1-2 enemy table/groups/end room, red Koopa ledge turn, Piranha
   Plant emerge/sink cycle, pipe-presence rule, no-stomp hurt and fireball /
-  Starman kills).
+  Starman kills; and the 1-2 pipe intro: input ignored, auto-walk into the
+  pipe A mouth with no input, slide/hide, control returned underground).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
@@ -366,7 +370,11 @@ Verified:
   bottom-row + 8 middle-row coins and the brick platform (ten-coin brick at
   local (12,9)); End room pipe D and floor. `underground` and `w12` bench
   runs: zero frames over 16.7 ms (underground update 12 us / draw 162 us;
-  `w12` update 2 us / draw 145 us).
+  `w12` update 2 us / draw 145 us). 1-2 pipe intro (`idle --level 1-2`, zero
+  input): captures at frames 15/40/52 show the hero auto-walking right from
+  the castle toward the pipe and walking into its mouth, and by frame 80 (and
+  the end of the 100-frame run) the game is in the underground room — the
+  intro plays without any input.
 - Crouch-slide harness (`slide`, `crawl` in the bench): big hero runs at the
   1-2 low overhang (cols 54..55); `slide` crouches at x=823 and coasts under,
   releasing Down mid-gap and staying crouched until x=899 where he stands up

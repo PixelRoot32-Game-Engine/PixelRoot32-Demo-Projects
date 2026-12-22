@@ -656,17 +656,25 @@ void World::spawnItem(ItemType type, int tx, int ty) {
 // ---------------------------------------------------------------------------
 
 void World::beginTick(const InputState& input) {
-    input_ = input;
+    // SMB1 pipe-intro area (World 1-2 start): autonomous animation. The hero
+    // walks right into the side pipe on his own; player input is ignored
+    // until the warp to the underground room.
+    InputState in = input;
+    if (phase == Phase::Playing && def().autoIntro && room == def().startRoom) {
+        in = InputState{};
+        in.right = true;
+    }
+    input_ = in;
     sfxCount = 0;
     ceilingHit_ = false;
     engineMovedPlayer_ = false;
 
-    const bool jumpPressed = input.jump && !prevJump_;
-    const bool runPressed = input.run && !prevRun_;
-    const bool startPressed = input.start && !prevStart_;
-    prevJump_ = input.jump;
-    prevRun_ = input.run;
-    prevStart_ = input.start;
+    const bool jumpPressed = in.jump && !prevJump_;
+    const bool runPressed = in.run && !prevRun_;
+    const bool startPressed = in.start && !prevStart_;
+    prevJump_ = in.jump;
+    prevRun_ = in.run;
+    prevStart_ = in.start;
 
     if (phase == Phase::LevelComplete && startPressed) {
         advanceLevel();
@@ -684,11 +692,11 @@ void World::beginTick(const InputState& input) {
     stepPlatforms();
 
     MotionInput mi;
-    mi.moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    mi.run = input.run;
-    mi.jumpHeld = input.jump;
+    mi.moveDir = (in.right ? 1 : 0) - (in.left ? 1 : 0);
+    mi.run = in.run;
+    mi.jumpHeld = in.jump;
     mi.jumpPressed = jumpPressed;
-    mi.down = input.down;
+    mi.down = in.down;
     mi.big = player.big;
 
     MotionState ms;
@@ -1544,6 +1552,17 @@ void World::endTick() {
 
         case Phase::PipeWarp: {
             ++phaseTimer;
+            // Slide right into the pipe mouth, then vanish behind its rim
+            // (SMB1 side-pipe entry; the intro area uses this too).
+            if (player.visible && pendingWarp_ < def().warpCount) {
+                const WarpDef& w = def().warps[pendingWarp_];
+                const float mouthIn = static_cast<float>(w.x) * 16.0f + 8.0f;
+                player.x += 0.75f;
+                ++player.animTicks;
+                if (player.x + static_cast<float>(player.width) * 0.5f >= mouthIn) {
+                    player.visible = false;
+                }
+            }
             if (phaseTimer >= kPipeTicks) {
                 if (pendingWarp_ < def().warpCount) applyWarp(def().warps[pendingWarp_]);
             }

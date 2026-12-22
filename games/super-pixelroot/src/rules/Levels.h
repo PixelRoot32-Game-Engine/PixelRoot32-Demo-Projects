@@ -76,6 +76,9 @@ struct LevelDef {
     int flagRoom;                               ///< -1 when the level has no flagpole
     int flagpoleX, flagpoleTopY, flagpoleBaseY;
     int castleX, castleY;
+    /// SMB1 pipe-intro area (World 1-2): the hero auto-walks right into the
+    /// side pipe at level start; player input is ignored until the warp.
+    bool autoIntro;
 };
 
 const LevelDef& levelDef(LevelId id);
