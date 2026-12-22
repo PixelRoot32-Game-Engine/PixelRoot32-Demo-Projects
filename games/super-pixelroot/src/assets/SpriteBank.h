@@ -6,11 +6,11 @@
 // joins the generated 4bpp arrays into engine Sprite4bpp descriptors.
 //
 // Art style: flat geometric PixelRoot look (see _ref/Super - PixelRoot -
-// Style.png) -- solid brand-palette fills, rectangular silhouettes, 8 px
-// accents. Animation frame ranges:
-//   small hero : idle 2 (blink/arm sway), walk 4, skid, jump, fall, dead,
-//                climb 2
-//   big hero   : idle 2, walk 4, skid, jump, fall, crouch, climb 2
+// Style.png and _ref/Player Sprite - Style.png) -- solid palette fills, crisp
+// stair-step shapes, no outlines. Animation frame ranges:
+//   small hero : idle 2 (blink/sway), walk 4, run 4, skid, jump 4 (takeoff,
+//                rise, apex, fall), dead, climb 2
+//   big hero   : idle 2, walk 4, run 4, skid, jump 4, crouch, climb 2
 //   enemies    : Goomba walk 4 (waddle + blink) + flat, Koopa walk 4 (feet
 //                shuffle, head bob, blink), spinning shell 4
 //   items      : mushroom, 1-Up, fire flower 2 (color flash), fireball 2,
@@ -40,6 +40,8 @@ using pixelroot32::graphics::Sprite4bpp;
 
 inline constexpr uint8_t kIdleFrames = 2;
 inline constexpr uint8_t kWalkFrames = 4;
+inline constexpr uint8_t kRunFrames = 4;
+inline constexpr uint8_t kJumpFrames = 4;
 inline constexpr uint8_t kClimbFrames = 2;
 inline constexpr uint8_t kGoombaWalkFrames = 4;
 inline constexpr uint8_t kKoopaWalkFrames = 4;
@@ -49,7 +51,10 @@ inline constexpr uint8_t kCoinSpinFrames = 4;
 enum SmallFrame : uint8_t {
     kSmallIdle0 = 0, kSmallIdle1,
     kSmallWalk0, kSmallWalk1, kSmallWalk2, kSmallWalk3,
-    kSmallSkid, kSmallJump, kSmallFall, kSmallDead,
+    kSmallRun0, kSmallRun1, kSmallRun2, kSmallRun3,
+    kSmallSkid,
+    kSmallJump0, kSmallJump1, kSmallJump2, kSmallJump3,
+    kSmallDead,
     kSmallClimb0, kSmallClimb1,
     kSmallFrameCount
 };
@@ -60,9 +65,15 @@ inline const Sprite4bpp kMarioSmall[kSmallFrameCount] = {
     PR32_SPRITE(MARIO_S_walk1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_walk2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_walk3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_run3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_skid_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
-    PR32_SPRITE(MARIO_S_jump_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
-    PR32_SPRITE(MARIO_S_fall_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump2_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(MARIO_S_jump3_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_dead_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_climb0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_climb1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
@@ -71,7 +82,10 @@ inline const Sprite4bpp kMarioSmall[kSmallFrameCount] = {
 enum BigFrame : uint8_t {
     kBigIdle0 = 0, kBigIdle1,
     kBigWalk0, kBigWalk1, kBigWalk2, kBigWalk3,
-    kBigSkid, kBigJump, kBigFall, kBigCrouch,
+    kBigRun0, kBigRun1, kBigRun2, kBigRun3,
+    kBigSkid,
+    kBigJump0, kBigJump1, kBigJump2, kBigJump3,
+    kBigCrouch,
     kBigClimb0, kBigClimb1,
     kBigFrameCount
 };
@@ -82,9 +96,15 @@ inline const Sprite4bpp kMarioBig[kBigFrameCount] = {
     PR32_SPRITE(MARIO_B_walk1_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_walk2_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_walk3_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_run0_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_run1_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_run2_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_run3_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_skid_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_B_jump_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
-    PR32_SPRITE(MARIO_B_fall_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_jump0_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_jump1_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_jump2_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(MARIO_B_jump3_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_crouch_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_climb0_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_climb1_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),

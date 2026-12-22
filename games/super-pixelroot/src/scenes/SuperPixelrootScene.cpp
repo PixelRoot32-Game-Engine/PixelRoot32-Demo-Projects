@@ -41,12 +41,12 @@ using pr32::math::Scalar;
 using pr32::math::Vector2;
 
 // Palette-relative colours. kSpritePalette orders its entries by sorted RGB,
-// so these indices resolve to the brand colours through the sprite palette.
+// so these indices resolve to the style palette (see _ref/tools/STYLE_SPEC.md).
 constexpr Color kColBlack = static_cast<Color>(0);     // #000000
-constexpr Color kColGray = static_cast<Color>(9);      // #868686
-constexpr Color kColWhite = static_cast<Color>(12);    // #B3B3B3 (light gray)
-constexpr Color kColRed = static_cast<Color>(13);      // #CD2F50
-constexpr Color kColYellow = static_cast<Color>(15);   // #FFDE00
+constexpr Color kColGray = static_cast<Color>(7);      // #868686 (gray mid)
+constexpr Color kColWhite = static_cast<Color>(15);    // #FFFFFF
+constexpr Color kColRed = static_cast<Color>(11);      // #CD2F50
+constexpr Color kColYellow = static_cast<Color>(14);   // #FBCD1E
 
 inline float sc(Scalar v) {
     return static_cast<float>(v);  // Scalar is float or Fixed16 (explicit operator float)
@@ -54,6 +54,14 @@ inline float sc(Scalar v) {
 
 inline int rnd(float v) {
     return static_cast<int>(std::floor(v + 0.5f));
+}
+
+// Jump animation frame (0 takeoff, 1 rise, 2 apex/slow, 3 fall) from vy (px/tick).
+inline uint8_t jumpFrameFor(float vy) {
+    if (vy < -2.4f) return 0u;
+    if (vy < -0.8f) return 1u;
+    if (vy < 1.2f) return 2u;
+    return 3u;
 }
 
 }  // namespace
@@ -535,23 +543,31 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
         if (p.crouching) {
             spr = &kMarioBig[kBigCrouch];
         } else if (world.phase == rules::Phase::Playing && !p.onGround) {
-            spr = &kMarioBig[p.vy < 0.0f ? kBigJump : kBigFall];
+            spr = &kMarioBig[kBigJump0 + jumpFrameFor(p.vy)];
         } else if (world.phase == rules::Phase::Playing && p.skidding) {
             spr = &kMarioBig[kBigSkid];
         } else if (world.phase == rules::Phase::Playing && std::fabs(p.vx) > 0.1f) {
-            const uint32_t rate = std::fabs(p.vx) > 2.0f ? 4u : 7u;
-            spr = &kMarioBig[kBigWalk0 + (p.animTicks / rate) % kWalkFrames];
+            const float speed = std::fabs(p.vx);
+            if (speed > 1.6f) {
+                spr = &kMarioBig[kBigRun0 + (p.animTicks / 3) % kRunFrames];
+            } else {
+                spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
+            }
         } else {
             spr = &kMarioBig[((p.animTicks / 32) % 2) ? kBigIdle1 : kBigIdle0];
         }
     } else {
         if (world.phase == rules::Phase::Playing && !p.onGround) {
-            spr = &kMarioSmall[p.vy < 0.0f ? kSmallJump : kSmallFall];
+            spr = &kMarioSmall[kSmallJump0 + jumpFrameFor(p.vy)];
         } else if (world.phase == rules::Phase::Playing && p.skidding) {
             spr = &kMarioSmall[kSmallSkid];
         } else if (world.phase == rules::Phase::Playing && std::fabs(p.vx) > 0.1f) {
-            const uint32_t rate = std::fabs(p.vx) > 2.0f ? 4u : 7u;
-            spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / rate) % kWalkFrames];
+            const float speed = std::fabs(p.vx);
+            if (speed > 1.6f) {
+                spr = &kMarioSmall[kSmallRun0 + (p.animTicks / 3) % kRunFrames];
+            } else {
+                spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
+            }
         } else {
             spr = &kMarioSmall[((p.animTicks / 32) % 2) ? kSmallIdle1 : kSmallIdle0];
         }

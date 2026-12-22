@@ -58,39 +58,81 @@
       "gy": 0,
       "gw": 1,
       "gh": 1,
-      "name": "skid"
+      "name": "run0"
     },
     {
       "gx": 7,
       "gy": 0,
       "gw": 1,
       "gh": 1,
-      "name": "jump"
+      "name": "run1"
     },
     {
       "gx": 0,
       "gy": 1,
       "gw": 1,
       "gh": 1,
-      "name": "fall"
+      "name": "run2"
     },
     {
       "gx": 1,
       "gy": 1,
       "gw": 1,
       "gh": 1,
-      "name": "dead"
+      "name": "run3"
     },
     {
       "gx": 2,
       "gy": 1,
       "gw": 1,
       "gh": 1,
-      "name": "climb0"
+      "name": "skid"
     },
     {
       "gx": 3,
       "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "jump0"
+    },
+    {
+      "gx": 4,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "jump1"
+    },
+    {
+      "gx": 5,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "jump2"
+    },
+    {
+      "gx": 6,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "jump3"
+    },
+    {
+      "gx": 7,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "dead"
+    },
+    {
+      "gx": 0,
+      "gy": 2,
+      "gw": 1,
+      "gh": 1,
+      "name": "climb0"
+    },
+    {
+      "gx": 1,
+      "gy": 2,
       "gw": 1,
       "gh": 1,
       "name": "climb1"
