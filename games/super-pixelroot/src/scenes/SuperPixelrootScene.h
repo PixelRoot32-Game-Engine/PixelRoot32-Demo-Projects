@@ -35,8 +35,42 @@ public:
     void update(unsigned long deltaTime) override;
     void draw(pixelroot32::graphics::Renderer& renderer) override;
 
+    /// Scripted input override for automated tools (bench/autoplay). When set,
+    /// `update()` reads this state instead of the engine input manager.
+    void setInputOverride(const rules::InputState* input) { inputOverride_ = input; }
+
+    /// Read-only rules state for automated tools (bench/autoplay).
+    const rules::World& worldState() const { return world; }
+
+    /// Tool hook: reset into the bonus room and rebuild its bodies now.
+    void debugStartInBonusRoom();
+
+    /// Tool counters (bench): entities in the scene and merged tile bodies.
+    int entityCountForTools() const { return entityCount; }
+    int tileBodyCountForTools() const { return tileBodyCount; }
+
+#ifdef SUPER_PIXELROOT_PROFILE
+    /// Per-frame section timings for the bench tool (microseconds).
+    struct FrameProfile {
+        uint32_t tickUs = 0;
+        uint32_t physicsUs = 0;
+        uint32_t drawUs = 0;
+        uint32_t skyUs = 0;
+        uint32_t tilemapUs = 0;
+        uint32_t blocksUs = 0;
+        uint32_t enemiesUs = 0;
+        uint32_t itemsUs = 0;
+        uint32_t popupsUs = 0;
+        uint32_t playerUs = 0;
+        uint32_t hudUs = 0;
+        int ticks = 0;
+    };
+    FrameProfile profile;
+    void resetProfile() { profile = FrameProfile{}; }
+#endif
+
 private:
-    static constexpr int kMaxTileBodies = 320;
+    static constexpr int kMaxTileBodies = 128;
     static constexpr int kLayerPlayer = 1;    // bit 0
     static constexpr int kLayerTiles = 16;    // bit 4 (TileCollisionBuilder convention)
 
@@ -48,10 +82,14 @@ private:
     int tileBodyCount = 0;
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
     uint8_t builtRevision = 0xFF;
-    uint8_t filterLayer[211 * 15];
+    // One bit per scene cell: 1 = non-blank tile. Handed to the tilemap's
+    // runtimeMask so the renderer skips the transparent cells (the exported
+    // map is mostly sky; each skipped cell saves a full 16x16 pixel loop).
+    uint8_t tileVisibleMask[(211 * 30 + 7) / 8];
     uint32_t animCounter = 0;
     // Rooms exported by the Tilemap Editor (0 = overworld, 1 = bonus room).
     pixelroot32::gameplay::RoomGraph<4> roomGraph;
+    const rules::InputState* inputOverride_ = nullptr;
 
     class SfxScheduler final : public pixelroot32::audio::SfxDelayScheduler {
     public:
@@ -78,7 +116,8 @@ private:
     void rebuildForLevel();
     void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer,
                          const pixelroot32::gameplay::RoomData& room,
-                         bool excludeBlocks);
+                         bool excludeBreakableBricks);
+    bool isBreakableBrickAt(int tx, int ty) const;
     void buildBlockBodies();
     void syncBlockBodies();
     void applyMusicCue(rules::MusicCue cue);

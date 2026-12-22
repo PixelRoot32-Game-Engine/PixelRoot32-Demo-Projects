@@ -1,0 +1,493 @@
+// Deterministic scripted benchmark / playtest driver for super-pixelroot.
+//
+// Build:  pio run -e bench          (same flags as native + -DPLATFORM_BENCH)
+// Run:    .pio\build\bench\program.exe [scenario] [frames] [options]
+//
+// The tool drives SuperPixelrootScene without a human: it feeds scripted
+// input through SuperPixelrootScene::setInputOverride(), steps the scene at a
+// fixed 60 Hz frame delta and measures per-frame update and draw time with
+// the renderer into the normal framebuffer. It runs headless (SDL dummy video
+// driver, no audio device) unless --window is passed.
+//
+// Options:
+//   scenario      idle | walk | runjump | bonus | full | auto   (default: runjump)
+//   frames        frame count override
+//   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
+//   --shot <frame>=<path.ppm>   save the RGB framebuffer at that frame (repeatable)
+//   --realtime    replicate the native loop pacing (SDL present + SDL_Delay(1))
+//                 and measure wall-clock frame intervals instead of fixed dt
+//   --window      do not force SDL dummy video (needed for --realtime vsync)
+//   --focus       realtime only: re-assert the bench window as foreground
+//   --present     in fixed mode, also present each frame (vsync)
+//
+// Scenarios (scripted buttons per frame):
+//   idle      no input
+//   walk      Right held
+//   runjump   Right + Run (B) held, Jump (A) pulsed 12 of every 48 frames
+//   bonus     start in the bonus room, run onto the pipe, step into the gap,
+//             exit pipe to the overworld, then run/jump
+//   full      idle 60 -> walk 120 -> runjump for the rest
+//   auto      closed-loop bot: reads World state each frame, jumps for pits,
+//             walls and enemies ahead (soak test of the whole play loop)
+
+#ifdef PLATFORM_BENCH
+
+#include <SDL2/SDL.h>
+#ifdef _WIN32
+#  define WIN32_LEAN_AND_MEAN
+#  include <windows.h>
+#endif
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <drivers/native/SDL2_AudioBackend.h>
+#include <core/Engine.h>
+#include <graphics/Renderer.h>
+#include <platforms/EngineConfig.h>
+
+#include "scenes/SuperPixelrootScene.h"
+
+namespace pr32 = pixelroot32;
+
+pr32::graphics::DisplayConfig benchDisplay(
+    pr32::graphics::DisplayType::NONE,
+    DISPLAY_ROTATION,
+    PHYSICAL_DISPLAY_WIDTH,
+    PHYSICAL_DISPLAY_HEIGHT,
+    LOGICAL_WIDTH,
+    LOGICAL_HEIGHT,
+    X_OFF_SET,
+    Y_OFF_SET);
+
+// Same SDL2 audio backend and buffer as platforms/native.h so the bench sees
+// the real audio thread load; SDL_AUDIODRIVER=dummy keeps it device-free when
+// the dummy video driver is selected.
+pr32::drivers::native::SDL2_AudioBackend benchAudioBackend(22050, 1024);
+pr32::audio::AudioConfig benchAudio(&benchAudioBackend, benchAudioBackend.getSampleRate());
+
+pr32::input::InputConfig benchInput(
+    SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+    SDL_SCANCODE_Z, SDL_SCANCODE_X,
+    SDL_SCANCODE_RETURN, SDL_SCANCODE_RSHIFT);
+
+pr32::core::Engine engine(benchDisplay, benchInput, benchAudio);
+
+superpixelroot::SuperPixelrootScene superPixelrootScene;
+
+namespace {
+
+using superpixelroot::rules::InputState;
+
+int64_t nowUs() {
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+void applyScript(const std::string& scenario, int frame, InputState& in) {
+    in = InputState{};
+    if (scenario == "idle") {
+        return;
+    }
+    if (scenario == "walk") {
+        in.right = true;
+        return;
+    }
+    if (scenario == "bonus") {
+        // Start in the bonus room: run right onto the brick block and the
+        // exit pipe, step left off the pipe into the gap (falls to the
+        // floor), run right into the pipe mouth (exit warp to overworld),
+        // then run/jump through the overworld.
+        if (frame < 100) {
+            in.right = true;
+            in.run = true;
+        } else if (frame < 135) {
+            in.left = true;
+        } else {
+            in.right = true;
+            in.run = true;
+            if (frame >= 240) in.jump = ((frame - 240) % 48) < 12;
+        }
+        return;
+    }
+    if (scenario == "full") {
+        if (frame < 60) {
+            return;
+        }
+        if (frame < 180) {
+            in.right = true;
+            return;
+        }
+        const int f = frame - 180;
+        in.right = true;
+        in.run = true;
+        in.jump = (f % 48) < 12;
+        return;
+    }
+    // runjump (default)
+    in.right = true;
+    in.run = true;
+    in.jump = (frame % 48) < 12;
+}
+
+int defaultFrames(const std::string& scenario) {
+    if (scenario == "idle") return 300;
+    if (scenario == "walk") return 300;
+    if (scenario == "bonus") return 600;
+    if (scenario == "full") return 1200;
+    if (scenario == "auto") return 3600;
+    return 900;
+}
+
+// Closed-loop autoplay bot: holds Right+Run and jumps when the rules map shows
+// a pit or a wall right ahead. Uses only the engine-free World state, so it
+// exercises the same path a player does (input -> rules -> physics -> draw).
+void applyAuto(const superpixelroot::rules::World& w, int& jumpFrames, InputState& in) {
+    in = InputState{};
+    if (w.phase == superpixelroot::rules::Phase::LevelComplete ||
+        w.phase == superpixelroot::rules::Phase::GameOver) {
+        in.start = true;
+        return;
+    }
+    in.right = true;
+    in.run = true;
+    const auto& p = w.player;
+    if (w.phase == superpixelroot::rules::Phase::Playing && p.onGround && jumpFrames == 0) {
+        const int col = static_cast<int>((p.x + static_cast<float>(p.width) * 0.5f) / 16.0f);
+        const int floorRow = static_cast<int>((p.y + static_cast<float>(p.height) + 0.5f) / 16.0f);
+        const int bodyTopRow = static_cast<int>((p.y + 1.0f) / 16.0f);
+        const int bodyBottomRow = static_cast<int>((p.y + static_cast<float>(p.height) - 2.0f) / 16.0f);
+        bool pit = false;
+        for (int dx = 1; dx <= 2; ++dx) {
+            if (!w.isCellSolid(col + dx, floorRow)) pit = true;
+        }
+        bool wall = w.isCellSolid(col + 1, bodyTopRow) ||
+                    w.isCellSolid(col + 1, bodyBottomRow);
+        // Jump early over an enemy walking ahead at the same ground level.
+        bool enemyAhead = false;
+        const float feet = p.y + static_cast<float>(p.height);
+        for (int i = 0; i < w.enemyCount; ++i) {
+            const superpixelroot::rules::Enemy& e = w.enemies[i];
+            if (e.state != superpixelroot::rules::EnemyState::Walk &&
+                e.state != superpixelroot::rules::EnemyState::ShellIdle &&
+                e.state != superpixelroot::rules::EnemyState::ShellMoving) {
+                continue;
+            }
+            const float eFeet = e.y + static_cast<float>(e.h);
+            if (e.x + static_cast<float>(e.w) > p.x + 2.0f &&
+                e.x < p.x + 84.0f &&
+                eFeet > feet - 32.0f && eFeet < feet + 32.0f) {
+                enemyAhead = true;
+            }
+        }
+        if (pit || wall || enemyAhead) jumpFrames = 26;
+    }
+    if (jumpFrames > 0) {
+        in.jump = true;
+        --jumpFrames;
+    }
+}
+
+struct Stats {
+    double mean = 0.0;
+    double p50 = 0.0;
+    double p95 = 0.0;
+    double p99 = 0.0;
+    double max = 0.0;
+};
+
+Stats summarize(std::vector<double> v) {
+    Stats s;
+    if (v.empty()) return s;
+    double sum = 0.0;
+    for (double x : v) sum += x;
+    s.mean = sum / static_cast<double>(v.size());
+    std::sort(v.begin(), v.end());
+    auto pct = [&](double p) {
+        const size_t idx = static_cast<size_t>(p * static_cast<double>(v.size() - 1) + 0.5);
+        return v[std::min(idx, v.size() - 1)];
+    };
+    s.p50 = pct(0.50);
+    s.p95 = pct(0.95);
+    s.p99 = pct(0.99);
+    s.max = v.back();
+    return s;
+}
+
+bool writePpm(const std::string& path, const uint16_t* fb, int w, int h) {
+    if (fb == nullptr) return false;
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (f == nullptr) return false;
+    std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+    for (int i = 0; i < w * h; ++i) {
+        const uint16_t c = fb[i];
+        const uint8_t rgb[3] = {
+            static_cast<uint8_t>(((c >> 11) & 0x1F) * 255 / 31),
+            static_cast<uint8_t>(((c >> 5) & 0x3F) * 255 / 63),
+            static_cast<uint8_t>((c & 0x1F) * 255 / 31),
+        };
+        std::fwrite(rgb, 1, 3, f);
+    }
+    std::fclose(f);
+    return true;
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    std::string scenario = "runjump";
+    int frames = -1;
+    std::string csvPath;
+    std::vector<std::pair<int, std::string>> shots;
+    bool realtime = false;
+    bool present = false;
+    bool window = false;
+    bool focus = false;
+
+    int argi = 1;
+    while (argi < argc) {
+        const std::string a = argv[argi];
+        if (a == "--csv" && argi + 1 < argc) {
+            csvPath = argv[++argi];
+        } else if (a == "--shot" && argi + 1 < argc) {
+            const std::string spec = argv[++argi];
+            const size_t eq = spec.find('=');
+            if (eq != std::string::npos) {
+                shots.emplace_back(std::atoi(spec.substr(0, eq).c_str()), spec.substr(eq + 1));
+            }
+        } else if (a == "--realtime") {
+            realtime = true;
+        } else if (a == "--present") {
+            present = true;
+        } else if (a == "--window") {
+            window = true;
+        } else if (a == "--focus") {
+            focus = true;
+        } else if (!a.empty() && a[0] != '-' && scenario == "runjump" && argi == 1) {
+            scenario = a;
+        } else if (!a.empty() && a[0] != '-' && frames < 0) {
+            frames = std::atoi(a.c_str());
+        } else {
+            std::fprintf(stderr, "unknown argument: %s\n", a.c_str());
+            return 2;
+        }
+        ++argi;
+    }
+    if (frames <= 0) frames = defaultFrames(scenario);
+
+    if (!window) {
+        SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
+        SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
+    }
+
+    engine.init();
+    engine.setScene(&superPixelrootScene);
+    if (scenario == "bonus") {
+        superPixelrootScene.debugStartInBonusRoom();
+    }
+
+    auto& renderer = engine.getRenderer();
+    auto& surface = renderer.getDrawSurface();
+    InputState input;
+    int autoJumpFrames = 0;
+    superPixelrootScene.setInputOverride(&input);
+
+    FILE* csv = csvPath.empty() ? nullptr : std::fopen(csvPath.c_str(), "wb");
+    if (csv != nullptr) {
+        std::fprintf(csv, realtime
+            ? "frame,interval_us,update_us,draw_us,present_us,delay_us,level,px,py,score,coins\n"
+            : "frame,update_us,draw_us,total_us,level,px,py,score,coins\n");
+    }
+
+    std::vector<double> vUpdate, vDraw, vTotal, vInterval;
+    int over16 = 0;
+    int over33 = 0;
+#ifdef SUPER_PIXELROOT_PROFILE
+    double sumTick = 0.0, sumPhysics = 0.0, sumDrawProf = 0.0, sumSky = 0.0;
+    double sumTilemap = 0.0, sumBlocks = 0.0, sumEnemies = 0.0, sumItems = 0.0;
+    double sumPopups = 0.0, sumPlayer = 0.0, sumHud = 0.0;
+#endif
+
+    const int fbW = renderer.getLogicalWidth();
+    const int fbH = renderer.getLogicalHeight();
+
+    if (realtime) {
+        // Replicates the native Engine::run loop: update, draw, present
+        // (SDL_RenderPresent, vsync), SDL_Delay(1); wall-clock intervals.
+        uint32_t prevTicks = SDL_GetTicks();
+        int64_t prevStart = nowUs();
+        for (int frame = 0; frame < frames; ++frame) {
+            if (scenario == "auto") {
+                applyAuto(superPixelrootScene.worldState(), autoJumpFrames, input);
+            } else {
+                applyScript(scenario, frame, input);
+            }
+            surface.processEvents();
+#ifdef _WIN32
+            if (focus && (frame % 30) == 0) {
+                if (HWND hwnd = FindWindowA(nullptr, "PixelRoot32 Engine")) {
+                    SetForegroundWindow(hwnd);
+                    BringWindowToTop(hwnd);
+                }
+            }
+#endif
+            const int64_t t0 = nowUs();
+            const uint32_t curTicks = SDL_GetTicks();
+            const uint32_t dt = curTicks - prevTicks;
+            prevTicks = curTicks;
+
+            superPixelrootScene.update(dt);
+            const int64_t t1 = nowUs();
+            renderer.beginFrame();
+            superPixelrootScene.draw(renderer);
+            const int64_t t2 = nowUs();
+            surface.present();
+            const int64_t t3 = nowUs();
+            SDL_Delay(1);
+            const int64_t t4 = nowUs();
+            const int64_t interval = t4 - prevStart;
+            prevStart = t4;
+
+            const double upd = static_cast<double>(t1 - t0);
+            const double drw = static_cast<double>(t2 - t1);
+            const double prs = static_cast<double>(t3 - t2);
+            const double dly = static_cast<double>(t4 - t3);
+            vUpdate.push_back(upd);
+            vDraw.push_back(drw);
+            vInterval.push_back(static_cast<double>(interval));
+            if (interval > 16700) ++over16;
+            if (interval > 33300) ++over33;
+
+            const auto& w = superPixelrootScene.worldState();
+            if (csv != nullptr) {
+                std::fprintf(csv, "%d,%lld,%.0f,%.0f,%.0f,%.0f,%d,%.2f,%.2f,%u,%u\n",
+                             frame, static_cast<long long>(interval), upd, drw, prs, dly,
+                             static_cast<int>(w.level), w.player.x, w.player.y,
+                             static_cast<unsigned>(w.score),
+                             static_cast<unsigned>(w.coinsCollected));
+            }
+            for (const auto& shot : shots) {
+                if (shot.first == frame) {
+                    writePpm(shot.second, surface.getPixelBuffer(), fbW, fbH);
+                }
+            }
+        }
+    } else {
+        for (int frame = 0; frame < frames; ++frame) {
+            if (scenario == "auto") {
+                applyAuto(superPixelrootScene.worldState(), autoJumpFrames, input);
+            } else {
+                applyScript(scenario, frame, input);
+            }
+            // 17 ms: one 60 Hz tick every frame (an extra tick every ~50).
+            const uint32_t dt = 17u;
+#ifdef SUPER_PIXELROOT_PROFILE
+            superPixelrootScene.resetProfile();
+#endif
+            const int64_t t0 = nowUs();
+            superPixelrootScene.update(dt);
+            const int64_t t1 = nowUs();
+            renderer.beginFrame();
+            superPixelrootScene.draw(renderer);
+            const int64_t t2 = nowUs();
+            if (present) {
+                surface.present();
+            }
+            const int64_t t3 = nowUs();
+
+            const double upd = static_cast<double>(t1 - t0);
+            const double drw = static_cast<double>(t2 - t1);
+            const double total = present ? static_cast<double>(t3 - t0)
+                                         : static_cast<double>(t2 - t0);
+#ifdef SUPER_PIXELROOT_PROFILE
+            {
+                const auto& pr = superPixelrootScene.profile;
+                sumTick += pr.tickUs;
+                sumPhysics += pr.physicsUs;
+                sumDrawProf += pr.drawUs;
+                sumSky += pr.skyUs;
+                sumTilemap += pr.tilemapUs;
+                sumBlocks += pr.blocksUs;
+                sumEnemies += pr.enemiesUs;
+                sumItems += pr.itemsUs;
+                sumPopups += pr.popupsUs;
+                sumPlayer += pr.playerUs;
+                sumHud += pr.hudUs;
+            }
+#endif
+            vUpdate.push_back(upd);
+            vDraw.push_back(drw);
+            vTotal.push_back(total);
+            if (total > 16667.0) ++over16;
+            if (total > 33333.0) ++over33;
+
+            const auto& w = superPixelrootScene.worldState();
+            if (csv != nullptr) {
+                std::fprintf(csv, "%d,%.0f,%.0f,%.0f,%d,%.2f,%.2f,%u,%u\n",
+                             frame, upd, drw, total, static_cast<int>(w.level),
+                             w.player.x, w.player.y,
+                             static_cast<unsigned>(w.score),
+                             static_cast<unsigned>(w.coinsCollected));
+            }
+            for (const auto& shot : shots) {
+                if (shot.first == frame) {
+                    writePpm(shot.second, surface.getPixelBuffer(), fbW, fbH);
+                }
+            }
+        }
+    }
+    if (csv != nullptr) std::fclose(csv);
+
+    const auto su = summarize(vUpdate);
+    const auto sd = summarize(vDraw);
+    const auto st = summarize(vTotal);
+    const auto si = summarize(vInterval);
+    std::printf("bench scenario=%s frames=%d mode=%s\n", scenario.c_str(), frames,
+                realtime ? "realtime" : "fixed");
+    std::printf("update_us   mean=%.0f p50=%.0f p95=%.0f p99=%.0f max=%.0f\n",
+                su.mean, su.p50, su.p95, su.p99, su.max);
+    std::printf("draw_us     mean=%.0f p50=%.0f p95=%.0f p99=%.0f max=%.0f\n",
+                sd.mean, sd.p50, sd.p95, sd.p99, sd.max);
+    if (realtime) {
+        std::printf("interval_us mean=%.0f p50=%.0f p95=%.0f p99=%.0f max=%.0f\n",
+                    si.mean, si.p50, si.p95, si.p99, si.max);
+    } else {
+        std::printf("frame_us    mean=%.0f p50=%.0f p95=%.0f p99=%.0f max=%.0f\n",
+                    st.mean, st.p50, st.p95, st.p99, st.max);
+    }
+    std::printf("over_16_7ms=%d over_33_3ms=%d\n", over16, over33);
+    std::printf("ram_bytes World=%u SceneBase=%u CollisionSystem=%u SpatialGrid=%u StaticActor=%u SceneTotal=%u\n",
+                static_cast<unsigned>(sizeof(superpixelroot::rules::World)),
+                static_cast<unsigned>(sizeof(pr32::core::Scene)),
+                static_cast<unsigned>(sizeof(pr32::physics::CollisionSystem)),
+                static_cast<unsigned>(sizeof(pr32::physics::SpatialGrid)),
+                static_cast<unsigned>(sizeof(pr32::physics::StaticActor)),
+                static_cast<unsigned>(sizeof(superpixelroot::SuperPixelrootScene)));
+    std::printf("entities=%d tileBodies=%d\n",
+                superPixelrootScene.entityCountForTools(),
+                superPixelrootScene.tileBodyCountForTools());
+#ifdef SUPER_PIXELROOT_PROFILE
+    {
+        const double n = static_cast<double>(frames);
+        std::printf("sections_us tick=%.0f physics=%.0f | draw=%.0f sky=%.0f tilemap=%.0f blocks=%.0f enemies=%.0f items=%.0f popups=%.0f player=%.0f hud=%.0f\n",
+                    sumTick / n, sumPhysics / n, sumDrawProf / n, sumSky / n,
+                    sumTilemap / n, sumBlocks / n, sumEnemies / n, sumItems / n,
+                    sumPopups / n, sumPlayer / n, sumHud / n);
+    }
+#endif
+    const auto& w = superPixelrootScene.worldState();
+    std::printf("final level=%d px=%.2f py=%.2f score=%u coins=%u\n",
+                static_cast<int>(w.level), w.player.x, w.player.y,
+                static_cast<unsigned>(w.score), static_cast<unsigned>(w.coinsCollected));
+    return 0;
+}
+
+#endif  // PLATFORM_BENCH

@@ -3,6 +3,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#ifdef SUPER_PIXELROOT_PROFILE
+#include <chrono>
+#endif
 
 #include <core/Engine.h>
 #include <graphics/Color.h>
@@ -63,6 +66,19 @@ inline int rnd(float v) {
 
 constexpr uint16_t kOverworldRoomIndex = 0;
 constexpr uint16_t kBonusRoomIndex = 1;
+
+#ifdef SUPER_PIXELROOT_PROFILE
+inline uint32_t profileMicros() {
+#if defined(PLATFORM_NATIVE)
+    return static_cast<uint32_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch())
+            .count());
+#else
+    return static_cast<uint32_t>(micros());
+#endif
+}
+#endif
 
 // The overworld and the bonus room share one scene tilemap: the bonus room
 // sits below the overworld at its exported Room origin (as painted in the
@@ -146,6 +162,21 @@ void SuperPixelrootScene::init() {
     pr32::graphics::setSpriteCustomPaletteSlot(0, generated::kSpritePalette);
     pr32::graphics::setSpriteCustomPaletteSlot(1, generated::kSpritePaletteFire);
     level_1_1::init();
+    // Blank-cell mask: the exported map uses tile 1 for empty cells; every
+    // other tile draws. runtimeMask makes drawTileMap skip the blank cells
+    // before the 16x16 pixel loop.
+    std::memset(tileVisibleMask, 0, sizeof(tileVisibleMask));
+    {
+        const uint8_t* indices = level_1_1::background.indices;
+        const int cells = static_cast<int>(level_1_1::background.width) *
+                          static_cast<int>(level_1_1::background.height);
+        for (int i = 0; i < cells; ++i) {
+            if (indices[i] > 1) {
+                tileVisibleMask[i >> 3] |= static_cast<uint8_t>(1u << (i & 7));
+            }
+        }
+        level_1_1::background.runtimeMask = tileVisibleMask;
+    }
     // The exported Room layer is the single source of truth for both areas:
     // room 0 is the overworld, room 1 the bonus room inside the same tilemap.
     if (pr32::gameplay::buildRoomGraph(level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER,
@@ -201,9 +232,14 @@ void SuperPixelrootScene::cleanupStaticBodies() {
     }
 }
 
+bool SuperPixelrootScene::isBreakableBrickAt(int tx, int ty) const {
+    const int bi = world.findBlock(tx, ty);
+    return bi >= 0 && world.blocks[bi].kind == rules::BlockKind::Brick;
+}
+
 void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer& layer,
                                           const pr32::gameplay::RoomData& room,
-                                          bool excludeBlocks) {
+                                          bool excludeBreakableBricks) {
     const int layerW = static_cast<int>(layer.width);
     const int layerH = static_cast<int>(layer.height);
     const int colStart = static_cast<int>(room.originCol);
@@ -212,45 +248,58 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     const int h = static_cast<int>(room.rows);
     if (layer.data == nullptr || w <= 0 || h <= 0) return;
     if (colStart < 0 || rowStart < 0 || colStart + w > layerW || rowStart + h > layerH) return;
+    if (w > 211 || h > 255) return;
 
     // Each room builds bodies in its own local coordinates: the scene draws
     // and simulates the bonus room with the rules layer's local coordinates.
-    if (excludeBlocks) {
-        const int count = w * h;
-        if (count > static_cast<int>(sizeof(filterLayer))) return;
-        for (int y = 0; y < h; ++y) {
-            std::memcpy(&filterLayer[y * w],
-                        &layer.data[(rowStart + y) * layerW + colStart],
-                        static_cast<size_t>(w));
+    //
+    // Breakable bricks are excluded: they get one individual body each (see
+    // buildBlockBodies) so breaking one removes exactly its body. Every other
+    // block (question, ten-coin, hidden 1-Up) stays solid forever, so it is
+    // merged into the tile rectangles. No temporary layer copy is kept: the
+    // exclusion is checked against the block table while sweeping.
+    auto solid = [&](int x, int y) -> bool {
+        if (layer.data[(rowStart + y) * layerW + colStart + x] == 0) return false;
+        if (excludeBreakableBricks && isBreakableBrickAt(colStart + x, rowStart + y)) {
+            return false;
         }
-        for (int i = 0; i < world.blockCount; ++i) {
-            const int tx = world.blocks[i].tx - colStart;
-            const int ty = world.blocks[i].ty - rowStart;
-            if (tx >= 0 && tx < w && ty >= 0 && ty < h) {
-                filterLayer[ty * w + tx] = 0;
-            }
-        }
-    }
+        return true;
+    };
 
-    // Greedy horizontal run merging keeps the static body count small while
-    // every solid cell still gets the exported SOLID behaviour.
+    // Greedy 2D rectangle cover: extend each run to the right, then downward
+    // while the whole width stays solid. Fewer StaticActor bodies means fewer
+    // entries scanned by every collision query (the engine's checkCollision is
+    // a linear scan over the collision system's entity list).
+    uint8_t coverEnd[211];
+    std::memset(coverEnd, 0, sizeof(coverEnd));
     for (int y = 0; y < h; ++y) {
-        const uint8_t* row = excludeBlocks
-            ? &filterLayer[y * w]
-            : &layer.data[(rowStart + y) * layerW + colStart];
         int x = 0;
         while (x < w) {
-            if (row[x] == 0) {
+            if (!solid(x, y) || coverEnd[x] > y) {
                 ++x;
                 continue;
             }
-            const int start = x;
-            while (x < w && row[x] != 0) ++x;
+            const int x0 = x;
+            while (x < w && solid(x, y) && coverEnd[x] <= y) ++x;
+            const int x1 = x;
+            int y1 = y + 1;
+            while (y1 < h) {
+                bool fullRow = true;
+                for (int cx = x0; cx < x1; ++cx) {
+                    if (!solid(cx, y1) || coverEnd[cx] > y1) {
+                        fullRow = false;
+                        break;
+                    }
+                }
+                if (!fullRow) break;
+                ++y1;
+            }
+            for (int cx = x0; cx < x1; ++cx) coverEnd[cx] = static_cast<uint8_t>(y1);
             if (tileBodyCount >= kMaxTileBodies) return;
             auto* body = new pr32::physics::StaticActor(
-                pr32::math::toScalar(static_cast<float>(start * 16)),
+                pr32::math::toScalar(static_cast<float>(x0 * 16)),
                 pr32::math::toScalar(static_cast<float>(y * 16)),
-                (x - start) * 16, 16);
+                (x1 - x0) * 16, (y1 - y) * 16);
             body->setCollisionLayer(kLayerTiles);
             body->setCollisionMask(0);  // passive: the player's mask queries it
             addEntity(body);
@@ -263,8 +312,11 @@ void SuperPixelrootScene::buildBlockBodies() {
     for (auto& b : blockBodies) b = nullptr;
     if (world.level != rules::LevelId::Overworld) return;
 
+    // Only breakable bricks need their own body: the tile sweep merges every
+    // other block kind (never broken) into the static tile rectangles.
     for (int i = 0; i < world.blockCount && i < rules::World::kMaxBlocks; ++i) {
         const rules::Block& b = world.blocks[i];
+        if (b.kind != rules::BlockKind::Brick) continue;
         if (b.state == rules::BlockState::Broken) continue;
         auto* body = new pr32::physics::StaticActor(
             pr32::math::toScalar(static_cast<float>(b.tx) * 16.0f),
@@ -304,6 +356,12 @@ void SuperPixelrootScene::rebuildForLevel() {
     buildBlockBodies();
 }
 
+void SuperPixelrootScene::debugStartInBonusRoom() {
+    world.debugStartInBonusRoom();
+    rebuildForLevel();
+    syncActorFromRules();
+}
+
 void SuperPixelrootScene::syncActorFromRules() {
     const int h = world.player.height;
     if (playerActor.width != world.player.width || playerActor.height != h) {
@@ -329,19 +387,29 @@ void SuperPixelrootScene::update(unsigned long deltaTime) {
     for (int i = 0; i < ticks; ++i) {
         runOneTick();
     }
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.ticks += ticks;
+#endif
 }
 
 void SuperPixelrootScene::runOneTick() {
+#ifdef SUPER_PIXELROOT_PROFILE
+    const uint32_t profTick0 = profileMicros();
+#endif
     rules::InputState in;
-    auto& im = engine.getInputManager();
-    in.left = im.isButtonDown(BTN_LEFT);
-    in.right = im.isButtonDown(BTN_RIGHT);
-    in.up = im.isButtonDown(BTN_UP);
-    in.down = im.isButtonDown(BTN_DOWN);
-    in.jump = im.isButtonDown(BTN_A);
-    in.run = im.isButtonDown(BTN_B);
-    in.start = im.isButtonDown(BTN_START);
-    in.select = im.isButtonDown(BTN_SELECT);
+    if (inputOverride_ != nullptr) {
+        in = *inputOverride_;
+    } else {
+        auto& im = engine.getInputManager();
+        in.left = im.isButtonDown(BTN_LEFT);
+        in.right = im.isButtonDown(BTN_RIGHT);
+        in.up = im.isButtonDown(BTN_UP);
+        in.down = im.isButtonDown(BTN_DOWN);
+        in.jump = im.isButtonDown(BTN_A);
+        in.run = im.isButtonDown(BTN_B);
+        in.start = im.isButtonDown(BTN_START);
+        in.select = im.isButtonDown(BTN_SELECT);
+    }
 
     world.beginTick(in);
 
@@ -365,10 +433,16 @@ void SuperPixelrootScene::runOneTick() {
         const Vector2 snap = (world.player.vy < 0.0f)
             ? Vector2()
             : Vector2(pr32::math::toScalar(0.0f), pr32::physics::KinematicActor::MIN_SNAP);
+#ifdef SUPER_PIXELROOT_PROFILE
+        const uint32_t profPhys0 = profileMicros();
+#endif
         playerActor.moveAndSlide(
             vel, pr32::math::toScalar(kDt),
             Vector2(pr32::math::toScalar(0.0f), pr32::math::toScalar(-1.0f)),
             pr32::physics::SnapPolicy::Step, snap);
+#ifdef SUPER_PIXELROOT_PROFILE
+        profile.physicsUs += profileMicros() - profPhys0;
+#endif
 
         world.afterPlayerMove(sc(playerActor.position.x), sc(playerActor.position.y),
                               playerActor.is_on_floor(), playerActor.is_on_ceiling(),
@@ -388,6 +462,9 @@ void SuperPixelrootScene::runOneTick() {
         playSfx(world.sfxEvents[i]);
     }
     applyMusicCue(world.consumeMusicCue());
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.tickUs += profileMicros() - profTick0;
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -441,6 +518,10 @@ void SuperPixelrootScene::applyMusicCue(rules::MusicCue cue) {
 // ---------------------------------------------------------------------------
 
 void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
+#ifdef SUPER_PIXELROOT_PROFILE
+    const uint32_t profDraw0 = profileMicros();
+    uint32_t profMark = profDraw0;
+#endif
     const int camX = rnd(world.cameraX);
 
     renderer.setDisplayOffset(0, 0);
@@ -450,6 +531,10 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
         renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
     }
     renderer.setDisplayOffset(-camX, 0);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.skyUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
 
     if (world.level == rules::LevelId::Overworld) {
         renderer.drawTileMap(level_1_1::background, 0, 0, pr32::graphics::LayerType::Static);
@@ -459,15 +544,43 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
         renderer.drawTileMap(level_1_1::background, -bonusRoomOriginX(), -bonusRoomOriginY(),
                              pr32::graphics::LayerType::Static);
     }
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.tilemapUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
     drawBlocksOverlay(renderer);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.blocksUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
     drawEnemies(renderer);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.enemiesUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
     drawItems(renderer);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.itemsUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
     drawPopups(renderer);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.popupsUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
     drawPlayer(renderer);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.playerUs += profileMicros() - profMark;
+    profMark = profileMicros();
+#endif
 
     renderer.setDisplayOffset(0, 0);
     drawHud(renderer);
     drawOverlayMessages(renderer);
+#ifdef SUPER_PIXELROOT_PROFILE
+    profile.hudUs += profileMicros() - profMark;
+    profile.drawUs += profileMicros() - profDraw0;
+#endif
 }
 
 void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) {

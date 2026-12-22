@@ -309,6 +309,11 @@ void World::teleportPlayerFeet(float x, float feetY) {
     player.vy = 0.0f;
 }
 
+void World::debugStartInBonusRoom() {
+    newGame();
+    enterBonusRoom();
+}
+
 // ---------------------------------------------------------------------------
 // Events / score
 // ---------------------------------------------------------------------------

@@ -236,6 +236,8 @@ public:
 
     // --- Host-test helpers -------------------------------------------------
     void teleportPlayerFeet(float x, float feetY);
+    /// Resets the game and starts directly in the bonus room (tools/tests).
+    void debugStartInBonusRoom();
     void hurtPlayerForTest() { hurtPlayer(); }
     void forcePhase(Phase p) { phase = p; }
     /// Runs a rules-only tick with no external collider (host tests drive the

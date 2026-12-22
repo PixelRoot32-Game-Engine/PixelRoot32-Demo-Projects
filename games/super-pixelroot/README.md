@@ -42,11 +42,57 @@ pio run -e native
 
 # Host unit tests (engine-free rules layer, no display, Unity)
 pio test -e host_test
+
+# Scripted benchmark / playtest driver (headless SDL dummy video)
+pio run -e bench
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto
+.pio\build\bench\program.exe auto 3600 --csv bench.csv
+.pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 ```
 
 `host_test` runs three suites (29 cases): `test_rules_physics` (SMB constants and
 motion), `test_rules_world` (blocks, power-ups, enemies, shells, fireballs, bonus
 room, flagpole, scoring, lives) and `test_smoke` (fixed-step and level data).
+
+## Performance (ESP32-oriented)
+
+The scene is sized for the ESP32 target's RAM and CPU budget:
+
+- **Blank-cell skip (tilemap draw)**: the exported scene uses tile index 1 for
+  empty cells and the map is mostly sky (56-92 non-blank cells in a 17×15
+  overworld view, 105 of 240 in the bonus room). `SuperPixelrootScene::init()`
+  builds a 792-byte `tileVisibleMask` and hands it to the tilemap's
+  `runtimeMask`, so `drawTileMap` skips the blank cells before the 16×16 pixel
+  loop. Tilemap draw cost dropped 57-66% in the bench (`tilemap` section:
+  146-158 us -> 49-68 us on the desktop proxy).
+- **No temporary layer copy (RAM)**: `buildTileBodies` no longer copies the
+  behavior layer into a 3165-byte `filterLayer`; it checks the block table
+  directly while sweeping (that buffer is gone).
+- **Merged 2D tile bodies (entities/RAM/heap)**: solid cells are covered by
+  greedy 2D rectangles instead of per-row runs (overworld 62 -> 57 bodies,
+  bonus 28 -> 7). Only breakable bricks get individual bodies (29 instead of
+  all 43 blocks): question, ten-coin and hidden blocks never break, so they stay
+  merged in the static rectangles. Overworld entities 106 -> 87.
+- **Right-sized engine capacities (`lib/platformio.ini`)**: `MAX_ENTITIES` and
+  `PHYSICS_MAX_ENTITIES` 640 -> 128, `PHYSICS_MAX_CONTACTS` 256 -> 32,
+  `PHYSICS_MAX_PAIRS` 256 -> 32, `PHYSICS_MAX_CANDIDATES_PER_BODY` 128 -> 32,
+  spatial-grid cells 32/16 -> 8/4 (the scene never runs
+  `CollisionSystem::update()`, so contacts and grid cells are unused). Desktop
+  `sizeof(SuperPixelrootScene)` went 31992 -> 13048 bytes (64-bit pointers; the
+  32-bit ESP32 build is smaller still).
+
+Bench results (fixed 60 Hz frames, desktop proxy): update 4-14 us, draw
+127-153 us, frame 143-158 us, zero frames over 16.7 ms in every scenario;
+overworld and bonus renders are pixel-identical to the pre-optimization build
+for the same frame, and all scripted scenarios end in the same state
+(positions, score, coins). The `--realtime --window` mode reproduces the native
+Engine::run pacing; the game work itself stays under 0.5 ms, so the remaining
+vsync jitter there comes from the OS window compositor, not the game loop.
+
+Not addressed (needs the ESP32 board/driver): the full-frame SPI present is
+the ESP32 FPS ceiling (`PIXELROOT32_ENABLE_DIRTY_REGIONS` /
+`PIXELROOT32_ENABLE_PARTIAL_PRESENT` are off, and partial present refuses
+frames that draw a `LayerType::Static` layer, which this scene does).
 
 ## Gameplay
 
@@ -184,6 +230,13 @@ Verified:
 - `pio run -e native` builds; the native window runs and screen captures show
   the HUD, tilemap, hero and sprites rendering with the expected palette.
 - `pio test -e host_test`: 29/29 cases pass.
+- Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
+  scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`), a closed-loop
+  `auto` bot and `--realtime --window` pacing probe; per-frame CSV, framebuffer
+  PPM captures and per-section timings (`-DSUPER_PIXELROOT_PROFILE`). After the
+  optimizations the fixed-frame bench reports zero frames over 16.7 ms, the
+  idle frame is pixel-identical to the pre-optimization capture, and every
+  scenario ends at the same player position/score/coins.
 - Scripted keyboard playthrough in the native window (captured frames in the
   local, not committed `_ref/tools/`): walk/run/jump cycles with the new sizes,
   camera scrolling, block bump from below (question block becomes used block,
