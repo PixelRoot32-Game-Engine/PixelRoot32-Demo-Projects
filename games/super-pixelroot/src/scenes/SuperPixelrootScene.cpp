@@ -302,6 +302,17 @@ void SuperPixelrootScene::runOneTick() {
     if (world.isEngineDriven()) {
         syncActorFromRules();
 
+        // Engine quirk workaround: Rect::intersects() is inclusive, so an actor
+        // whose bottom edge sits exactly on the floor top counts as colliding
+        // at every probe along a horizontal move and moveAndSlide() refuses to
+        // slide.  Spawn, growth and the snap step can all land on that exact
+        // boundary; keep a tiny gap while grounded so horizontal motion works.
+        if (world.player.onGround && world.player.vy >= 0.0f) {
+            playerActor.setPosition(Vector2(
+                playerActor.position.x,
+                playerActor.position.y - pr32::math::toScalar(0.05f)));
+        }
+
         constexpr float kDt = 1.0f / 60.0f;
         const Vector2 vel(pr32::math::toScalar(world.player.vx * rules::kTicksPerSecond),
                           pr32::math::toScalar(world.player.vy * rules::kTicksPerSecond));

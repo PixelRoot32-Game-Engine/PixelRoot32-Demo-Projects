@@ -1,0 +1,144 @@
+# super-pixelroot
+
+Playable recreation of **Super Mario Bros. World 1-1** for the PixelRoot32 Game
+Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
+modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
+
+- 256×240 NES canvas (16×15 tiles of 16 px), 2x window in the native simulator.
+- Overworld 211×15 tiles + 16×15 underground bonus room, 1:1 with the reference map.
+- Engine physics (`PIXELROOT32_ENABLE_PHYSICS=1`): SMB movement and collision run
+  through `KinematicActor::moveAndSlide` against merged static tile bodies.
+- Art style: flat geometric PixelRoot palette (see below) with cell sizes and
+  general proportions taken from the NES reference sheets.
+
+## Controls (native SDL2)
+
+| Key | NES button | Action |
+|---|---|---|
+| Arrows | D-pad | Move; Down = crouch (big) / enter pipe |
+| Z | A | Jump (hold for higher jump) |
+| X | B | Run; throw fireball (fire form) |
+| Enter | Start | Restart after `COURSE CLEAR!` / `GAME OVER` |
+| Right Shift | Select | Unused |
+
+The native bindings live in `src/platforms/native.h`; button slots are defined in
+`src/GameConstants.h`.
+
+## Build, run, test
+
+Requirements: PlatformIO Core, the `native` platform (SDL2; on Windows the
+MSYS2/MinGW include/lib paths in `platformio.ini`), and the engine dependency
+`gperez88/PixelRoot32-Game-Engine@^1.17.0` (fetched by PlatformIO).
+
+```powershell
+cd games/super-pixelroot
+
+# Native simulator (SDL2 window, 256x240 logical, opens 2x)
+pio run -e native
+.pio\build\native\program.exe
+
+# Host unit tests (engine-free rules layer, no display, Unity)
+pio test -e host_test
+```
+
+`host_test` runs three suites (29 cases): `test_rules_physics` (SMB constants and
+motion), `test_rules_world` (blocks, power-ups, enemies, shells, fireballs, bonus
+room, flagpole, scoring, lives) and `test_smoke` (fixed-step and level data).
+
+## Gameplay
+
+World 1-1 with the original layout: grounds, pipes, staircases, pits, question
+blocks (coins, mushroom/fire flower, hidden 1-Up block), brick blocks (small
+bumps, big/shell breaks, 10-coin brick), question/brick contents, power-ups
+(mushroom, fire flower, 1-Up), Goombas and one green Koopa Troopa (stomp to
+shell, kick, shell slides and kills enemies / breaks bricks), fireballs, pipes,
+the underground bonus room with 19 coins and its return pipe, flagpole slide,
+walk-to-castle course clear with time bonus, 100-coin extra life, death and
+lives, `COURSE CLEAR!` / `GAME OVER` overlays, HUD (`MARIO`, score, coins,
+`WORLD 1-1`, `TIME`, lives) and the NES-style sound profile (`Nes`).
+
+Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
+state, scoring, progression) covered by the host tests; `src/scenes/` adapts it
+to the engine (physics actors, renderer, HUD, music/SFX playback).
+
+## ToolSuite asset workflow
+
+All assets are authored as ToolSuite projects under `assets_src/` and exported
+into `src/generated/`:
+
+| Module | Project files | Exported output |
+|---|---|---|
+| Tilemap Editor | `assets_src/tilemap/world_1_1/world_1_1.pr32scene.bin`, `bonus_room/bonus_room.pr32scene.bin` (+ `*.spec.json`, `tileset.png`) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_bonus_room.{h,cpp}` |
+| Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h`, `SpritePalette.h` (compiled with `pr32-sprite-compiler`) |
+| Music Editor | `assets_src/music/*.pr32music` (overworld, underground, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
+| SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
+
+`src/assets/SpriteBank.h` joins the compiled 4bpp arrays into `Sprite4bpp`
+descriptors and frame enums; `src/generated/level_data.h` is the rules-layer view
+of the tilemap (question blocks, bricks, pipes, coin cells, enemy spawns,
+flagpole, castle, solid grids).
+
+The headless authoring scripts and owner references live in the local,
+git-ignored `_ref/` folder (ToolSuite C++ exporters driven by
+`_ref/tools/assetgen`, plus Python generators `gen_tilemap.py`, `hero_art.py`,
+`enemy_item_art.py`, `gen_sprites.py`, `gen_music.py`, `gen_sfx.py`,
+`gen_level_data.py` and the master `build_assets.py`). They are not part of this
+repository, so a clean clone reproduces the game from the committed project files
+and generated sources; regenerate the exports from ToolSuite if you edit them.
+
+**Tilemap exporter note.** ToolSuite's `ImageProcessor::toMultibpp` writes nibble
+`k` for colour `k`, while `buildPaletteMetadata` reserves index 0 for transparent
+and emits colour `k` at `k+1`. The exported tilemap data committed here already
+has the non-zero nibbles of both `TILESET_DATA_POOL`s shifted by one; if you
+re-export from the same ToolSuite build, apply that +1 shift (the engine's 4bpp
+tile path skips index 0).
+
+## Art style
+
+Flat solid fills, crisp 90° stair-steps on a 2/4 px grid, no outlines, no
+gradients, no dithering; 1–3 colours per object. Palette (15 colours, index 0 is
+transparent): ink black `#000000`, white `#FFFFFF`, cloud gray `#4D4C4C`,
+charcoal `#3A3634`, green `#4ECA64`, green shade `#3FA753`, green dark `#2C6335`,
+maroon `#8C2543`, crimson `#BE2856`, red `#CD2F50`, yellow `#FBCD1E`, skin
+`#F6D7AA`, brown `#8A6947`, orange `#E76F48`, gray mid `#868686`. Fire form
+swaps red and white (sprite palette slot 1).
+
+Sizes and proportions follow the NES reference sheets:
+
+| Asset | Size |
+|---|---|
+| Small hero | 16×16 (idle 2, walk 4, run 4, skid, jump 4, dead, climb 2) |
+| Big hero | 16×32 with a 13-row head (same frame set + crouch, 16 px tall) |
+| Goomba | 16×16 walk 4 + 16×8 flat |
+| Koopa Troopa | 16×24 art (bottom-aligned in its 16×32 sheet cell), walk 4 |
+| Shell | 16×16, spin 4 |
+| Mushroom / 1-Up / fire flower | 16×16 (flower 2-frame colour flash) |
+| Fireball | 8×8, 4-frame orange/yellow/white flash |
+| Coin | 8×8 flat yellow square shrinking to a bar (4-frame spin); bonus-room coin tiles use the same square |
+| Brick debris / used block | 8×8 / 16×16 |
+| Level tiles | 16×16, screen 16×15 tiles |
+
+Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
+(`SpritePalette.h`); tilemap background colours use the per-level exported
+tilemap palette installed in the scene.
+
+## Verification and known limitations
+
+Verified:
+
+- `pio run -e native` builds; the native window runs and a screen capture shows
+  the HUD, tilemap, hero and sprites rendering with the expected palette.
+- `pio test -e host_test`: 29/29 cases pass.
+- Asset regenerations and preview sheets were checked out of band (stored under
+  the local `_ref/tools/`, not committed).
+
+Known limitations / not verified:
+
+- No complete manual playthrough has been recorded yet; the audio (music loops
+  and SFX bank, `Nes` profile) has not been auditioned by ear.
+- Only the native simulator environment is configured in `platformio.ini`; the
+  ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
+- The Tilemap Editor palette-offset workaround is applied only in the local
+  asset pipeline / committed exports, not in ToolSuite itself.
+- The bonus-room coins and coin item use the owner-preferred flat 8×8 square
+  design rather than the NES 8×14 oval.
