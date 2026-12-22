@@ -86,12 +86,27 @@ git-ignored `_ref/` folder (ToolSuite C++ exporters driven by
 repository, so a clean clone reproduces the game from the committed project files
 and generated sources; regenerate the exports from ToolSuite if you edit them.
 
-**Tilemap exporter note.** ToolSuite's `ImageProcessor::toMultibpp` writes nibble
-`k` for colour `k`, while `buildPaletteMetadata` reserves index 0 for transparent
-and emits colour `k` at `k+1`. The exported tilemap data committed here already
-has the non-zero nibbles of both `TILESET_DATA_POOL`s shifted by one; if you
-re-export from the same ToolSuite build, apply that +1 shift (the engine's 4bpp
-tile path skips index 0).
+**Tilemap exporter notes.**
+
+- ToolSuite's `ImageProcessor::toMultibpp` writes nibble `k` for colour `k`,
+  while `buildPaletteMetadata` reserves index 0 for transparent and emits colour
+  `k` at `k+1`. The exported tilemap data committed here already has the
+  non-zero nibbles of both `TILESET_DATA_POOL`s shifted by one; if you re-export
+  from the same ToolSuite build, apply that +1 shift (the engine's 4bpp tile
+  path skips index 0).
+- ToolSuite's `ExportOrchestrator::collectBehaviorLayerData` forces `TILE_SOLID`
+  on every cell (`tileIndex >= 0`, including blank tile 0) of a layer marked
+  `collisionLayer`. The scene specs therefore set `"collisionLayer": false` and
+  declare solidity per tile through `solidTiles`; the exported behavior layers
+  carry 574 (overworld) and 86 (bonus room) solid cells, matching the rules-layer
+  grids. Marking the layer as a collision layer makes the whole map solid.
+
+**Engine physics note.** `Rect::intersects()` in engine 1.17.0 is inclusive, so
+a `KinematicActor` whose bottom edge sits exactly on the floor top counts as
+colliding with the floor at every probe along a horizontal move, and
+`moveAndSlide()` refuses to slide. The scene keeps a 0.05 px gap while grounded
+so horizontal movement works; this is a workaround in
+`SuperPixelrootScene::runOneTick`, not a rules change.
 
 ## Art style
 
@@ -126,19 +141,28 @@ tilemap palette installed in the scene.
 
 Verified:
 
-- `pio run -e native` builds; the native window runs and a screen capture shows
+- `pio run -e native` builds; the native window runs and screen captures show
   the HUD, tilemap, hero and sprites rendering with the expected palette.
 - `pio test -e host_test`: 29/29 cases pass.
+- Scripted keyboard playthrough in the native window (captured frames in the
+  local, not committed `_ref/tools/`): walk/run/jump cycles with the new sizes,
+  camera scrolling, block bump from below (question block becomes used block,
+  mushroom emerges and walks), power-up pickup (1000 popup, grow to big hero),
+  Goomba spawn/walk/stomp/damage, HUD score/time updates.
 - Asset regenerations and preview sheets were checked out of band (stored under
   the local `_ref/tools/`, not committed).
 
 Known limitations / not verified:
 
-- No complete manual playthrough has been recorded yet; the audio (music loops
-  and SFX bank, `Nes` profile) has not been auditioned by ear.
+- Audio (music loops and the 16-effect SFX bank with the `Nes` profile) has not
+  been auditioned by ear.
+- Not exercised end-to-end in the automated run: fire flower/fireballs, bonus
+  room pipe entry/exit, flagpole and course clear, game over/restart; a full
+  human playthrough is still recommended.
 - Only the native simulator environment is configured in `platformio.ini`; the
   ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
-- The Tilemap Editor palette-offset workaround is applied only in the local
-  asset pipeline / committed exports, not in ToolSuite itself.
+- The Tilemap Editor palette-offset workaround and the `collisionLayer`
+  workaround live in the local asset pipeline / committed exports, not in
+  ToolSuite itself; the floor-gap workaround lives in the scene.
 - The bonus-room coins and coin item use the owner-preferred flat 8×8 square
   design rather than the NES 8×14 oval.
