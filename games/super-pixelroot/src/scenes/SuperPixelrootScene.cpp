@@ -574,7 +574,9 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
     }
 
     if (spr == nullptr) return;
-    const int spriteH = useBig ? 32 : 16;
+    // Both hero sheets are 16x32 cells; the small hero art (16x19 reference
+    // proportions) is bottom-aligned inside its cell.
+    const int spriteH = 32;
     const float px = p.x - 2.0f;
     const float py = p.y + static_cast<float>(p.height) - static_cast<float>(spriteH);
     renderer.drawSprite(*spr, rnd(px), rnd(py), slot, !p.facingRight);
