@@ -1,0 +1,93 @@
+#pragma once
+
+#include <core/Scene.h>
+#include <graphics/Renderer.h>
+#include <physics/KinematicActor.h>
+#include <physics/StaticActor.h>
+#include <physics/TileAttributes.h>
+#include <audio/AudioEngine.h>
+#include <audio/SfxBankPlayback.h>
+
+#include "rules/FixedStep.h"
+#include "rules/World.h"
+
+namespace superpixelroot {
+
+namespace pr32 = pixelroot32;
+
+/**
+ * @class SuperPixelrootScene
+ * @brief Engine-facing World 1-1 scene.
+ *
+ * All SMB decisions live in `rules::World` (engine-free, host-tested). This
+ * scene turns frame time into fixed 60 Hz ticks, drives the engine physics
+ * module for the player (`KinematicActor::moveAndSlide` against `StaticActor`
+ * bodies built from the exported tilemap behavior layer + interactive block
+ * bodies), renders the ToolSuite tilemaps/sprites and the HUD, and plays the
+ * ToolSuite music/SFX through the engine audio API.
+ */
+class SuperPixelrootScene : public pixelroot32::core::Scene {
+public:
+    SuperPixelrootScene();
+
+    void init() override;
+    void update(unsigned long deltaTime) override;
+    void draw(pixelroot32::graphics::Renderer& renderer) override;
+
+private:
+    static constexpr int kMaxTileBodies = 320;
+    static constexpr int kLayerPlayer = 1;    // bit 0
+    static constexpr int kLayerTiles = 16;    // bit 4 (TileCollisionBuilder convention)
+
+    rules::FixedStep fixedStep;
+    rules::World world;
+
+    pixelroot32::physics::KinematicActor playerActor;
+    pixelroot32::physics::StaticActor* tileBodies[kMaxTileBodies];
+    int tileBodyCount = 0;
+    pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
+    uint8_t builtRevision = 0xFF;
+    uint8_t filterLayer[211 * 15];
+    uint32_t animCounter = 0;
+
+    class SfxScheduler final : public pixelroot32::audio::SfxDelayScheduler {
+    public:
+        void bind(pixelroot32::audio::AudioEngine* engine) { engine_ = engine; }
+        void clear() { count_ = 0; }
+        void update(unsigned long deltaMs);
+        void schedule(float delaySec, const pixelroot32::audio::AudioEvent& event) override;
+
+    private:
+        static constexpr uint8_t kCapacity = 24;
+        struct Slot {
+            int32_t remainingMs = 0;
+            pixelroot32::audio::AudioEvent event{};
+        };
+        Slot slots_[kCapacity];
+        uint8_t count_ = 0;
+        pixelroot32::audio::AudioEngine* engine_ = nullptr;
+    };
+    SfxScheduler sfxScheduler;
+
+    void runOneTick();
+    void syncActorFromRules();
+    void cleanupStaticBodies();
+    void rebuildForLevel();
+    void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer, bool excludeBlocks);
+    void buildBlockBodies();
+    void syncBlockBodies();
+    void applyMusicCue(rules::MusicCue cue);
+    void applySfx(rules::Sfx sfx);
+    void playSfx(rules::Sfx sfx);
+
+    void drawWorld(pr32::graphics::Renderer& renderer, int cameraX);
+    void drawBlocksOverlay(pr32::graphics::Renderer& renderer);
+    void drawEnemies(pr32::graphics::Renderer& renderer);
+    void drawItems(pr32::graphics::Renderer& renderer);
+    void drawPlayer(pr32::graphics::Renderer& renderer);
+    void drawPopups(pr32::graphics::Renderer& renderer);
+    void drawHud(pr32::graphics::Renderer& renderer);
+    void drawOverlayMessages(pr32::graphics::Renderer& renderer);
+};
+
+}  // namespace superpixelroot
