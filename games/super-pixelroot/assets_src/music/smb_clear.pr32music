@@ -1,0 +1,631 @@
+{
+  "format": "pr32music",
+  "version": 9,
+  "name": "SMB_Clear",
+  "bpm": 180.0,
+  "loop": false,
+  "stepsPerBeat": 4,
+  "defaultPatternLengthSteps": 64,
+  "instrumentSet": "Extended",
+  "instruments": [],
+  "instrumentOverrides": [],
+  "instrumentPalette": [
+    "LIB_PULSE_BRIGHT",
+    "LIB_TRIANGLE_THUMP",
+    "LIB_PULSE_THIN",
+    "INSTR_KICK",
+    "INSTR_SNARE"
+  ],
+  "globalLibraryId": "",
+  "fallbackSnapshots": [],
+  "soundProfile": "Nes",
+  "arrangement": {
+    "tracks": [
+      {
+        "id": "t1",
+        "name": "Lead",
+        "role": "Lead",
+        "waveType": "PULSE",
+        "trackType": "Melodic",
+        "defaultInstrumentId": "LIB_PULSE_BRIGHT",
+        "volume": 0.68,
+        "duty": 0.25,
+        "dutyManuallyEdited": true,
+        "loop": true,
+        "mute": false,
+        "solo": false,
+        "colorIndex": 0
+      },
+      {
+        "id": "t2",
+        "name": "Bass",
+        "role": "Bass",
+        "waveType": "TRIANGLE",
+        "trackType": "Melodic",
+        "defaultInstrumentId": "LIB_TRIANGLE_THUMP",
+        "volume": 0.72,
+        "duty": 0.5,
+        "dutyManuallyEdited": false,
+        "loop": true,
+        "mute": false,
+        "solo": false,
+        "colorIndex": 1
+      },
+      {
+        "id": "t3",
+        "name": "Harmony",
+        "role": "Harmony",
+        "waveType": "PULSE",
+        "trackType": "Melodic",
+        "defaultInstrumentId": "LIB_PULSE_THIN",
+        "volume": 0.3,
+        "duty": 0.125,
+        "dutyManuallyEdited": true,
+        "loop": true,
+        "mute": false,
+        "solo": false,
+        "colorIndex": 2
+      },
+      {
+        "id": "t4",
+        "name": "Drums",
+        "role": "Drums",
+        "waveType": "NOISE",
+        "trackType": "DrumKit",
+        "defaultInstrumentId": "INSTR_KICK",
+        "volume": 0.4,
+        "duty": 0.5,
+        "dutyManuallyEdited": false,
+        "loop": true,
+        "mute": false,
+        "solo": false,
+        "colorIndex": 3
+      }
+    ],
+    "patterns": {
+      "L": {
+        "id": "L",
+        "name": "Clear Lead",
+        "trackId": "t1",
+        "lengthSteps": 48,
+        "key": 0,
+        "scale": "Major",
+        "notes": [
+          {
+            "startStep": 0,
+            "lengthSteps": 2,
+            "pitch": 7,
+            "octave": 4,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 2,
+            "lengthSteps": 2,
+            "pitch": 0,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 4,
+            "lengthSteps": 2,
+            "pitch": 4,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 6,
+            "lengthSteps": 2,
+            "pitch": 7,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 8,
+            "lengthSteps": 2,
+            "pitch": 0,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 10,
+            "lengthSteps": 2,
+            "pitch": 4,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 12,
+            "lengthSteps": 4,
+            "pitch": 7,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 16,
+            "lengthSteps": 2,
+            "pitch": 4,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 18,
+            "lengthSteps": 2,
+            "pitch": 0,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 20,
+            "lengthSteps": 2,
+            "pitch": 7,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 22,
+            "lengthSteps": 2,
+            "pitch": 4,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 24,
+            "lengthSteps": 4,
+            "pitch": 0,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 32,
+            "lengthSteps": 2,
+            "pitch": 2,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 34,
+            "lengthSteps": 2,
+            "pitch": 5,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 36,
+            "lengthSteps": 2,
+            "pitch": 9,
+            "octave": 5,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 38,
+            "lengthSteps": 2,
+            "pitch": 2,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 40,
+            "lengthSteps": 8,
+            "pitch": 0,
+            "octave": 6,
+            "volume": 0.78,
+            "isRest": false,
+            "instrumentId": ""
+          }
+        ]
+      },
+      "B": {
+        "id": "B",
+        "name": "Clear Bass",
+        "trackId": "t2",
+        "lengthSteps": 48,
+        "key": 0,
+        "scale": "Major",
+        "notes": [
+          {
+            "startStep": 0,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 2,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 4,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 6,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 8,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 10,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 12,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 14,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 16,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 18,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 20,
+            "lengthSteps": 1,
+            "pitch": 7,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 22,
+            "lengthSteps": 1,
+            "pitch": 7,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 24,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 26,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 28,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 30,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 32,
+            "lengthSteps": 1,
+            "pitch": 2,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 34,
+            "lengthSteps": 1,
+            "pitch": 2,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 36,
+            "lengthSteps": 1,
+            "pitch": 5,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 38,
+            "lengthSteps": 1,
+            "pitch": 5,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 40,
+            "lengthSteps": 1,
+            "pitch": 7,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 42,
+            "lengthSteps": 1,
+            "pitch": 7,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 44,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 46,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          }
+        ]
+      },
+      "H": {
+        "id": "H",
+        "name": "Clear Harmony",
+        "trackId": "t3",
+        "lengthSteps": 48,
+        "key": 0,
+        "scale": "Major",
+        "notes": [
+          {
+            "startStep": 0,
+            "lengthSteps": 4,
+            "pitch": 0,
+            "octave": 4,
+            "volume": 0.5,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 4,
+            "lengthSteps": 4,
+            "pitch": 0,
+            "octave": 5,
+            "volume": 0.45,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 16,
+            "lengthSteps": 4,
+            "pitch": 7,
+            "octave": 4,
+            "volume": 0.5,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 20,
+            "lengthSteps": 4,
+            "pitch": 7,
+            "octave": 5,
+            "volume": 0.45,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 32,
+            "lengthSteps": 4,
+            "pitch": 2,
+            "octave": 4,
+            "volume": 0.5,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 36,
+            "lengthSteps": 4,
+            "pitch": 2,
+            "octave": 5,
+            "volume": 0.45,
+            "isRest": false,
+            "instrumentId": ""
+          }
+        ]
+      },
+      "D": {
+        "id": "D",
+        "name": "Clear Drums",
+        "trackId": "t4",
+        "lengthSteps": 48,
+        "key": 0,
+        "scale": "Major",
+        "notes": [
+          {
+            "startStep": 0,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 1,
+            "volume": 0.5,
+            "isRest": false,
+            "instrumentId": "INSTR_KICK"
+          },
+          {
+            "startStep": 8,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 1,
+            "volume": 0.35,
+            "isRest": false,
+            "instrumentId": "INSTR_SNARE"
+          },
+          {
+            "startStep": 16,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 1,
+            "volume": 0.5,
+            "isRest": false,
+            "instrumentId": "INSTR_KICK"
+          },
+          {
+            "startStep": 24,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 1,
+            "volume": 0.35,
+            "isRest": false,
+            "instrumentId": "INSTR_SNARE"
+          },
+          {
+            "startStep": 32,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 1,
+            "volume": 0.5,
+            "isRest": false,
+            "instrumentId": "INSTR_KICK"
+          },
+          {
+            "startStep": 40,
+            "lengthSteps": 1,
+            "pitch": 0,
+            "octave": 1,
+            "volume": 0.35,
+            "isRest": false,
+            "instrumentId": "INSTR_SNARE"
+          }
+        ]
+      }
+    },
+    "placements": [
+      {
+        "id": "p1",
+        "patternId": "L",
+        "trackId": "t1",
+        "startStep": 0
+      },
+      {
+        "id": "p2",
+        "patternId": "B",
+        "trackId": "t2",
+        "startStep": 0
+      },
+      {
+        "id": "p3",
+        "patternId": "H",
+        "trackId": "t3",
+        "startStep": 0
+      },
+      {
+        "id": "p4",
+        "patternId": "D",
+        "trackId": "t4",
+        "startStep": 0
+      }
+    ]
+  }
+}

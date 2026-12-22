@@ -1,0 +1,1455 @@
+{
+  "format": "pr32music-export-sidecar",
+  "headerFingerprint": "028cc8f629ea88cd",
+  "headerFingerprintAlgorithm": "fnv1a64",
+  "project": {
+    "bpm": 150.0,
+    "defaultPatternLengthSteps": 64,
+    "format": "pr32music",
+    "instrumentPalette": [
+      "LIB_PULSE_BRIGHT",
+      "LIB_PULSE_THIN",
+      "LIB_TRIANGLE_THUMP"
+    ],
+    "instruments": [],
+    "loop": true,
+    "name": "SMB_Overworld",
+    "patterns": [
+      {
+        "id": "B_a",
+        "lengthSteps": 64,
+        "name": "Ground Bass",
+        "notes": [
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 0,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 2,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 4,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 6,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 8,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 10,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 12,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 14,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 16,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 18,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 20,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 22,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 9,
+            "startStep": 24,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 4,
+            "startStep": 26,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 11,
+            "startStep": 28,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 30,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 7,
+            "startStep": 32,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 2,
+            "startStep": 34,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 7,
+            "startStep": 36,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 2,
+            "startStep": 38,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 5,
+            "startStep": 40,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 42,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 7,
+            "startStep": 44,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 2,
+            "startStep": 46,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 48,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 50,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 0,
+            "startStep": 52,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 54,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 9,
+            "startStep": 56,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 4,
+            "startStep": 58,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 2,
+            "pitch": 11,
+            "startStep": 60,
+            "volume": 0.8500000238418579
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 62,
+            "volume": 0.8500000238418579
+          }
+        ],
+        "trackId": "t3"
+      },
+      {
+        "id": "D_a",
+        "lengthSteps": 64,
+        "name": "Ground Drums",
+        "notes": [
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 0,
+            "volume": 0.550000011920929
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 8,
+            "volume": 0.44999998807907104
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 4,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 12,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 0,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 2,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 4,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 6,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 8,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 10,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 12,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 14,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 16,
+            "volume": 0.550000011920929
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 24,
+            "volume": 0.44999998807907104
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 20,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 28,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 16,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 18,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 20,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 22,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 24,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 26,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 28,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 30,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 32,
+            "volume": 0.550000011920929
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 40,
+            "volume": 0.44999998807907104
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 36,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 44,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 32,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 34,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 36,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 38,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 40,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 42,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 44,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 46,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 48,
+            "volume": 0.550000011920929
+          },
+          {
+            "instrumentId": "INSTR_KICK",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 56,
+            "volume": 0.44999998807907104
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 52,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_SNARE",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 60,
+            "volume": 0.36000001430511475
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 48,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 50,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 52,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 54,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 56,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 58,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 60,
+            "volume": 0.1599999964237213
+          },
+          {
+            "instrumentId": "INSTR_HIHAT",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 1,
+            "pitch": 0,
+            "startStep": 62,
+            "volume": 0.1599999964237213
+          }
+        ],
+        "trackId": "t4"
+      },
+      {
+        "id": "H_a",
+        "lengthSteps": 64,
+        "name": "Ground Harmony",
+        "notes": [
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 0,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 2,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 4,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 6,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 8,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 10,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 12,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 14,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 16,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 18,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 20,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 22,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 9,
+            "startStep": 24,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 26,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 28,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 30,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 7,
+            "startStep": 32,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 11,
+            "startStep": 34,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 2,
+            "startStep": 36,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 11,
+            "startStep": 38,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 5,
+            "startStep": 40,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 9,
+            "startStep": 42,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 44,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 9,
+            "startStep": 46,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 48,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 50,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 52,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 54,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 3,
+            "pitch": 9,
+            "startStep": 56,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 58,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 60,
+            "volume": 0.5
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 0,
+            "startStep": 62,
+            "volume": 0.5
+          }
+        ],
+        "trackId": "t2"
+      },
+      {
+        "id": "L_a",
+        "lengthSteps": 64,
+        "name": "Ground Lead",
+        "notes": [
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 4,
+            "startStep": 0,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 4,
+            "startStep": 1,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 4,
+            "startStep": 3,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 0,
+            "startStep": 5,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 4,
+            "startStep": 6,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 5,
+            "pitch": 7,
+            "startStep": 8,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 13,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 5,
+            "pitch": 0,
+            "startStep": 16,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 19,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 22,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 2,
+            "octave": 4,
+            "pitch": 9,
+            "startStep": 25,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 2,
+            "octave": 4,
+            "pitch": 11,
+            "startStep": 27,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 10,
+            "startStep": 29,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 2,
+            "octave": 4,
+            "pitch": 9,
+            "startStep": 30,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 32,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 4,
+            "startStep": 33,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 7,
+            "startStep": 34,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 9,
+            "startStep": 35,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 5,
+            "startStep": 37,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 7,
+            "startStep": 38,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 4,
+            "startStep": 40,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 0,
+            "startStep": 42,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 5,
+            "pitch": 2,
+            "startStep": 43,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 4,
+            "octave": 4,
+            "pitch": 11,
+            "startStep": 44,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 5,
+            "pitch": 0,
+            "startStep": 48,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 4,
+            "pitch": 7,
+            "startStep": 51,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 3,
+            "octave": 4,
+            "pitch": 4,
+            "startStep": 54,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 2,
+            "octave": 4,
+            "pitch": 9,
+            "startStep": 57,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 2,
+            "octave": 4,
+            "pitch": 11,
+            "startStep": 59,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 1,
+            "octave": 4,
+            "pitch": 10,
+            "startStep": 61,
+            "volume": 0.7799999713897705
+          },
+          {
+            "instrumentId": "",
+            "isRest": false,
+            "lengthSteps": 2,
+            "octave": 4,
+            "pitch": 9,
+            "startStep": 62,
+            "volume": 0.7799999713897705
+          }
+        ],
+        "trackId": "t1"
+      }
+    ],
+    "placements": [
+      {
+        "id": "pl1",
+        "patternId": "L_a",
+        "startStep": 0,
+        "trackId": "t1"
+      },
+      {
+        "id": "pl2",
+        "patternId": "H_a",
+        "startStep": 0,
+        "trackId": "t2"
+      },
+      {
+        "id": "pl3",
+        "patternId": "B_a",
+        "startStep": 0,
+        "trackId": "t3"
+      },
+      {
+        "id": "pl4",
+        "patternId": "D_a",
+        "startStep": 0,
+        "trackId": "t4"
+      },
+      {
+        "id": "pl5",
+        "patternId": "L_a",
+        "startStep": 64,
+        "trackId": "t1"
+      },
+      {
+        "id": "pl6",
+        "patternId": "H_a",
+        "startStep": 64,
+        "trackId": "t2"
+      },
+      {
+        "id": "pl7",
+        "patternId": "B_a",
+        "startStep": 64,
+        "trackId": "t3"
+      },
+      {
+        "id": "pl8",
+        "patternId": "D_a",
+        "startStep": 64,
+        "trackId": "t4"
+      }
+    ],
+    "soundProfile": "Nes",
+    "stepsPerBeat": 4,
+    "tracks": [
+      {
+        "collapsed": false,
+        "colorIndex": 0,
+        "defaultInstrumentId": "LIB_PULSE_BRIGHT",
+        "duty": 0.25,
+        "dutyManuallyEdited": true,
+        "id": "t1",
+        "loop": true,
+        "mute": false,
+        "name": "Lead",
+        "role": "Lead",
+        "solo": false,
+        "volume": 0.6200000047683716,
+        "waveType": "PULSE"
+      },
+      {
+        "collapsed": false,
+        "colorIndex": 1,
+        "defaultInstrumentId": "LIB_TRIANGLE_THUMP",
+        "duty": 0.5,
+        "dutyManuallyEdited": false,
+        "id": "t2",
+        "loop": true,
+        "mute": false,
+        "name": "Bass",
+        "role": "Bass",
+        "solo": false,
+        "volume": 0.6800000071525574,
+        "waveType": "TRIANGLE"
+      },
+      {
+        "collapsed": false,
+        "colorIndex": 2,
+        "defaultInstrumentId": "LIB_PULSE_THIN",
+        "duty": 0.125,
+        "dutyManuallyEdited": true,
+        "id": "t3",
+        "loop": true,
+        "mute": false,
+        "name": "Harmony",
+        "role": "Harmony",
+        "solo": false,
+        "volume": 0.30000001192092896,
+        "waveType": "PULSE"
+      },
+      {
+        "collapsed": false,
+        "colorIndex": 3,
+        "defaultInstrumentId": "INSTR_KICK",
+        "duty": 0.5,
+        "dutyManuallyEdited": false,
+        "id": "t4",
+        "loop": true,
+        "mute": false,
+        "name": "Drums",
+        "role": "Drums",
+        "solo": false,
+        "volume": 0.41999998688697815,
+        "waveType": "NOISE"
+      }
+    ],
+    "version": 9
+  },
+  "version": 1
+}

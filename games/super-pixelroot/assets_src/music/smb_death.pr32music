@@ -1,0 +1,251 @@
+{
+  "format": "pr32music",
+  "version": 9,
+  "name": "SMB_Death",
+  "bpm": 160.0,
+  "loop": false,
+  "stepsPerBeat": 4,
+  "defaultPatternLengthSteps": 64,
+  "instrumentSet": "Extended",
+  "instruments": [],
+  "instrumentOverrides": [],
+  "instrumentPalette": [
+    "LIB_PULSE_BRIGHT",
+    "LIB_TRIANGLE_THUMP"
+  ],
+  "globalLibraryId": "",
+  "fallbackSnapshots": [],
+  "soundProfile": "Nes",
+  "arrangement": {
+    "tracks": [
+      {
+        "id": "t1",
+        "name": "Lead",
+        "role": "Lead",
+        "waveType": "PULSE",
+        "trackType": "Melodic",
+        "defaultInstrumentId": "LIB_PULSE_BRIGHT",
+        "volume": 0.68,
+        "duty": 0.25,
+        "dutyManuallyEdited": true,
+        "loop": true,
+        "mute": false,
+        "solo": false,
+        "colorIndex": 0
+      },
+      {
+        "id": "t2",
+        "name": "Bass",
+        "role": "Bass",
+        "waveType": "TRIANGLE",
+        "trackType": "Melodic",
+        "defaultInstrumentId": "LIB_TRIANGLE_THUMP",
+        "volume": 0.6,
+        "duty": 0.5,
+        "dutyManuallyEdited": false,
+        "loop": true,
+        "mute": false,
+        "solo": false,
+        "colorIndex": 1
+      }
+    ],
+    "patterns": {
+      "L": {
+        "id": "L",
+        "name": "Death Lead",
+        "trackId": "t1",
+        "lengthSteps": 32,
+        "key": 0,
+        "scale": "NaturalMinor",
+        "notes": [
+          {
+            "startStep": 0,
+            "lengthSteps": 2,
+            "pitch": 11,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 2,
+            "lengthSteps": 2,
+            "pitch": 10,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 4,
+            "lengthSteps": 2,
+            "pitch": 9,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 6,
+            "lengthSteps": 2,
+            "pitch": 8,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 8,
+            "lengthSteps": 2,
+            "pitch": 7,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 10,
+            "lengthSteps": 2,
+            "pitch": 6,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 12,
+            "lengthSteps": 2,
+            "pitch": 5,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 14,
+            "lengthSteps": 2,
+            "pitch": 4,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 16,
+            "lengthSteps": 2,
+            "pitch": 3,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 18,
+            "lengthSteps": 2,
+            "pitch": 2,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 20,
+            "lengthSteps": 2,
+            "pitch": 1,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 22,
+            "lengthSteps": 2,
+            "pitch": 0,
+            "octave": 4,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 24,
+            "lengthSteps": 8,
+            "pitch": 0,
+            "octave": 3,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          }
+        ]
+      },
+      "B": {
+        "id": "B",
+        "name": "Death Bass",
+        "trackId": "t2",
+        "lengthSteps": 32,
+        "key": 0,
+        "scale": "NaturalMinor",
+        "notes": [
+          {
+            "startStep": 0,
+            "lengthSteps": 3,
+            "pitch": 7,
+            "octave": 2,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 6,
+            "lengthSteps": 3,
+            "pitch": 4,
+            "octave": 2,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 12,
+            "lengthSteps": 3,
+            "pitch": 0,
+            "octave": 2,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 18,
+            "lengthSteps": 3,
+            "pitch": 7,
+            "octave": 1,
+            "volume": 0.8,
+            "isRest": false,
+            "instrumentId": ""
+          },
+          {
+            "startStep": 24,
+            "lengthSteps": 8,
+            "pitch": 0,
+            "octave": 2,
+            "volume": 0.85,
+            "isRest": false,
+            "instrumentId": ""
+          }
+        ]
+      }
+    },
+    "placements": [
+      {
+        "id": "p1",
+        "patternId": "L",
+        "trackId": "t1",
+        "startStep": 0
+      },
+      {
+        "id": "p2",
+        "patternId": "B",
+        "trackId": "t2",
+        "startStep": 0
+      }
+    ]
+  }
+}

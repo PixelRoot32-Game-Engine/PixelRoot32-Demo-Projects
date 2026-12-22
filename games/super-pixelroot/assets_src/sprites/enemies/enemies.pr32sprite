@@ -1,0 +1,109 @@
+{
+  "format": "pr32sprite",
+  "version": 1,
+  "options": {
+    "grid_w": 16,
+    "grid_h": 16,
+    "offset_x": 0,
+    "offset_y": 0,
+    "mode": "4bpp",
+    "output_path": "src/generated/sprites/enemies_sprites.h",
+    "name_prefix": "ENEMY"
+  },
+  "sprites": [
+    {
+      "gx": 0,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "goomba_walk0"
+    },
+    {
+      "gx": 1,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "goomba_walk1"
+    },
+    {
+      "gx": 2,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "goomba_walk2"
+    },
+    {
+      "gx": 3,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "goomba_walk3"
+    },
+    {
+      "gx": 4,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "goomba_flat"
+    },
+    {
+      "gx": 5,
+      "gy": 0,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_walk0"
+    },
+    {
+      "gx": 6,
+      "gy": 0,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_walk1"
+    },
+    {
+      "gx": 7,
+      "gy": 0,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_walk2"
+    },
+    {
+      "gx": 0,
+      "gy": 2,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_walk3"
+    },
+    {
+      "gx": 1,
+      "gy": 2,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_spin0"
+    },
+    {
+      "gx": 2,
+      "gy": 2,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_spin1"
+    },
+    {
+      "gx": 3,
+      "gy": 2,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_spin2"
+    },
+    {
+      "gx": 4,
+      "gy": 2,
+      "gw": 1,
+      "gh": 1,
+      "name": "shell_spin3"
+    }
+  ],
+  "image": {
+    "path": "enemies.png"
+  }
+}

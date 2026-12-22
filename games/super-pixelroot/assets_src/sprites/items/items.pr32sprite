@@ -1,0 +1,95 @@
+{
+  "format": "pr32sprite",
+  "version": 1,
+  "options": {
+    "grid_w": 16,
+    "grid_h": 16,
+    "offset_x": 0,
+    "offset_y": 0,
+    "mode": "4bpp",
+    "output_path": "src/generated/sprites/items_sprites.h",
+    "name_prefix": "ITEM"
+  },
+  "sprites": [
+    {
+      "gx": 0,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "mushroom"
+    },
+    {
+      "gx": 1,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "one_up"
+    },
+    {
+      "gx": 2,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "fire_flower0"
+    },
+    {
+      "gx": 3,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "fire_flower1"
+    },
+    {
+      "gx": 4,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "fireball0"
+    },
+    {
+      "gx": 5,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "fireball1"
+    },
+    {
+      "gx": 6,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "coin0"
+    },
+    {
+      "gx": 7,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "coin1"
+    },
+    {
+      "gx": 0,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "coin2"
+    },
+    {
+      "gx": 1,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "coin3"
+    },
+    {
+      "gx": 2,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "brick_piece"
+    }
+  ],
+  "image": {
+    "path": "items.png"
+  }
+}

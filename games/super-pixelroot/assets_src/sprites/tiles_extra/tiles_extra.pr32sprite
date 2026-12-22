@@ -1,0 +1,32 @@
+{
+  "format": "pr32sprite",
+  "version": 1,
+  "options": {
+    "grid_w": 16,
+    "grid_h": 16,
+    "offset_x": 0,
+    "offset_y": 0,
+    "mode": "4bpp",
+    "output_path": "src/generated/sprites/tiles_extra_sprites.h",
+    "name_prefix": "TILE"
+  },
+  "sprites": [
+    {
+      "gx": 0,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "used_block"
+    },
+    {
+      "gx": 1,
+      "gy": 0,
+      "gw": 2,
+      "gh": 1,
+      "name": "flag"
+    }
+  ],
+  "image": {
+    "path": "tiles_extra.png"
+  }
+}

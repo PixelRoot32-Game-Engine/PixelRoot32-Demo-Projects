@@ -1,0 +1,1016 @@
+{
+  "effects": [
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "JumpSmall",
+      "id": "sfx_jump_small",
+      "layers": [
+        {
+          "duration": 0.2,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 280.0,
+          "id": "sfx_jump_small_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.18,
+          "sweepEndHz": 760.0,
+          "volume": 0.55,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Jump (Small)",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "JumpBig",
+      "id": "sfx_jump_big",
+      "layers": [
+        {
+          "duration": 0.24,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 200.0,
+          "id": "sfx_jump_big_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_low_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.22,
+          "sweepEndHz": 620.0,
+          "volume": 0.55,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Jump (Big)",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Coin",
+      "id": "sfx_coin",
+      "layers": [
+        {
+          "duration": 0.07,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 988.0,
+          "id": "sfx_coin_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.5,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Coin",
+      "sequence": [
+        {
+          "delaySec": 0.07,
+          "layer": {
+            "duration": 0.4,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1319.0,
+            "id": "sfx_coin_step0",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.5,
+            "waveType": "PULSE"
+          }
+        }
+      ]
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Bump",
+      "id": "sfx_bump",
+      "layers": [
+        {
+          "duration": 0.1,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 180.0,
+          "id": "sfx_bump_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_low_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.09,
+          "sweepEndHz": 90.0,
+          "volume": 0.55,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Block Bump",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "BrickBreak",
+      "id": "sfx_brick_break",
+      "layers": [
+        {
+          "duration": 0.22,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 0.0,
+          "id": "sfx_brick_break_l0",
+          "loop": false,
+          "noisePeriod": 42,
+          "pitchEnvelope": [],
+          "presetId": "smb_noise",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.55,
+          "waveType": "NOISE"
+        },
+        {
+          "duration": 0.12,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 160.0,
+          "id": "sfx_brick_break_l1",
+          "loop": false,
+          "noisePeriod": 20,
+          "pitchEnvelope": [],
+          "presetId": "smb_noise",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.35,
+          "waveType": "NOISE"
+        }
+      ],
+      "name": "Brick Break",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Stomp",
+      "id": "sfx_stomp",
+      "layers": [
+        {
+          "duration": 0.1,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 520.0,
+          "id": "sfx_stomp_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.09,
+          "sweepEndHz": 140.0,
+          "volume": 0.6,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Stomp",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Kick",
+      "id": "sfx_kick",
+      "layers": [
+        {
+          "duration": 0.09,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 260.0,
+          "id": "sfx_kick_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.08,
+          "sweepEndHz": 720.0,
+          "volume": 0.55,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Shell Kick",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "PowerupAppear",
+      "id": "sfx_powerup_appear",
+      "layers": [
+        {
+          "duration": 0.06,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 392.0,
+          "id": "sfx_powerup_appear_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.45,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Power-up Appears",
+      "sequence": [
+        {
+          "delaySec": 0.06,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 523.0,
+            "id": "sfx_powerup_appear_s1",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.12,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 659.0,
+            "id": "sfx_powerup_appear_s2",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.18,
+          "layer": {
+            "duration": 0.08,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 784.0,
+            "id": "sfx_powerup_appear_s3",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        }
+      ]
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "PowerupPickup",
+      "id": "sfx_powerup_pickup",
+      "layers": [
+        {
+          "duration": 0.05,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 523.0,
+          "id": "sfx_powerup_pickup_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.45,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Power-up Pickup",
+      "sequence": [
+        {
+          "delaySec": 0.05,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 523.0,
+            "id": "sfx_powerup_pickup_s0",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.1,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 659.0,
+            "id": "sfx_powerup_pickup_s1",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.15000000000000002,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 784.0,
+            "id": "sfx_powerup_pickup_s2",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.2,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1047.0,
+            "id": "sfx_powerup_pickup_s3",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.25,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1319.0,
+            "id": "sfx_powerup_pickup_s4",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.3,
+          "layer": {
+            "duration": 0.06,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1568.0,
+            "id": "sfx_powerup_pickup_s5",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.45,
+            "waveType": "PULSE"
+          }
+        }
+      ]
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Fireball",
+      "id": "sfx_fireball",
+      "layers": [
+        {
+          "duration": 0.12,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 0.0,
+          "id": "sfx_fireball_l0",
+          "loop": false,
+          "noisePeriod": 18,
+          "pitchEnvelope": [],
+          "presetId": "smb_noise",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.5,
+          "waveType": "NOISE"
+        },
+        {
+          "duration": 0.08,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 880.0,
+          "id": "sfx_fireball_l1",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.07,
+          "sweepEndHz": 330.0,
+          "volume": 0.35,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Fireball",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Pipe",
+      "id": "sfx_pipe",
+      "layers": [
+        {
+          "duration": 0.45,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 640.0,
+          "id": "sfx_pipe_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_low_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.42,
+          "sweepEndHz": 110.0,
+          "volume": 0.55,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Pipe Warp",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "OneUp",
+      "id": "sfx_oneup",
+      "layers": [
+        {
+          "duration": 0.09,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 659.0,
+          "id": "sfx_oneup_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.5,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "1-Up",
+      "sequence": [
+        {
+          "delaySec": 0.09,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 784.0,
+            "id": "sfx_oneup_s0",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.5,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.18,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1319.0,
+            "id": "sfx_oneup_s1",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.5,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.27,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1047.0,
+            "id": "sfx_oneup_s2",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.5,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.36,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1175.0,
+            "id": "sfx_oneup_s3",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.5,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.44999999999999996,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1568.0,
+            "id": "sfx_oneup_s4",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.5,
+            "waveType": "PULSE"
+          }
+        }
+      ]
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Flagpole",
+      "id": "sfx_flagpole",
+      "layers": [
+        {
+          "duration": 0.9,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 1200.0,
+          "id": "sfx_flagpole_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.88,
+          "sweepEndHz": 180.0,
+          "volume": 0.5,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Flagpole",
+      "sequence": []
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Death",
+      "id": "sfx_death",
+      "layers": [
+        {
+          "duration": 0.09,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 698.0,
+          "id": "sfx_death_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.55,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Death",
+      "sequence": [
+        {
+          "delaySec": 0.09,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 622.0,
+            "id": "sfx_death_s0",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.18,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 587.0,
+            "id": "sfx_death_s1",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.27,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 523.0,
+            "id": "sfx_death_s2",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.36,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 466.0,
+            "id": "sfx_death_s3",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.44999999999999996,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 415.0,
+            "id": "sfx_death_s4",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.54,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 370.0,
+            "id": "sfx_death_s5",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        },
+        {
+          "delaySec": 0.63,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 330.0,
+            "id": "sfx_death_s6",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.55,
+            "waveType": "PULSE"
+          }
+        }
+      ]
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Pause",
+      "id": "sfx_pause",
+      "layers": [
+        {
+          "duration": 0.06,
+          "duty": 0.25,
+          "dutySteps": [],
+          "frequency": 1047.0,
+          "id": "sfx_pause_l0",
+          "loop": false,
+          "noisePeriod": 0,
+          "pitchEnvelope": [],
+          "presetId": "smb_pulse",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.4,
+          "waveType": "PULSE"
+        }
+      ],
+      "name": "Pause",
+      "sequence": [
+        {
+          "delaySec": 0.07,
+          "layer": {
+            "duration": 0.09,
+            "duty": 0.25,
+            "dutySteps": [],
+            "frequency": 1319.0,
+            "id": "sfx_pause_s0",
+            "loop": false,
+            "noisePeriod": 0,
+            "pitchEnvelope": [],
+            "presetId": "smb_pulse",
+            "sweepCurve": "Linear",
+            "sweepDurationSec": 0.0,
+            "sweepEndHz": 0.0,
+            "volume": 0.4,
+            "waveType": "PULSE"
+          }
+        }
+      ]
+    },
+    {
+      "cooldownMs": 0,
+      "cppSymbol": "Firework",
+      "id": "sfx_firework",
+      "layers": [
+        {
+          "duration": 0.28,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 0.0,
+          "id": "sfx_firework_l0",
+          "loop": false,
+          "noisePeriod": 36,
+          "pitchEnvelope": [],
+          "presetId": "smb_noise",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.5,
+          "waveType": "NOISE"
+        },
+        {
+          "duration": 0.2,
+          "duty": 0.5,
+          "dutySteps": [],
+          "frequency": 180.0,
+          "id": "sfx_firework_l1",
+          "loop": false,
+          "noisePeriod": 22,
+          "pitchEnvelope": [],
+          "presetId": "smb_noise",
+          "sweepCurve": "Linear",
+          "sweepDurationSec": 0.0,
+          "sweepEndHz": 0.0,
+          "volume": 0.35,
+          "waveType": "NOISE"
+        }
+      ],
+      "name": "Firework",
+      "sequence": []
+    }
+  ],
+  "exportBankStruct": "SfxBank",
+  "exportNamespace": "",
+  "exportPresetNamespace": "sfx_presets",
+  "format": "pr32sfx",
+  "name": "smb_sfx",
+  "presets": [
+    {
+      "attackTime": 0.001,
+      "baseVolume": 0.85,
+      "decayTime": 0.04,
+      "defaultDuration": 0.0,
+      "defaultOctave": 4,
+      "duty": 0.25,
+      "dutySweep": 0.0,
+      "id": "smb_pulse",
+      "lfoDelay": 0.0,
+      "lfoDepth": 0.0,
+      "lfoFrequency": 0.0,
+      "lfoTarget": "NONE",
+      "name": "SMB Pulse",
+      "noisePeriod": 0,
+      "noiseShortMode": false,
+      "pitchSweepDurationSec": 0.0,
+      "pitchSweepEndHz": 0.0,
+      "releaseTime": 0.04,
+      "sustainLevel": 0.2,
+      "waveType": "PULSE"
+    },
+    {
+      "attackTime": 0.001,
+      "baseVolume": 0.8,
+      "decayTime": 0.04,
+      "defaultDuration": 0.0,
+      "defaultOctave": 4,
+      "duty": 0.125,
+      "dutySweep": 0.0,
+      "id": "smb_pulse_thin",
+      "lfoDelay": 0.0,
+      "lfoDepth": 0.0,
+      "lfoFrequency": 0.0,
+      "lfoTarget": "NONE",
+      "name": "SMB Thin Pulse",
+      "noisePeriod": 0,
+      "noiseShortMode": false,
+      "pitchSweepDurationSec": 0.0,
+      "pitchSweepEndHz": 0.0,
+      "releaseTime": 0.04,
+      "sustainLevel": 0.2,
+      "waveType": "PULSE"
+    },
+    {
+      "attackTime": 0.001,
+      "baseVolume": 0.85,
+      "decayTime": 0.04,
+      "defaultDuration": 0.0,
+      "defaultOctave": 4,
+      "duty": 0.5,
+      "dutySweep": 0.0,
+      "id": "smb_low_pulse",
+      "lfoDelay": 0.0,
+      "lfoDepth": 0.0,
+      "lfoFrequency": 0.0,
+      "lfoTarget": "NONE",
+      "name": "SMB Low Pulse",
+      "noisePeriod": 0,
+      "noiseShortMode": false,
+      "pitchSweepDurationSec": 0.0,
+      "pitchSweepEndHz": 0.0,
+      "releaseTime": 0.04,
+      "sustainLevel": 0.2,
+      "waveType": "PULSE"
+    },
+    {
+      "attackTime": 0.001,
+      "baseVolume": 0.9,
+      "decayTime": 0.04,
+      "defaultDuration": 0.0,
+      "defaultOctave": 4,
+      "duty": 0.5,
+      "dutySweep": 0.0,
+      "id": "smb_triangle",
+      "lfoDelay": 0.0,
+      "lfoDepth": 0.0,
+      "lfoFrequency": 0.0,
+      "lfoTarget": "NONE",
+      "name": "SMB Triangle",
+      "noisePeriod": 0,
+      "noiseShortMode": false,
+      "pitchSweepDurationSec": 0.0,
+      "pitchSweepEndHz": 0.0,
+      "releaseTime": 0.04,
+      "sustainLevel": 0.5,
+      "waveType": "TRIANGLE"
+    },
+    {
+      "attackTime": 0.001,
+      "baseVolume": 0.75,
+      "decayTime": 0.04,
+      "defaultDuration": 0.0,
+      "defaultOctave": 4,
+      "duty": 0.5,
+      "dutySweep": 0.0,
+      "id": "smb_noise",
+      "lfoDelay": 0.0,
+      "lfoDepth": 0.0,
+      "lfoFrequency": 0.0,
+      "lfoTarget": "NONE",
+      "name": "SMB Noise",
+      "noisePeriod": 30,
+      "noiseShortMode": false,
+      "pitchSweepDurationSec": 0.0,
+      "pitchSweepEndHz": 0.0,
+      "releaseTime": 0.04,
+      "sustainLevel": 0.2,
+      "waveType": "NOISE"
+    }
+  ],
+  "sfxIdInclude": "",
+  "sfxIdIncludeStyle": "angles",
+  "sfxIdNamespace": "",
+  "version": 2
+}

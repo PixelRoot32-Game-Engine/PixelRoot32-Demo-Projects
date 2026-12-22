@@ -1,0 +1,102 @@
+{
+  "format": "pr32sprite",
+  "version": 1,
+  "options": {
+    "grid_w": 16,
+    "grid_h": 16,
+    "offset_x": 0,
+    "offset_y": 0,
+    "mode": "4bpp",
+    "output_path": "src/generated/sprites/mario_small_sprites.h",
+    "name_prefix": "MARIO_S"
+  },
+  "sprites": [
+    {
+      "gx": 0,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "idle0"
+    },
+    {
+      "gx": 1,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "idle1"
+    },
+    {
+      "gx": 2,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "walk0"
+    },
+    {
+      "gx": 3,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "walk1"
+    },
+    {
+      "gx": 4,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "walk2"
+    },
+    {
+      "gx": 5,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "walk3"
+    },
+    {
+      "gx": 6,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "skid"
+    },
+    {
+      "gx": 7,
+      "gy": 0,
+      "gw": 1,
+      "gh": 1,
+      "name": "jump"
+    },
+    {
+      "gx": 0,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "fall"
+    },
+    {
+      "gx": 1,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "dead"
+    },
+    {
+      "gx": 2,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "climb0"
+    },
+    {
+      "gx": 3,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "climb1"
+    }
+  ],
+  "image": {
+    "path": "mario_small.png"
+  }
+}
