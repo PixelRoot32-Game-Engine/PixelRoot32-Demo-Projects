@@ -68,7 +68,7 @@ void test_new_game_state(void) {
                              w.player.y + static_cast<float>(w.player.height));
     TEST_ASSERT_EQUAL_INT(44, w.blockCount);      // 13 ? + 30 bricks + hidden 1-Up
     TEST_ASSERT_EQUAL_INT(1, w.def().hiddenBlockCount);
-    TEST_ASSERT_EQUAL_INT(15, w.enemyCount);      // 14 Goombas + 1 Koopa
+    TEST_ASSERT_EQUAL_INT(17, w.enemyCount);      // 16 Goombas + 1 Koopa
     TEST_ASSERT_EQUAL_INT(19, w.coinCount);       // bonus room coins
     TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
 }
@@ -86,10 +86,46 @@ void test_map_solidity_queries(void) {
     TEST_ASSERT_FALSE(w.isCellSolid(30, 15));     // below the map = pit
     const int bi = w.findBlock(16, 9);
     TEST_ASSERT_TRUE(bi >= 0);
-    TEST_ASSERT_TRUE(w.blocks[bi].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[bi].kind == BlockKind::QuestionCoin);
+    const int pi = w.findBlock(21, 9);
+    TEST_ASSERT_TRUE(pi >= 0);
+    TEST_ASSERT_TRUE(w.blocks[pi].kind == BlockKind::QuestionPower);
     const int ci = w.findBlock(22, 5);
     TEST_ASSERT_TRUE(ci >= 0);
     TEST_ASSERT_TRUE(w.blocks[ci].kind == BlockKind::QuestionCoin);
+}
+
+void test_world11_block_contents_match_original(void) {
+    World w;
+    w.newGame();
+    int questions = 0, power = 0, coins = 0, bricks = 0;
+    for (int i = 0; i < w.blockCount; ++i) {
+        switch (w.blocks[i].kind) {
+            case BlockKind::QuestionPower: ++questions; ++power; break;
+            case BlockKind::QuestionCoin: ++questions; ++coins; break;
+            case BlockKind::Brick: ++bricks; break;
+            default: break;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(13, questions);
+    TEST_ASSERT_EQUAL_INT(3, power);
+    TEST_ASSERT_EQUAL_INT(10, coins);
+    TEST_ASSERT_EQUAL_INT(28, bricks);
+    // Power-up ?s: left ? of the first row, ? past the first pit, high ? of
+    // the ? triangle.
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(21, 9)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(78, 9)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(109, 5)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(16, 9)].kind == BlockKind::QuestionCoin);
+    // Special bricks: ten-coin under the ? at (94,5); the star brick is the
+    // second of the two bricks at (100,9) and (101,9).
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(100, 9)].kind == BlockKind::Brick);
+    const int ti = w.findBlock(94, 9);
+    TEST_ASSERT_TRUE(ti >= 0);
+    TEST_ASSERT_TRUE(w.blocks[ti].kind == BlockKind::TenCoinBrick);
+    const int si = w.findBlock(101, 9);
+    TEST_ASSERT_TRUE(si >= 0);
+    TEST_ASSERT_TRUE(w.blocks[si].kind == BlockKind::StarBrick);
 }
 
 void test_question_coin_block_bump(void) {
@@ -135,7 +171,7 @@ void test_small_bumps_brick_big_breaks_brick(void) {
 void test_powerup_block_spawns_mushroom_and_grows(void) {
     World w;
     w.newGame();
-    w.bumpBlockAt(16, 9);
+    w.bumpBlockAt(21, 9);
     TEST_ASSERT_EQUAL_INT(1, activeItems(w));
     TEST_ASSERT_TRUE(hasSfx(w, Sfx::PowerupAppear));
 
@@ -199,18 +235,239 @@ void test_hidden_one_up_block(void) {
 void test_ten_coin_brick(void) {
     World w;
     w.newGame();
-    const int bi = w.findBlock(100, 9);
+    const int bi = w.findBlock(94, 9);
     TEST_ASSERT_TRUE(bi >= 0);
     TEST_ASSERT_TRUE(w.blocks[bi].kind == BlockKind::TenCoinBrick);
     for (int i = 0; i < 10; ++i) {
-        w.bumpBlockAt(100, 9);
+        w.bumpBlockAt(94, 9);
     }
     TEST_ASSERT_EQUAL_UINT16(10, w.coinsCollected);
     TEST_ASSERT_EQUAL_UINT32(2000, w.score);
     TEST_ASSERT_EQUAL_UINT8(0, w.blocks[bi].coinsLeft);
     TEST_ASSERT_TRUE(w.blocks[bi].state == BlockState::Used);
-    w.bumpBlockAt(100, 9);
+    w.bumpBlockAt(94, 9);
     TEST_ASSERT_EQUAL_UINT16(10, w.coinsCollected);
+}
+
+void test_star_brick_releases_starman_and_invincibility(void) {
+    World w;
+    w.newGame();
+    const int bi = w.findBlock(101, 9);
+    TEST_ASSERT_TRUE(bi >= 0);
+    TEST_ASSERT_TRUE(w.blocks[bi].kind == BlockKind::StarBrick);
+    // An item brick never breaks: a big hero's hit turns it into a used block.
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.bumpBlockAt(101, 9);
+    TEST_ASSERT_TRUE(w.blocks[bi].state == BlockState::Used);
+    TEST_ASSERT_EQUAL_INT(1, activeItems(w));
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::PowerupAppear));
+
+    Item* item = nullptr;
+    for (auto& it : w.items) {
+        if (it.active) item = &it;
+    }
+    TEST_ASSERT_TRUE(item != nullptr);
+    TEST_ASSERT_TRUE(item->type == ItemType::Star);
+    TEST_ASSERT_TRUE(item->moving);
+
+    // Move the camera next to the brick so the star is not culled, let it
+    // emerge and bounce for a few ticks, then touch it.
+    w.teleportPlayerFeet(103.0f * 16.0f + 8.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    stepN(w, 20);
+    TEST_ASSERT_TRUE(item->active);
+    TEST_ASSERT_TRUE(item->vy != 0.0f);           // bouncing (not resting)
+    w.player.x = item->x;
+    w.player.y = item->y + static_cast<float>(item->h) - static_cast<float>(w.player.height);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(item->active);
+    TEST_ASSERT_EQUAL_UINT16(World::kStarTicks, w.player.starTicks);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Star);
+    TEST_ASSERT_TRUE(w.score >= 1000);
+
+    // Invincible: enemy contact kills it and the hero takes no damage.
+    w.teleportPlayerFeet(40.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    Enemy& g = w.enemies[0];
+    g.spawned = true;
+    g.state = EnemyState::Walk;
+    g.type = EnemyType::Goomba;
+    g.w = 14;
+    g.h = 14;
+    g.x = w.player.x;
+    g.y = 13.0f * 16.0f - 14.0f;
+    g.dir = -1;
+    g.vy = 0.0f;
+    const uint32_t scoreBefore = w.score;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(g.state == EnemyState::Dead);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.score > scoreBefore);
+    w.hurtPlayerForTest();
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+
+    // When the star wears off the room theme resumes.
+    w.consumeMusicCue();
+    w.teleportPlayerFeet(8.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    w.player.starTicks = 3;
+    stepN(w, 3);
+    TEST_ASSERT_EQUAL_UINT16(0, w.player.starTicks);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
+}
+
+void test_world11_enemy_table_matches_original(void) {
+    World w;
+    w.newGame();
+    TEST_ASSERT_EQUAL_INT(17, w.enemyCount);
+    int goombas = 0, koopas = 0;
+    bool high80 = false, high82 = false, koopa107 = false;
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        if (e.type == EnemyType::Koopa) {
+            ++koopas;
+            if (e.spawnX == 107 && e.spawnFeetRow == 13) koopa107 = true;
+        } else {
+            ++goombas;
+            if (e.spawnX == 80 && e.spawnFeetRow == 5) high80 = true;
+            if (e.spawnX == 82 && e.spawnFeetRow == 5) high82 = true;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(16, goombas);
+    TEST_ASSERT_EQUAL_INT(1, koopas);
+    TEST_ASSERT_TRUE(high80);
+    TEST_ASSERT_TRUE(high82);
+    TEST_ASSERT_TRUE(koopa107);
+    // Six pairs keyed at 54, 100, 117, 127, 131 and 177.
+    const int keys[6] = {54, 100, 117, 127, 131, 177};
+    for (int k : keys) {
+        int members = 0;
+        for (int i = 0; i < w.enemyCount; ++i) {
+            if (w.enemies[i].spawnX == k && w.enemies[i].spawnGroup > 0) ++members;
+        }
+        TEST_ASSERT_EQUAL_INT(2, members);
+    }
+
+    // A pair spawns at the screen's right edge, 24 px apart, once screen
+    // right + 48 px reaches its key column (54 * 16 = 864).
+    World p;
+    p.newGame();
+    p.teleportPlayerFeet(698.0f, 13.0f * 16.0f);  // camera settles at 600
+    p.player.onGround = true;
+    p.cameraX = 600.0f;
+    stepN(p, 1);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, 600.0f, p.cameraX);
+    bool first = false, second = false;
+    for (int i = 0; i < p.enemyCount; ++i) {
+        const Enemy& e = p.enemies[i];
+        if (e.spawnX != 54 || e.spawnGroup == 0) continue;
+        TEST_ASSERT_TRUE(e.spawned);
+        const float expected = 600.0f + 240.0f + 24.0f * static_cast<float>(e.spawnGroup - 1);
+        TEST_ASSERT_FLOAT_WITHIN(1.5f, expected, e.x);
+        if (e.spawnGroup == 1) first = true;
+        if (e.spawnGroup == 2) second = true;
+    }
+    TEST_ASSERT_TRUE(first);
+    TEST_ASSERT_TRUE(second);
+
+    // The two Goombas on the high brick row spawn on top of it (row 5).
+    World h;
+    h.newGame();
+    h.teleportPlayerFeet(78.0f * 16.0f, 13.0f * 16.0f);  // camera past col 80
+    h.player.onGround = true;
+    stepN(h, 1);   // tick 1 updates the camera, tick 2 spawns past col 80
+    stepN(h, 1);
+    int onRow = 0;
+    for (int i = 0; i < h.enemyCount; ++i) {
+        const Enemy& e = h.enemies[i];
+        if (e.spawnX == 80 || e.spawnX == 82) {
+            if (e.spawnX == 82 && !e.spawned) continue;
+            TEST_ASSERT_TRUE(e.spawned);
+            TEST_ASSERT_FLOAT_WITHIN(0.5f, 5.0f * 16.0f - 14.0f, e.y);
+            ++onRow;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(2, onRow);
+}
+
+void test_bonus_room_bricks_are_blocks(void) {
+    World w;
+    w.newGame();
+    w.teleportPlayerFeet(57.0f * 16.0f + 16.0f - static_cast<float>(w.player.width) * 0.5f,
+                         9.0f * 16.0f);
+    w.player.onGround = true;
+    InputState down;
+    down.down = true;
+    w.debugStep(down);
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);
+    TEST_ASSERT_EQUAL_INT(39, w.blockCount);
+    const int bi = w.findBlock(4, 2);
+    TEST_ASSERT_TRUE(bi >= 0);
+    TEST_ASSERT_TRUE(w.blocks[bi].kind == BlockKind::Brick);
+    TEST_ASSERT_TRUE(w.isCellSolid(4, 2));
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.bumpBlockAt(4, 2);
+    TEST_ASSERT_TRUE(w.blocks[bi].state == BlockState::Broken);
+    TEST_ASSERT_FALSE(w.isCellSolid(4, 2));
+}
+
+void test_clear_fireworks_follow_timer_digit(void) {
+    // Last digit 1: one burst (+500). Digit 3: three bursts (+1500).
+    {
+        World w;
+        w.newGame();
+        w.timeLeft = 391;
+        w.player.x = 3164.0f;
+        w.player.y = 150.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::FlagSlide);
+        int bursts = 0;
+        for (int guard = 0; guard < 1200 && w.phase != Phase::LevelComplete; ++guard) {
+            w.debugStep(InputState{});
+            if (hasSfx(w, Sfx::Firework)) ++bursts;
+        }
+        TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+        TEST_ASSERT_EQUAL_INT(1, bursts);
+        TEST_ASSERT_EQUAL_UINT32(400u + 391u * 50u + 500u, w.score);
+    }
+    {
+        World w;
+        w.newGame();
+        w.timeLeft = 393;
+        w.player.x = 3164.0f;
+        w.player.y = 150.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        int bursts = 0;
+        for (int guard = 0; guard < 1200 && w.phase != Phase::LevelComplete; ++guard) {
+            w.debugStep(InputState{});
+            if (hasSfx(w, Sfx::Firework)) ++bursts;
+        }
+        TEST_ASSERT_EQUAL_INT(3, bursts);
+        TEST_ASSERT_EQUAL_UINT32(400u + 393u * 50u + 1500u, w.score);
+    }
+    // Any other last digit (here 2) fires none.
+    {
+        World w;
+        w.newGame();
+        w.timeLeft = 392;
+        w.player.x = 3164.0f;
+        w.player.y = 150.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        int bursts = 0;
+        for (int guard = 0; guard < 1200 && w.phase != Phase::LevelComplete; ++guard) {
+            w.debugStep(InputState{});
+            if (hasSfx(w, Sfx::Firework)) ++bursts;
+        }
+        TEST_ASSERT_EQUAL_INT(0, bursts);
+        TEST_ASSERT_EQUAL_UINT32(400u + 392u * 50u, w.score);
+    }
 }
 
 void test_goomba_stomp_bounces_and_scores(void) {
@@ -792,6 +1049,11 @@ int main(int, char**) {
     RUN_TEST(test_powerup_block_gives_fire_flower_when_big);
     RUN_TEST(test_hidden_one_up_block);
     RUN_TEST(test_ten_coin_brick);
+    RUN_TEST(test_star_brick_releases_starman_and_invincibility);
+    RUN_TEST(test_world11_block_contents_match_original);
+    RUN_TEST(test_world11_enemy_table_matches_original);
+    RUN_TEST(test_bonus_room_bricks_are_blocks);
+    RUN_TEST(test_clear_fireworks_follow_timer_digit);
     RUN_TEST(test_goomba_stomp_bounces_and_scores);
     RUN_TEST(test_side_hit_kills_small_and_shrinks_big);
     RUN_TEST(test_death_costs_a_life_and_respawns);

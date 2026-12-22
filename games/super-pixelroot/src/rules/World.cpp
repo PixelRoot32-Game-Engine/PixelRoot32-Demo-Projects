@@ -61,6 +61,9 @@ void World::buildBlocks(uint8_t roomIndex) {
                 b.kind = BlockKind::TenCoinBrick;
                 b.coinsLeft = 10;
                 break;
+            case level_data::kBlockStarBrick:
+                b.kind = BlockKind::StarBrick;
+                break;
             default:
                 b.kind = BlockKind::QuestionCoin;
                 break;
@@ -94,6 +97,7 @@ void World::buildEnemies(uint8_t roomIndex) {
         e.spawnX = ed.x;
         e.spawnFeetRow = ed.y;
         e.spawnRoom = ed.room;
+        e.spawnGroup = ed.group;
         e.spawned = false;
         e.dir = -1;
         e.w = kGoombaW;
@@ -162,6 +166,11 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     for (auto& f : fireballs) f = Fireball{};
     for (auto& p : popups) p = Popup{};
     for (auto& x : debris) x = Debris{};
+    for (auto& fw : fireworks) fw = Firework{};
+    fireworksDue_ = 0;
+    fireworksLeft_ = 0;
+    fireworkTimer_ = 0;
+    fireworkLaunchCount_ = 0;
     initCoins();
     initPlatforms();
     loadRoomObjects(room);
@@ -242,13 +251,20 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     baseSolid_ = target.solid;
     mapW_ = target.width;
     mapH_ = target.height;
-    if (!toSub && !fromSub) loadRoomObjects(room);
+    // Every room loads its own block/enemy tables; sub-rooms (bonus / coin
+    // rooms) get theirs fresh while the main room's state stays saved.
+    if (!fromSub) loadRoomObjects(room);
     initPlatforms();
 
     for (auto& it : items) it = Item{};
     for (auto& f : fireballs) f = Fireball{};
     for (auto& p : popups) p = Popup{};
     for (auto& x : debris) x = Debris{};
+    for (auto& fw : fireworks) fw = Firework{};
+    fireworksDue_ = 0;
+    fireworksLeft_ = 0;
+    fireworkTimer_ = 0;
+    fireworkLaunchCount_ = 0;
 
     if (arrival == WarpArrival::DropFromTop) {
         player.x = static_cast<float>(toX) * 16.0f + 2.0f;
@@ -277,7 +293,9 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     ceilingHit_ = false;
     pendingWarp_ = 0xFF;
     ++levelRevision;
-    musicCue = (target.theme == RoomTheme::Overworld) ? MusicCue::Overworld : MusicCue::Underground;
+    const bool overworld = (target.theme == RoomTheme::Overworld);
+    musicCue = player.starTicks > 0 ? MusicCue::Star
+              : (overworld ? MusicCue::Overworld : MusicCue::Underground);
 }
 
 void World::applyWarp(const WarpDef& warp) {
@@ -536,6 +554,21 @@ void World::bumpBlockAt(int tx, int ty) {
             }
             break;
 
+        case BlockKind::StarBrick:
+            // Item brick: turns into a used block on the first hit from below
+            // (never breaks, even for the big hero).
+            if (b.state == BlockState::Active) {
+                b.state = BlockState::Used;
+                b.bumpTimer = 8;
+                spawnItem(ItemType::Star, tx, ty);
+                emitSfx(Sfx::PowerupAppear);
+                bumpEnemiesOnBlock(tx, ty);
+            } else {
+                b.bumpTimer = 4;
+                emitSfx(Sfx::Bump);
+            }
+            break;
+
         case BlockKind::HiddenOneUp:
             if (b.state == BlockState::Active) {
                 b.state = BlockState::Used;
@@ -745,13 +778,20 @@ void World::stepEnemies() {
     for (int i = 0; i < enemyCount; ++i) {
         Enemy& e = enemies[i];
         if (!e.spawned) {
-            if (static_cast<float>(e.spawnX) * 16.0f <= cameraX + static_cast<float>(kScreenW) + 16.0f) {
+            // SMB1: an enemy appears once the screen's right edge plus 48 px
+            // reaches its column. Singles appear at their column's left edge;
+            // pairs appear at the screen's right edge, 24 px apart.
+            const float trigger = cameraX + static_cast<float>(kScreenW) + 48.0f;
+            if (static_cast<float>(e.spawnX) * 16.0f <= trigger) {
                 e.spawned = true;
                 e.state = EnemyState::Walk;
                 e.dir = -1;
                 e.w = kGoombaW;
                 e.h = (e.type == EnemyType::Koopa) ? kKoopaH : kGoombaH;
-                e.x = static_cast<float>(e.spawnX) * 16.0f + 1.0f;
+                e.x = (e.spawnGroup == 0)
+                    ? static_cast<float>(e.spawnX) * 16.0f + 1.0f
+                    : cameraX + static_cast<float>(kScreenW) +
+                          24.0f * static_cast<float>(e.spawnGroup - 1);
                 e.y = static_cast<float>(e.spawnFeetRow) * 16.0f - static_cast<float>(e.h);
                 e.vx = 0.0f;
                 e.vy = 0.0f;
@@ -894,6 +934,13 @@ void World::collectItem(Item& it) {
         }
         return;
     }
+    if (it.type == ItemType::Star) {
+        addScorePopup(1000, it.x, it.y);
+        emitSfx(Sfx::PowerupPickup);
+        player.starTicks = kStarTicks;
+        musicCue = MusicCue::Star;
+        return;
+    }
     // Fire flower
     addScorePopup(1000, it.x, it.y);
     emitSfx(Sfx::PowerupPickup);
@@ -933,8 +980,14 @@ void World::stepItems() {
             bool floor = false;
             moveBox(it.x, it.y, it.w, it.h, it.vx, it.vy, wall, floor);
             if (wall) it.vx = -it.vx;
-            if (floor) it.vy = 0.0f;
-            if (it.y > 260.0f) {
+            if (floor) {
+                // The Starman bounces along the floor; other items slide.
+                it.vy = (it.type == ItemType::Star) ? -kStarBounceSpeed : 0.0f;
+            }
+            if (it.y > 260.0f ||
+                (it.type == ItemType::Star &&
+                 (it.x < cameraX - 32.0f ||
+                  it.x > cameraX + static_cast<float>(kScreenW) + 32.0f))) {
                 it.active = false;
                 continue;
             }
@@ -986,7 +1039,7 @@ void World::kickShell(Enemy& e, int dir) {
 }
 
 void World::hurtPlayer() {
-    if (phase != Phase::Playing || player.invulnerable) return;
+    if (phase != Phase::Playing || player.invulnerable || player.starTicks > 0) return;
     if (player.big || player.fire) {
         phase = Phase::Shrinking;
         phaseTimer = kShrinkTicks;
@@ -1023,6 +1076,14 @@ void World::stepPlayerEnemyInteractions() {
             continue;
         }
         if (!overlapPlayer(e.x, e.y, e.w, e.h)) continue;
+
+        // Invincible (Starman): enemies die on contact, the hero takes no hit.
+        if (player.starTicks > 0) {
+            e.state = EnemyState::Dead;
+            awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
+            emitSfx(Sfx::Kick);
+            continue;
+        }
 
         const bool stomp = player.vy > 0.05f &&
             ((player.y + static_cast<float>(player.height)) - e.y) <= 10.0f;
@@ -1094,10 +1155,23 @@ void World::stepTimers() {
         if (player.invulnTimer == 0) player.invulnerable = false;
     }
 
+    if (player.starTicks > 0) {
+        --player.starTicks;
+        if (player.starTicks == 0 && phase == Phase::Playing) {
+            // Starman wore off: back to the room theme.
+            musicCue = (roomDef().theme == RoomTheme::Overworld)
+                ? MusicCue::Overworld : MusicCue::Underground;
+        }
+    }
+
     for (int i = 0; i < blockCount; ++i) {
         if (blocks[i].bumpTimer > 0) --blocks[i].bumpTimer;
     }
 
+    stepEffects();
+}
+
+void World::stepEffects() {
     for (auto& p : popups) {
         if (!p.active) continue;
         ++p.timer;
@@ -1159,6 +1233,14 @@ void World::handleFlagpole() {
     addPopup(poleX, 40.0f, pts, false);
     emitSfx(Sfx::Flagpole);
     musicCue = MusicCue::Stop;
+
+    // Fireworks: the timer's last digit at the grab (1, 3 or 6) is the number
+    // of bursts that fire after the time bonus, 500 points each.
+    const uint8_t digit = static_cast<uint8_t>(timeLeft % 10);
+    fireworksDue_ = (digit == 1 || digit == 3 || digit == 6) ? digit : 0;
+    fireworksLeft_ = 0;
+    fireworkTimer_ = 0;
+    fireworkLaunchCount_ = 0;
 
     const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
     if (player.height != standH) {
@@ -1274,6 +1356,9 @@ void World::respawnAfterDeath() {
 // ---------------------------------------------------------------------------
 
 void World::endTick() {
+    // Score popups and debris keep animating during non-playing phases
+    // (flagpole slide/walk, clear countdown, fireworks, death).
+    if (phase != Phase::Playing) stepEffects();
     switch (phase) {
         case Phase::Growing:
         case Phase::Shrinking: {
@@ -1360,10 +1445,55 @@ void World::endTick() {
                 --timeLeft;
                 addScore(50);
                 if ((timeLeft & 3) == 0) emitSfx(Sfx::Coin);
+            } else if (fireworksDue_ > 0) {
+                phase = Phase::Fireworks;
+                fireworksLeft_ = fireworksDue_;
+                fireworkTimer_ = 0;
+                fireworkLaunchCount_ = 0;
             } else {
                 phase = Phase::LevelComplete;
                 phaseTimer = 0;
+            }
+            return;
+        }
+
+        case Phase::Fireworks: {
+            for (auto& fw : fireworks) {
+                if (!fw.active) continue;
+                if (++fw.timer >= kFireworkTicks) fw.active = false;
+            }
+            ++fireworkTimer_;
+            if (fireworkTimer_ < kFireworkInterval) return;
+            fireworkTimer_ = 0;
+            if (fireworksLeft_ > 0) {
+                --fireworksLeft_;
+                // Alternate bursts around the castle in the sky.
+                static constexpr int8_t kOffX[6] = {1, 6, -3, 4, -5, 8};
+                static constexpr int8_t kOffY[6] = {5, 6, 4, 3, 6, 5};
+                const uint8_t k = fireworkLaunchCount_ % 6;
+                Firework* fw = nullptr;
+                for (auto& f : fireworks) {
+                    if (!f.active) { fw = &f; break; }
+                }
+                const float fx = static_cast<float>(def().castleX + kOffX[k]) * 16.0f + 8.0f;
+                const float fy = static_cast<float>(kOffY[k]) * 16.0f + 8.0f;
+                if (fw != nullptr) {
+                    fw->active = true;
+                    fw->x = fx;
+                    fw->y = fy;
+                    fw->timer = 0;
+                    fw->variant = k;
+                }
+                addScorePopup(500, fx, fy);
                 emitSfx(Sfx::Firework);
+                ++fireworkLaunchCount_;
+            } else {
+                bool anyBurst = false;
+                for (const auto& fw : fireworks) anyBurst = anyBurst || fw.active;
+                if (!anyBurst) {
+                    phase = Phase::LevelComplete;
+                    phaseTimer = 0;
+                }
             }
             return;
         }

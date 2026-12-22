@@ -55,16 +55,17 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (37 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (42 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
-platforms, brick breaks, level progression, crouch under a low ceiling) and
+platforms, brick breaks, level progression, crouch under a low ceiling, the
+1-1 contents/enemy table, Starman, bonus-room bricks and fireworks) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -93,7 +94,7 @@ The scene is sized for the ESP32 target's RAM and CPU budget:
   spatial-grid cells 32/16 -> 8/4 (the scene never runs
   `CollisionSystem::update()`, so contacts and grid cells are unused). The
   multi-level `World` (blocks 320, coins 48, enemies 32, platforms 4, per-room
-  objects) is 8,104 bytes; `sizeof(SuperPixelrootScene)` is 19,648 bytes on the
+  objects) is 8,208 bytes; `sizeof(SuperPixelrootScene)` is 19,752 bytes on the
   64-bit desktop build (32-bit ESP32 smaller still).
 
 Bench results (fixed 60 Hz frames, desktop proxy, 240×240 canvas): update
@@ -102,10 +103,11 @@ scenario (1-1 and 1-2; `w12` and `underground` run at update 13-16 us, draw
 150-158 us, max frame 222-301 us). The optimization pass was compared at
 256×240 (idle frame pixel-identical, every scenario same end state); after
 moving the canvas to 240×240, `idle`/`runjump`/`full` still end in the same
-state (positions, score, coins) and `walk` ends at 305.89/241.25 instead of
-302.89/250.24 because the narrower camera activates enemies 16 px later
-(closer to the player), as on a narrower screen; `bonus` still exits to the
-overworld with score 1800 and 9 coins. The `--realtime --window` mode
+state (positions, score, coins). With the SMB1 enemy activation rule (screen
+right edge + 48 px, pairs at the screen edge) `walk` now meets the first Goomba
+at 296.89/268.24 (death slide) and `bonus` exits to the overworld with score
+2000 and 10 coins (the `?` coin at col 170 is reached). `star` and `fireworks`
+are the 1-1 fidelity scenarios (see Verification). The `--realtime --window` mode
 reproduces the native Engine::run pacing; the game work itself stays under
 0.5 ms, so the remaining vsync jitter there comes from the OS window
 compositor, not the game loop.
@@ -117,15 +119,26 @@ frames that draw a `LayerType::Static` layer, which this scene does).
 
 ## Gameplay
 
-World 1-1 with the original layout: grounds, pipes, staircases, pits, question
-blocks (coins, mushroom/fire flower, hidden 1-Up block), brick blocks (small
-bumps, big/shell breaks, 10-coin brick), question/brick contents, power-ups
-(mushroom, fire flower, 1-Up), Goombas and one green Koopa Troopa (stomp to
-shell, kick, shell slides and kills enemies / breaks bricks), fireballs, pipes,
-the underground bonus room with 19 coins and its return pipe, flagpole slide,
-walk-to-castle course clear with time bonus, 100-coin extra life, death and
-lives, `COURSE CLEAR!` / `GAME OVER` overlays, HUD (`MARIO`, score, coins,
-`WORLD 1-1`, `TIME`, lives) and the NES-style sound profile (`Nes`).
+World 1-1 with the original layout and contents (mariowiki + SMB1
+disassembly): grounds, six pipes (2/3/4/4/2/2), three pits (2/3/2 tiles), four
+4-step stairs + one 8-step, flagpole at col 198 on its one-block base, 13 `?`
+blocks (3 power-ups: left `?` of the first row at (21,9), the `?` past the
+first pit (78,9), the high `?` of the triangle (109,5); 10 coin `?`s), 30
+bricks: ten-coin brick at (94,9) and the star brick at (101,9) (second of the
+two bricks at cols 100/101; item bricks turn into used blocks on the first hit
+and never break), hidden 1-Up block at (64,8), 16 Goombas + one green Koopa
+Troopa (singles at cols 22, 40, 80 & 82 on the high brick row, Koopa at 107;
+six Goomba pairs keyed at cols 54, 100, 117, 127, 131, 177 that spawn at the
+screen's right edge 24 px apart; every enemy spawns when screen right + 48 px
+reaches its column), Starman (bounces, 720-tick invincibility, star music,
+palette flash, kills enemies on contact, `1000` popup), mushroom / fire
+flower / 1-Up, Goomba stomp, Koopa shell (stomp, kick, shell slides and kills
+enemies / breaks bricks), fireballs, pipes, the underground bonus room with 19
+coins, 39 breakable bricks and its return pipe, flagpole slide, walk-to-castle
+course clear with time bonus and fireworks (timer last digit 1, 3 or 6 fires
+that many bursts at 500 points each), 100-coin extra life, death and lives,
+`COURSE CLEAR!` / `GAME OVER` overlays, HUD (`MARIO`, score, coins, `WORLD 1-1`,
+`TIME`, lives) and the NES-style sound profile (`Nes`).
 
 World 1-2 (underground) continues from 1-1 after `COURSE CLEAR!` + Start,
 keeping score, coins, lives and power form:
@@ -293,13 +306,15 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 37/37 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 42/42 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
-  crouch-slide physics and blocked stand-up under the 1-2 overhang).
+  crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
+  block contents, enemy table/pair spawn, Starman brick/invincibility, bonus
+  room bricks and fireworks).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the
@@ -326,6 +341,14 @@ Verified:
   again (h=31); `crawl` stops at the wall (x=852), crouches and crawls under at
   0.75 px/frame, standing at x=909. Both end past the overhang standing.
   Mid-gap bench captures inspected (crouched sprite under the bricks).
+- World 1-1 fidelity batch (bench PPM captures inspected): `star` (big hero
+  at the star brick (101,9)) turns the brick into a used block, the Starman
+  bounces along the floor, the `1000` pickup popup shows, the hero flashes
+  between the normal and fire palettes, and the scenario ends with score 1000;
+  `fireworks` (timer 393 at the pole) fires three bursts around the castle
+  with `500` popups and ends at score 21550 (400 flagpole + 393×50 time +
+  3×500). The `auto` bot now clears 1-1 and enters 1-2 (`level=1 room=1`) in
+  3600 frames.
 - Single ToolSuite tilemap project `assets_src/tilemap/superpixelroot/` with
   scenes `level_1_1` and `level_1_2` sharing one tileset, saved by
   `pr32-assetgen tilemap-save` and exported from the ToolSuite app (Export As,
@@ -351,10 +374,11 @@ Verified:
   returns to the overworld at the return pipe (captured at the flagpole/castle
   section, score 4350, coins 19). The 240×240 bench captures show the same
   room at the right edge (`bonus` scenario).
-- All `src/generated/` files were re-exported from the ToolSuite desktop app
+- All `src/generated/` files were re-exported from the ToolSuite tools
   (`feature/visual-redesign`): the shared tilemap project (scenes `level_1_1`
-  with 2 Rooms and `level_1_2` with 4 Rooms), the five sprite sheets, the five
-  music headers and the SFX bank.
+  with 2 Rooms and `level_1_2` with 4 Rooms), the five sprite sheets (the items
+  sheet now also carries the Starman `star` sprite), the six music headers
+  (`smb_star` added via `pr32-assetgen music-export`) and the SFX bank.
 - Asset regenerations and preview sheets were checked out of band (stored under
   the local `_ref/tools/`, not committed).
 
@@ -363,6 +387,12 @@ Known limitations / not verified:
 - Audio (music loops and the 16-effect SFX bank with the `Nes` profile) has not
   been auditioned by ear.
 - World 1-2 warp-zone pipes 4/3/2 are geometry only (no warp-zone worlds yet).
+- World 1-1 fidelity batch (Starman, star brick, exact block contents/enemy
+  table, SMB1 pair spawn rule, bonus-room bricks, fireworks) is covered by the
+  host tests and the `star`/`fireworks` bench captures, not by a human
+  playthrough; the SMB1 five-enemy-slot drop (in a full star run the pair at
+  col 131 yields one Goomba) is not replicated; the `smb_star` music and the
+  Firework SFX were not auditioned by ear.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
   overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
   bonus-room bodies/draw and the exit pipe back were verified from a direct
@@ -372,8 +402,8 @@ Known limitations / not verified:
   runs in the `w12` bench scenario), game over/restart; a full human
   playthrough is still recommended.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
-  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 16.3%
-  (53,508 B), Flash 37.9% (497,389 B ST7789 / 497,757 B ILI9341) on the
+  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 17.0%
+  (55,668 B), Flash 38.7% (506,661 B ST7789 / 507,029 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black

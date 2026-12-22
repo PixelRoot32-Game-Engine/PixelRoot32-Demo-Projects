@@ -101,6 +101,13 @@
       "gw": 1,
       "gh": 1,
       "name": "brick_piece"
+    },
+    {
+      "gx": 5,
+      "gy": 1,
+      "gw": 1,
+      "gh": 1,
+      "name": "star"
     }
   ],
   "image": {

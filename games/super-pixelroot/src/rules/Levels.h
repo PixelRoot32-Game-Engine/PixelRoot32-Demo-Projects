@@ -21,7 +21,7 @@ enum class LevelId : uint8_t { World11 = 0, World12 = 1, Count = 2 };
 
 enum class RoomTheme : uint8_t { Overworld = 0, Underground = 1 };
 
-enum class MusicCue : uint8_t { None, Stop, Overworld, Underground, Clear, Death, GameOver };
+enum class MusicCue : uint8_t { None, Stop, Overworld, Underground, Star, Clear, Death, GameOver };
 
 struct RoomDef {
     RoomTheme theme;

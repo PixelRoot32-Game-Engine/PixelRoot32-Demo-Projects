@@ -21,6 +21,7 @@
 #include "assets/level_data.h"
 #include "generated/audio/smb_overworld.h"
 #include "generated/audio/smb_underground.h"
+#include "generated/audio/smb_star.h"
 #include "generated/audio/smb_clear.h"
 #include "generated/audio/smb_death.h"
 #include "generated/audio/smb_gameover.h"
@@ -591,6 +592,11 @@ void SuperPixelrootScene::applyMusicCue(rules::MusicCue cue) {
             mp.setBPM(pr32::generated::music_SMB_Underground::kBpm);
             mp.play(pr32::generated::music_SMB_Underground::kTrack);
             break;
+        case rules::MusicCue::Star:
+            mp.stop();
+            mp.setBPM(pr32::generated::music_SMB_Star::kBpm);
+            mp.play(pr32::generated::music_SMB_Star::kTrack);
+            break;
         case rules::MusicCue::Clear:
             mp.stop();
             mp.setBPM(pr32::generated::music_SMB_Clear::kBpm);
@@ -667,6 +673,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     profile.itemsUs += profileMicros() - profMark;
     profMark = profileMicros();
 #endif
+    drawFireworks(renderer);
     drawPopups(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.popupsUs += profileMicros() - profMark;
@@ -804,6 +811,9 @@ void SuperPixelrootScene::drawItems(pr32::graphics::Renderer& renderer) {
             case rules::ItemType::FireFlower:
                 spr = &kItems[kItemFireFlower0 + ((animCounter / 8) % 2)];
                 break;
+            case rules::ItemType::Star:
+                spr = &kItems[kItemStar];
+                break;
         }
         if (spr != nullptr) {
             renderer.drawSprite(*spr, rnd(it.x - 2.0f),
@@ -818,6 +828,29 @@ void SuperPixelrootScene::drawItems(pr32::graphics::Renderer& renderer) {
     for (const rules::Debris& d : world.debris) {
         if (!d.active) continue;
         renderer.drawSprite(kItems[kItemBrickPiece], rnd(d.x - 8.0f), rnd(d.y - 8.0f), 0, false);
+    }
+}
+
+void SuperPixelrootScene::drawFireworks(pr32::graphics::Renderer& renderer) {
+    static constexpr int8_t kDx[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+    static constexpr int8_t kDy[8] = {0, -1, -1, -1, 0, 1, 1, 1};
+    for (const rules::Firework& fw : world.fireworks) {
+        if (!fw.active) continue;
+        const int cx = rnd(fw.x);
+        const int cy = rnd(fw.y);
+        const int t = fw.timer;
+        const Color col = t < 10 ? kColYellow : (t < 20 ? kColOrange : kColWhite);
+        const int r = 2 + t / 2;
+        for (int i = 0; i < 8; ++i) {
+            renderer.drawFilledRectangle(cx + kDx[i] * r - 2, cy + kDy[i] * r - 2,
+                                         4, 4, col);
+            if (t < 8) {
+                renderer.drawFilledRectangle(cx + kDx[i] * (r / 2) - 1,
+                                             cy + kDy[i] * (r / 2) - 1,
+                                             2, 2, kColWhite);
+            }
+        }
+        renderer.drawFilledRectangle(cx - 2, cy - 2, 4, 4, col);
     }
 }
 
@@ -848,7 +881,9 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
         useBig = ((p.animTicks / 4) % 2) != 0;
     }
 
-    const uint8_t slot = p.fire ? 1 : 0;
+    uint8_t slot = p.fire ? 1 : 0;
+    // Starman: flash the hero by alternating the normal and fire palettes.
+    if (p.starTicks > 0) slot = ((animCounter / 3) % 2) ? 1 : 0;
     const Sprite4bpp* spr = nullptr;
 
     if (world.phase == rules::Phase::Dying) {

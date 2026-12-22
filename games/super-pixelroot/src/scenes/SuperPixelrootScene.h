@@ -55,6 +55,8 @@ public:
     void debugTeleportPlayer(float x, float feetY);
     /// Tool hook: force the big/small form (feet stay planted).
     void debugSetPlayerBig(bool big);
+    /// Tool hook: set the remaining level timer (fireworks captures).
+    void debugSetTimeLeft(uint16_t t) { world.timeLeft = t; }
     /// Tool hook: remove every enemy of the current room (deterministic tests).
     void debugClearEnemies() { world.enemyCount = 0; }
     /// Selects the level started by the next `init()` (native `--level 2`).
@@ -155,6 +157,7 @@ private:
     void drawBlocksOverlay(pr32::graphics::Renderer& renderer);
     void drawEnemies(pr32::graphics::Renderer& renderer);
     void drawItems(pr32::graphics::Renderer& renderer);
+    void drawFireworks(pr32::graphics::Renderer& renderer);
     void drawPlayer(pr32::graphics::Renderer& renderer);
     void drawPopups(pr32::graphics::Renderer& renderer);
     void drawHud(pr32::graphics::Renderer& renderer);

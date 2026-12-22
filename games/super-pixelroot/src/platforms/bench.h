@@ -40,6 +40,9 @@
 //             gap), crouch-slides under it and stands up after; must pass x=896
 //   crawl     same overhang, but Down is pressed only after stopping at the
 //             wall (crouch-crawl fallback); must pass x=896 standing again
+//   star      big hero at the 1-1 star brick (cols 100..101, row 9) jumps to
+//             release the Starman and waits for it to bounce into him
+//   fireworks big hero runs to the 1-1 flagpole with timer 393 (three bursts)
 
 #ifdef PLATFORM_BENCH
 
@@ -143,6 +146,16 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.jump = (f % 48) < 12;
         return;
     }
+    if (scenario == "star") {
+        // Jump under the star brick (101,9), then walk right to chase the
+        // bouncing Starman and pick it up.
+        if (frame >= 2 && frame < 46) in.jump = true;
+        if (frame >= 46) in.right = true;
+        return;
+    }
+    if (scenario == "fireworks") {
+        return;
+    }
     if (scenario == "w12" || scenario == "underground") {
         // Run right and pulse jumps: crosses the start pipe warp into the
         // underground room and exercises warps, platforms and enemies.
@@ -167,6 +180,8 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
+    if (scenario == "star") return 260;
+    if (scenario == "fireworks") return 900;
     return 900;
 }
 
@@ -358,6 +373,16 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();  // Goombas at cols 48/50 guard the run-up
         superPixelrootScene.debugTeleportPlayer(48.0f * 16.0f, 13.0f * 16.0f);
         superPixelrootScene.debugSetPlayerBig(true);
+    } else if (scenario == "star") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(101.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        superPixelrootScene.debugSetPlayerBig(true);
+    } else if (scenario == "fireworks") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugSetTimeLeft(393);
+        // Airborne just left of the pole (col 198), like the rules test.
+        superPixelrootScene.debugTeleportPlayer(3160.0f, 165.0f);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12

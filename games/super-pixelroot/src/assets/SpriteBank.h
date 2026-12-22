@@ -21,7 +21,7 @@
 //                head bob, blink), spinning shell 4 (16x16)
 //   items      : mushroom, 1-Up, fire flower 2 (color flash), fireball 4
 //                (orange/yellow/white flash), coin spin 4 (8x8 flat yellow
-//                square shrinking to a bar), brick debris
+//                square shrinking to a bar), brick debris, Starman star
 
 #include "platforms/PlatformDefaults.h"
 
@@ -146,6 +146,7 @@ enum ItemFrame : uint8_t {
     kItemFireball0, kItemFireball1, kItemFireball2, kItemFireball3,
     kItemCoin0, kItemCoin1, kItemCoin2, kItemCoin3,
     kItemBrickPiece,
+    kItemStar,
     kItemFrameCount
 };
 inline const Sprite4bpp kItems[kItemFrameCount] = {
@@ -162,6 +163,7 @@ inline const Sprite4bpp kItems[kItemFrameCount] = {
     PR32_SPRITE(ITEM_coin2_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_coin3_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ITEM_brick_piece_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ITEM_star_4BPP, ITEM_PALETTE_MAPPING, 16, 16),
 };
 
 enum ExtraTileFrame : uint8_t {

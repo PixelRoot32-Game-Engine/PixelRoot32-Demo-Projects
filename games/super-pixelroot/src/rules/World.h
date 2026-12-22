@@ -37,6 +37,7 @@ enum class Phase : uint8_t {
     FlagSlide,
     FlagWalk,
     ClearCountdown,
+    Fireworks,
     LevelComplete,
     GameOver,
 };
@@ -76,9 +77,13 @@ struct PlayerState {
     uint16_t invulnTimer = 0;
     bool visible = true;
     uint32_t animTicks = 0;
+    /// Starman invincibility remaining (ticks); 0 = off.
+    uint16_t starTicks = 0;
 };
 
-enum class BlockKind : uint8_t { QuestionCoin, QuestionPower, Brick, TenCoinBrick, HiddenOneUp };
+enum class BlockKind : uint8_t {
+    QuestionCoin, QuestionPower, Brick, TenCoinBrick, HiddenOneUp, StarBrick
+};
 enum class BlockState : uint8_t { Active, Used, Broken };
 
 struct Block {
@@ -110,10 +115,21 @@ struct Enemy {
     uint8_t timer = 0;
     uint8_t spawnX = 0, spawnFeetRow = 13;
     uint8_t spawnRoom = 0;
+    /// 0 = single at its column; 1/2 = pair member spawned at screen edge.
+    uint8_t spawnGroup = 0;
     bool spawned = false;
 };
 
-enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower };
+enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
+
+/// A course-clear firework burst drawn by the scene (SMB1: last timer digit
+/// 1, 3 or 6 fires that many bursts, 500 points each).
+struct Firework {
+    bool active = false;
+    float x = 0.0f, y = 0.0f;
+    uint8_t timer = 0;
+    uint8_t variant = 0;
+};
 
 struct Item {
     ItemType type = ItemType::Mushroom;
@@ -170,8 +186,14 @@ public:
     static constexpr int kMaxDebris = 32;
     static constexpr int kMaxSfxEvents = 12;
     static constexpr int kMaxPlatforms = 4;
+    static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
+    /// SMB1 Starman duration: 30 game-time units (720 ticks at 24 ticks/unit).
+    static constexpr uint16_t kStarTicks = 720;
+    static constexpr float kStarBounceSpeed = 3.0f;
+    static constexpr uint8_t kFireworkInterval = 16;
+    static constexpr uint8_t kFireworkTicks = 28;
     static constexpr uint8_t kTimeUnitTicks = 24;
     static constexpr uint8_t kGrowTicks = 48;
     static constexpr uint8_t kShrinkTicks = 48;
@@ -204,6 +226,8 @@ public:
 
     Platform platforms[kMaxPlatforms];
     int platformCount = 0;
+
+    Firework fireworks[kMaxFireworks];
 
     uint32_t score = 0;
     uint16_t coinsCollected = 0;
@@ -297,6 +321,10 @@ private:
     bool engineMovedPlayer_ = false;  ///< afterPlayerMove ran this tick
     uint8_t timeTick_ = 0;
     uint8_t pendingWarp_ = 0xFF;
+    uint8_t fireworksDue_ = 0;      ///< bursts earned by the timer digit at the flag
+    uint8_t fireworksLeft_ = 0;     ///< bursts still to fire
+    uint8_t fireworkTimer_ = 0;
+    uint8_t fireworkLaunchCount_ = 0;
 
     // Main-room state preserved while inside a sub-room.
     Block savedBlocks_[kMaxBlocks];
@@ -340,6 +368,7 @@ private:
     void stepPlayerEnemyInteractions();
     void stepCoins();
     void stepTimers();
+    void stepEffects();
     void updateCamera();
 
     bool moveBox(float& x, float& y, int w, int h, float dx, float dy,
