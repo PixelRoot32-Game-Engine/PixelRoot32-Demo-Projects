@@ -1,18 +1,21 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. World 1-1** for the PixelRoot32 Game
-Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
+Playable recreation of **Super Mario Bros. Worlds 1-1 and 1-2** for the PixelRoot32
+Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
 - 240×240 canvas (15×15 tiles of 16 px), pixel-perfect on the ST7789 panel
   and in the native simulator (2x window, 480×480). The ILI9341 target centers
   the same 240×240 canvas on its 320×240 rotated panel (1:1, 40 px side bars).
-- One 211×30 scene tilemap placed as in the reference sheet: overworld on
-  rows 0..14 (cols 0..210) and the 16×15 underground bonus room below it at
-  cols 48..63 rows 15..29, declared as Room 1 of the Tilemap Editor Room
-  layer, 1:1 with the reference map.
+- One ToolSuite tilemap project (`assets_src/tilemap/superpixelroot/`) with one
+  scene per level and one shared tileset: `level_1_1` is a 211×30 scene placed
+  as in the reference sheet (overworld rows 0..14, bonus room at cols 48..63
+  rows 15..29, declared as Room 1), `level_1_2` is a 192×45 scene holding four
+  Rooms (start overworld, underground, coin room, end overworld).
 - Engine physics (`PIXELROOT32_ENABLE_PHYSICS=1`): SMB movement and collision run
-  through `KinematicActor::moveAndSlide` against merged static tile bodies.
+  through `KinematicActor::moveAndSlide` against merged static tile bodies;
+  World 1-2's vertical moving platforms are one-way `KinematicActor` floors whose
+  velocity is fed from the rules layer, so the engine carries the rider.
 - Art style: flat geometric PixelRoot palette (see below) with cell sizes and
   general proportions taken from the NES reference sheets.
 
@@ -20,7 +23,7 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
 | Key | NES button | Action |
 |---|---|---|
-| Arrows | D-pad | Move; Down = crouch (big) / enter pipe |
+| Arrows | D-pad | Move; Down = crouch (big) / enter pipe. Run + Down crouch-slides under a one-tile-high gap |
 | Z | A | Jump (hold for higher jump) |
 | X | B | Run; throw fireball (fire form) |
 | Enter | Start | Restart after `COURSE CLEAR!` / `GAME OVER` |
@@ -40,7 +43,8 @@ cd games/super-pixelroot
 
 # Native simulator (SDL2 window, 240x240 logical, opens 2x = 480x480)
 pio run -e native
-.pio\build\native\program.exe
+.pio\build\native\program.exe              # World 1-1
+.pio\build\native\program.exe --level 1-2  # start World 1-2 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -51,52 +55,60 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
+.pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (29 cases): `test_rules_physics` (SMB constants and
-motion), `test_rules_world` (blocks, power-ups, enemies, shells, fireballs, bonus
-room, flagpole, scoring, lives) and `test_smoke` (fixed-step and level data).
+`host_test` runs three suites (37 cases): `test_rules_physics` (SMB constants and
+motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
+fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
+platforms, brick breaks, level progression, crouch under a low ceiling) and
+`test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
 The scene is sized for the ESP32 target's RAM and CPU budget:
 
-- **Blank-cell skip (tilemap draw)**: the exported scene uses tile index 1 for
-  empty cells and the map is mostly sky. `SuperPixelrootScene::init()`
-  builds a 792-byte `tileVisibleMask` and hands it to the tilemap's
-  `runtimeMask`, so `drawTileMap` skips the blank cells before the 16×16 pixel
-  loop. Tilemap draw cost dropped 57-66% in the bench (`tilemap` section:
-  146-158 us -> 47-68 us on the desktop proxy).
-- **No temporary layer copy (RAM)**: `buildTileBodies` no longer copies the
-  behavior layer into a 3165-byte `filterLayer`; it checks the block table
-  directly while sweeping (that buffer is gone).
+- **Blank-cell skip (tilemap draw)**: the exported scenes use tile index 1 for
+  empty cells and the maps are mostly sky/black. `SuperPixelrootScene::init()`
+  builds a `tileVisibleMask` (792 bytes for the 211×30 1-1 map, 1080 bytes for
+  the 192×45 1-2 map) and hands it to the tilemap's `runtimeMask`, so
+  `drawTileMap` skips the blank cells before the 16×16 pixel loop. Tilemap draw
+  cost dropped 57-66% in the bench (`tilemap` section: 146-158 us -> 47-68 us
+  on the desktop proxy; 58-124 us on the larger 1-2 rooms).
+- **No temporary layer copy (RAM)**: `buildTileBodies` sweeps the block table
+  directly while merging (the old 3165-byte `filterLayer` buffer is gone).
 - **Merged 2D tile bodies (entities/RAM/heap)**: solid cells are covered by
-  greedy 2D rectangles instead of per-row runs (overworld 62 -> 57 bodies,
-  bonus 28 -> 7). Only breakable bricks get individual bodies (29 instead of
-  all 43 blocks): question, ten-coin and hidden blocks never break, so they stay
-  merged in the static rectangles. Overworld entities 106 -> 87.
+  greedy 2D rectangles instead of per-row runs (1-1 overworld 62 -> 57 bodies,
+  bonus 28 -> 7; 1-2 underground 69 bodies, coin room 18, start 8, end 18).
+  Broken bricks are excluded from the sweep and rebuilt on `blockRevision`, so
+  every brick is solid until broken without a per-brick body. Overworld
+  entities 106 -> 87; 1-2 underground 74 entities (69 bodies + 4 platform
+  actors + player).
 - **Right-sized engine capacities (`lib/platformio.ini`)**: `MAX_ENTITIES` and
   `PHYSICS_MAX_ENTITIES` 640 -> 128, `PHYSICS_MAX_CONTACTS` 256 -> 32,
   `PHYSICS_MAX_PAIRS` 256 -> 32, `PHYSICS_MAX_CANDIDATES_PER_BODY` 128 -> 32,
   spatial-grid cells 32/16 -> 8/4 (the scene never runs
-  `CollisionSystem::update()`, so contacts and grid cells are unused). Desktop
-  `sizeof(SuperPixelrootScene)` went 31992 -> 13048 bytes (64-bit pointers; the
-  32-bit ESP32 build is smaller still).
+  `CollisionSystem::update()`, so contacts and grid cells are unused). The
+  multi-level `World` (blocks 320, coins 48, enemies 32, platforms 4, per-room
+  objects) is 8,104 bytes; `sizeof(SuperPixelrootScene)` is 19,648 bytes on the
+  64-bit desktop build (32-bit ESP32 smaller still).
 
 Bench results (fixed 60 Hz frames, desktop proxy, 240×240 canvas): update
-4-14 us, draw 119-160 us, frame 143-158 us, zero frames over 16.7 ms in every
-scenario. The optimization pass was compared at 256×240 (idle frame
-pixel-identical, every scenario same end state); after moving the canvas to
-240×240, `idle`/`runjump`/`full` still end in the same state (positions,
-score, coins) and `walk` ends at 305.89/241.25 instead of 302.89/250.24
-because the narrower camera activates enemies 16 px later (closer to the
-player), as on a narrower screen; `bonus` still exits to the overworld with
-score 1800 and 9 coins. The `--realtime --window` mode reproduces the native
-Engine::run pacing; the game work itself stays under 0.5 ms, so the remaining
-vsync jitter there comes from the OS window compositor, not the game loop.
+4-16 us, draw 119-160 us, frame 143-175 us, zero frames over 16.7 ms in every
+scenario (1-1 and 1-2; `w12` and `underground` run at update 13-16 us, draw
+150-158 us, max frame 222-301 us). The optimization pass was compared at
+256×240 (idle frame pixel-identical, every scenario same end state); after
+moving the canvas to 240×240, `idle`/`runjump`/`full` still end in the same
+state (positions, score, coins) and `walk` ends at 305.89/241.25 instead of
+302.89/250.24 because the narrower camera activates enemies 16 px later
+(closer to the player), as on a narrower screen; `bonus` still exits to the
+overworld with score 1800 and 9 coins. The `--realtime --window` mode
+reproduces the native Engine::run pacing; the game work itself stays under
+0.5 ms, so the remaining vsync jitter there comes from the OS window
+compositor, not the game loop.
 
 Not addressed (needs the ESP32 board/driver): the full-frame SPI present is
 the ESP32 FPS ceiling (`PIXELROOT32_ENABLE_DIRTY_REGIONS` /
@@ -115,9 +127,42 @@ walk-to-castle course clear with time bonus, 100-coin extra life, death and
 lives, `COURSE CLEAR!` / `GAME OVER` overlays, HUD (`MARIO`, score, coins,
 `WORLD 1-1`, `TIME`, lives) and the NES-style sound profile (`Nes`).
 
+World 1-2 (underground) continues from 1-1 after `COURSE CLEAR!` + Start,
+keeping score, coins, lives and power form:
+
+- Start overworld with the horizontal pipe (walk right into its mouth) drops
+  into the underground room.
+- Underground: 192 tiles wide, ceiling and brick/hard-block structures, 5
+  question blocks (the middle one is the power-up), 225 breakable bricks
+  (ceiling, left wall and right wall bricks stay terrain), 17 coins, 16
+  Goombas and 3 Koopas, pipes B / tall deco pipe / C / D, and four 4-tile-wide
+  vertical moving platforms (cols 139..142 going down, 154..157 going up,
+  range rows 1..13, 0.5 px/frame, wrapping at the ends). Mario rides them
+  through the engine's `KinematicActor` floor velocity.
+- Big Mario crouch-slide (SMB style): holding Down while big crouches to a
+  15 px hitbox (same as small); a run keeps its momentum and coasts under the
+  2-tile brick overhang at cols 54..55 (`kCrouchSlideDecel`, ~4 tiles of slide
+  from full run), and holding a direction crawls at `kMaxCrawlSpeed` (0.75
+  px/frame) so a low gap can never trap him. Releasing Down under a one-tile
+  ceiling keeps him crouched until there is headroom to stand (`canStandTall`).
+- Pipe B (stand on it, press Down) enters the 16×15 coin room (16 coins); its
+  right-hand exit pipe emerges on pipe C in the underground. Pipe D's mouth
+  (walk right along the brick platform) warps to the End overworld: pipe D,
+  hard-block staircase, flagpole and castle. The warp-zone area at the right
+  end shows `WELCOME TO WARP ZONE!` with pipes 4/3/2 and their digits; those
+  three pipes are geometry only (no worlds to warp to yet).
+- Clearing 1-2 starts a fresh game on 1-1. Death restarts the current level
+  from its start room. HUD shows `WORLD 1-2`.
+
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
-state, scoring, progression) covered by the host tests; `src/scenes/` adapts it
-to the engine (physics actors, renderer, HUD, music/SFX playback).
+state, scoring, progression) covered by the host tests; level tables live in
+`src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
+grid, sub-room flag, blocks, hidden blocks, enemies, coins, moving platforms,
+warps, decorative texts, flagpole/castle, next level) and the generated data in
+`src/assets/level_data.h`; `src/scenes/` adapts it to the engine (physics
+actors, moving-platform actors, renderer, HUD, music/SFX playback). Adding a
+level is one generated `level_data` namespace, one `LevelDef` entry, one scene
+entry in `kLevelVisuals`, and one scene in the Tilemap Editor project.
 
 ## ToolSuite asset workflow
 
@@ -128,7 +173,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/world_1_1/world_1_1.pr32scene.bin` (+ `*.spec.json`, `tileset.png`; one 211×30 scene with Rooms) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -137,12 +182,17 @@ Export settings used in the app:
 
 - **Tilemap Editor** (open the `.pr32scene.bin`, File → Export As):
   C++ Namespace `superpixelroot`, Store data in Flash on, Install palette in
-  `init()` = `Background`, output folder `src/generated/tilemaps`. The scene
-  is `level_1_1`, so the files and namespace come out as
-  `superpixelroot_level_1_1` / `superpixelroot::level_1_1`. The 211×30 scene
-  holds Room 0 `(0,0,211,15)` (overworld) and Room 1 `(48,15,16,15)` (bonus
-  room below it, as painted in the reference sheet) and exports
-  `SUPERPIXELROOT_LEVEL_1_1_ROOMS` / `_ROOM_LAYER` under
+  `init()` = `Background`, output folder `src/generated/tilemaps`. Export As
+  exports every scene of the project; the namespace of each scene is
+  `<base>::<scene name>`, so scenes `level_1_1` and `level_1_2` come out as
+  `superpixelroot_level_1_1` / `superpixelroot::level_1_1` and
+  `superpixelroot_level_1_2` / `superpixelroot::level_1_2`. `level_1_1` is a
+  211×30 scene with Room 0 `(0,0,211,15)` (overworld) and Room 1
+  `(48,15,16,15)` (bonus room below it, as painted in the reference sheet);
+  `level_1_2` is a 192×45 scene with Room 0 `(0,0,16,15)` Start, Room 1
+  `(0,15,192,15)` Underground, Room 2 `(96,30,16,15)` Coin room and Room 3
+  `(157,0,35,15)` End, placed as in the 1-2 reference sheet. Each exports
+  `SUPERPIXELROOT_LEVEL_*_ROOMS` / `_ROOM_LAYER` under
   `PIXELROOT32_ENABLE_GAMEPLAY_ROOM` (enabled in `platformio.ini`). The batch
   export also writes an unused `superpixelroot_tilemap_palette.h`
   (single-palette scenes embed their own palette); do not commit it.
@@ -157,15 +207,16 @@ Export settings used in the app:
 descriptors and frame enums. Files that ToolSuite does not produce are
 hand-maintained headers in `src/assets/`: `SpritePalette.h` (sorted-RGB sprite
 slot palette), `Font8x8.h` (HUD font) and `level_data.h` (rules-layer view of
-the tilemap: question blocks, bricks, pipes, coin cells, enemy spawns,
-flagpole, castle, solid grids).
+the tilemaps: per-room solid grids, question/brick blocks, hidden blocks,
+enemy spawns, coin cells, moving platforms, decorative texts).
 
 The authoring scripts and owner references live in the local, git-ignored
 `_ref/` folder. `_ref/tools/build_assets.py` only authors the inputs
 (`assets_src/` project files + the three `src/assets/` headers) through Python
-generators (`gen_tilemap.py`, `hero_art.py`, `enemy_item_art.py`,
-`gen_sprites.py`, `gen_font.py`, `gen_music.py`, `gen_sfx.py`,
-`gen_level_data.py`) and `pr32-assetgen tilemap-save` (spec → `.pr32scene.bin`);
+generators (`gen_tilemap.py` + `gen_tilemap_1_2.py`, `hero_art.py`,
+`enemy_item_art.py`, `gen_sprites.py`, `gen_font.py`, `gen_music.py`,
+`gen_sfx.py`, `gen_level_data.py`) and `pr32-assetgen tilemap-save`
+(spec → `.pr32scene.bin`);
 it does not write `src/generated/`. A clean clone reproduces the game from the
 committed project files and generated sources; re-export from the ToolSuite app
 after editing a project.
@@ -186,8 +237,11 @@ after editing a project.
   on every cell (`tileIndex >= 0`, including blank tile 0) of a layer marked
   `collisionLayer`. The scene specs therefore set `"collisionLayer": false` and
   declare solidity per tile through `solidTiles`; the exported behavior layers
-  carry 574 (overworld) and 86 (bonus room) solid cells, matching the rules-layer
-  grids. Marking the layer as a collision layer makes the whole map solid.
+  carry 574 (1-1 overworld) and 86 (1-1 bonus room) solid cells, and 1,160 across
+  the four 1-2 rooms, matching the rules-layer grids. Marking the layer as a
+  collision layer makes the whole map solid. The exporter also emits per-cell
+  `TileAttribute` tables for every solid cell; the runtime uses the dense
+  behavior layer instead.
 
 **Engine physics note.** `Rect::intersects()` in engine 1.17.0 is inclusive, so
 a `KinematicActor` whose bottom edge sits exactly on the floor top counts as
@@ -228,27 +282,57 @@ Sizes and proportions follow the NES reference sheets:
 | Level tiles | 16×16, screen 15×15 tiles |
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
-(`src/assets/SpritePalette.h`); tilemap background colours use the single
-exported 4bpp tilemap palette (10 colours + transparency, the union of the
-overworld and bonus room art) installed once by `level_1_1::init()`.
+(`src/assets/SpritePalette.h`); tilemap background colours use the 4bpp tilemap
+palette exported with each scene (10 colours + transparency, shared by the 1-1
+and 1-2 art), installed once by each level's `init()`.
 
 ## Verification and known limitations
 
 Verified:
 
-- `pio run -e native` builds; the native window runs and screen captures show
-  the HUD, tilemap, hero and sprites rendering with the expected palette.
-- `pio test -e host_test`: 29/29 cases pass.
+- `pio run -e native` builds; the native window runs (`--level 1-2` starts
+  World 1-2) and screen captures show the HUD, tilemap, hero and sprites
+  rendering with the expected palette.
+- `pio test -e host_test`: 37/37 cases pass (including World 1-2 pipe A/B/C/D
+  warps, coin-room round trip, moving platforms move/wrap/carry, brick break
+  revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
+  crouch-slide physics and blocked stand-up under the 1-2 overhang).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
-  scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`), a closed-loop
-  `auto` bot and `--realtime --window` pacing probe; per-frame CSV, framebuffer
-  PPM captures and per-section timings (`-DSUPER_PIXELROOT_PROFILE`). After the
+  scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
+  `underground`, `slide`, `crawl`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  start options and `--realtime --window` pacing probe; per-frame CSV,
+  framebuffer PPM captures and per-section timings
+  (`-DSUPER_PIXELROOT_PROFILE`). After the
   optimizations (measured at 256×240) the fixed-frame bench reported zero
   frames over 16.7 ms, the idle frame was pixel-identical to the
   pre-optimization capture, and every scenario ended at the same player
   position/score/coins; on the current 240×240 canvas `idle`/`runjump`/`full`
   keep the same end state, `walk` shifts with the narrower enemy activation
-  window, and 240×240 overworld/bonus captures were inspected.
+  window, and 240×240 overworld/bonus captures were inspected. World 1-2
+  bench runs (`w12`, `underground`): zero frames over 16.7 ms, update 13-16 us,
+  draw 150-158 us, 74 entities / 69 tile bodies in the underground.
+- World 1-2 visuals (bench PPM captures inspected): Start room (castle,
+  horizontal pipe + tall pipe, sky/clouds, `WORLD 1-2` HUD), underground
+  (ceiling gap, bricks, 5 `?` blocks, pipes, floor), moving platforms drawn
+  over the pits, pipe D brick platform with the two Goombas and the pipe,
+  warp zone (`WELCOME TO WARP ZONE!`, digits 4/3/2, three pipes), coin room
+  (bricks, 16 coins, exit pipe), End room (pipe D, hard-block staircase,
+  flagpole, castle) and the flagpole slide (400 popup, score, slide pose).
+  `w12` enters the underground from the start pipe in the engine-driven scene;
+  `runjump` from the End room reaches `LevelComplete` via the flagpole.
+- Crouch-slide harness (`slide`, `crawl` in the bench): big hero runs at the
+  1-2 low overhang (cols 54..55); `slide` crouches at x=823 and coasts under,
+  releasing Down mid-gap and staying crouched until x=899 where he stands up
+  again (h=31); `crawl` stops at the wall (x=852), crouches and crawls under at
+  0.75 px/frame, standing at x=909. Both end past the overhang standing.
+  Mid-gap bench captures inspected (crouched sprite under the bricks).
+- Single ToolSuite tilemap project `assets_src/tilemap/superpixelroot/` with
+  scenes `level_1_1` and `level_1_2` sharing one tileset, saved by
+  `pr32-assetgen tilemap-save` and exported from the ToolSuite app (Export As,
+  namespace `superpixelroot`, palette Background, Flash on) to
+  `superpixelroot_level_1_1.{h,cpp}` and `superpixelroot_level_1_2.{h,cpp}`
+  (`SUPERPIXELROOT_LEVEL_1_2_ROOMS` = 4 rooms); the unused
+  `superpixelroot_tilemap_palette.h` batch artifact was deleted.
 - Scripted keyboard playthrough in the native window (captured frames in the
   local, not committed `_ref/tools/`): walk/run/jump cycles with the new sizes,
   camera scrolling, block bump from below (question block becomes used block,
@@ -268,10 +352,9 @@ Verified:
   section, score 4350, coins 19). The 240×240 bench captures show the same
   room at the right edge (`bonus` scenario).
 - All `src/generated/` files were re-exported from the ToolSuite desktop app
-  (`feature/visual-redesign`): the single 211×30 tilemap (with `ROOMS` /
-  `ROOM_LAYER`), the five sprite sheets, the five music headers and the SFX
-  bank. The sprite/audio outputs match the previously committed data; the
-  tilemap export now carries the Room layer and the 10-colour palette.
+  (`feature/visual-redesign`): the shared tilemap project (scenes `level_1_1`
+  with 2 Rooms and `level_1_2` with 4 Rooms), the five sprite sheets, the five
+  music headers and the SFX bank.
 - Asset regenerations and preview sheets were checked out of band (stored under
   the local `_ref/tools/`, not committed).
 
@@ -279,15 +362,18 @@ Known limitations / not verified:
 
 - Audio (music loops and the 16-effect SFX bank with the `Nes` profile) has not
   been auditioned by ear.
+- World 1-2 warp-zone pipes 4/3/2 are geometry only (no warp-zone worlds yet).
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
-  overworld warp pipe into the bonus room (the rules tests cover the warp;
-  the bonus-room bodies/draw and the exit pipe back to the overworld were
-  verified from a direct bonus start), flagpole and course clear (the rules
-  test covers the slide to the ground and the walk to the castle door), game
-  over/restart; a full human playthrough is still recommended.
+  overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
+  bonus-room bodies/draw and the exit pipe back were verified from a direct
+  bonus start), the full 1-2 pipe B -> coin room -> pipe C and pipe D -> End
+  paths in the engine-driven scene (rules tests cover them; every 1-2 room was
+  captured from a direct room start and the start pipe A -> underground path
+  runs in the `w12` bench scenario), game over/restart; a full human
+  playthrough is still recommended.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
-  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 14.6%
-  (47,980 B), Flash 35.6% (466,161 B ST7789 / 466,521 B ILI9341) on the
+  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 16.3%
+  (53,508 B), Flash 37.9% (497,389 B ST7789 / 497,757 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black
@@ -301,3 +387,7 @@ Known limitations / not verified:
   branch with a regression test.)
 - The bonus-room coins and coin item use the owner-preferred flat 8×8 square
   design rather than the NES 8×14 oval.
+- ToolSuite's tilemap export emits per-cell `TileAttribute` tables in addition
+  to the dense behavior layer used at runtime; the 1-2 scene has 1,160 solid
+  cells, so its generated header is ~500 KB of source (flash cost measured in
+  the ESP32 build above).
