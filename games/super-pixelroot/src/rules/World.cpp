@@ -39,7 +39,10 @@ constexpr float kReturnPipeCenterX = 164.0f * 16.0f;
 constexpr float kReturnPipeTop = 11.0f * 16.0f;
 
 constexpr int kWorldPixelsW = 211 * 16;
-constexpr int kScreenW = 256;
+// 240x240 canvas: the camera viewport is 240 px wide. The anchor keeps the
+// player 16 px left of screen center, as on the NES (128 - 16 = 112 there).
+constexpr int kScreenW = 240;
+constexpr float kCameraAnchor = static_cast<float>(kScreenW) * 0.5f - 16.0f;
 
 bool aabb(float ax, float ay, int aw, int ah, float bx, float by, int bw, int bh) {
     return ax < bx + static_cast<float>(bw) && ax + static_cast<float>(aw) > bx &&
@@ -262,7 +265,7 @@ void World::returnToOverworld() {
     player.facingRight = true;
     player.visible = true;
 
-    float target = player.x + static_cast<float>(player.width) * 0.5f - 112.0f;
+    float target = player.x + static_cast<float>(player.width) * 0.5f - kCameraAnchor;
     const float maxCam = static_cast<float>(kWorldPixelsW - kScreenW);
     if (target < 0.0f) target = 0.0f;
     if (target > maxCam) target = maxCam;
@@ -1050,7 +1053,7 @@ void World::updateCamera() {
         return;
     }
     const float maxCam = static_cast<float>(kWorldPixelsW - kScreenW);
-    float target = player.x + static_cast<float>(player.width) * 0.5f - 112.0f;
+    float target = player.x + static_cast<float>(player.width) * 0.5f - kCameraAnchor;
     if (target < 0.0f) target = 0.0f;
     if (target > maxCam) target = maxCam;
     if (target > cameraX) cameraX = target;

@@ -782,9 +782,9 @@ void SuperPixelrootScene::drawHud(pr32::graphics::Renderer& renderer) {
     renderer.drawText("WORLD", 144, 12, kColWhite, 1, font);
     renderer.drawText("1-1", 152, 22, kColWhite, 1, font);
 
-    renderer.drawText("TIME", 208, 12, kColWhite, 1, font);
+    renderer.drawText("TIME", 200, 12, kColWhite, 1, font);
     std::snprintf(buf, sizeof(buf), "%03u", static_cast<unsigned>(world.timeLeft));
-    renderer.drawText(buf, 216, 22, kColWhite, 1, font);
+    renderer.drawText(buf, 208, 22, kColWhite, 1, font);
 
     // Lives are shown at the bottom-left while playing.
     std::snprintf(buf, sizeof(buf), "LIVES x%u", static_cast<unsigned>(world.lives));

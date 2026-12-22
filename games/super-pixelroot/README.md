@@ -4,7 +4,9 @@ Playable recreation of **Super Mario Bros. World 1-1** for the PixelRoot32 Game
 Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
-- 256×240 NES canvas (16×15 tiles of 16 px), 2x window in the native simulator.
+- 240×240 canvas (15×15 tiles of 16 px), pixel-perfect on the ST7789 panel
+  and in the native simulator (2x window, 480×480). The ILI9341 target centers
+  the same 240×240 canvas on its 320×240 rotated panel (1:1, 40 px side bars).
 - One 211×30 scene tilemap placed as in the reference sheet: overworld on
   rows 0..14 (cols 0..210) and the 16×15 underground bonus room below it at
   cols 48..63 rows 15..29, declared as Room 1 of the Tilemap Editor Room
@@ -36,9 +38,13 @@ MSYS2/MinGW include/lib paths in `platformio.ini`), and the engine dependency
 ```powershell
 cd games/super-pixelroot
 
-# Native simulator (SDL2 window, 256x240 logical, opens 2x)
+# Native simulator (SDL2 window, 240x240 logical, opens 2x = 480x480)
 pio run -e native
 .pio\build\native\program.exe
+
+# ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
+pio run -e esp32dev_ST7789
+pio run -e esp32dev_ILI9341
 
 # Host unit tests (engine-free rules layer, no display, Unity)
 pio test -e host_test
@@ -59,12 +65,11 @@ room, flagpole, scoring, lives) and `test_smoke` (fixed-step and level data).
 The scene is sized for the ESP32 target's RAM and CPU budget:
 
 - **Blank-cell skip (tilemap draw)**: the exported scene uses tile index 1 for
-  empty cells and the map is mostly sky (56-92 non-blank cells in a 17×15
-  overworld view, 105 of 240 in the bonus room). `SuperPixelrootScene::init()`
+  empty cells and the map is mostly sky. `SuperPixelrootScene::init()`
   builds a 792-byte `tileVisibleMask` and hands it to the tilemap's
   `runtimeMask`, so `drawTileMap` skips the blank cells before the 16×16 pixel
   loop. Tilemap draw cost dropped 57-66% in the bench (`tilemap` section:
-  146-158 us -> 49-68 us on the desktop proxy).
+  146-158 us -> 47-68 us on the desktop proxy).
 - **No temporary layer copy (RAM)**: `buildTileBodies` no longer copies the
   behavior layer into a 3165-byte `filterLayer`; it checks the block table
   directly while sweeping (that buffer is gone).
@@ -81,11 +86,15 @@ The scene is sized for the ESP32 target's RAM and CPU budget:
   `sizeof(SuperPixelrootScene)` went 31992 -> 13048 bytes (64-bit pointers; the
   32-bit ESP32 build is smaller still).
 
-Bench results (fixed 60 Hz frames, desktop proxy): update 4-14 us, draw
-127-153 us, frame 143-158 us, zero frames over 16.7 ms in every scenario;
-overworld and bonus renders are pixel-identical to the pre-optimization build
-for the same frame, and all scripted scenarios end in the same state
-(positions, score, coins). The `--realtime --window` mode reproduces the native
+Bench results (fixed 60 Hz frames, desktop proxy, 240×240 canvas): update
+4-14 us, draw 119-160 us, frame 143-158 us, zero frames over 16.7 ms in every
+scenario. The optimization pass was compared at 256×240 (idle frame
+pixel-identical, every scenario same end state); after moving the canvas to
+240×240, `idle`/`runjump`/`full` still end in the same state (positions,
+score, coins) and `walk` ends at 305.89/241.25 instead of 302.89/250.24
+because the narrower camera activates enemies 16 px later (closer to the
+player), as on a narrower screen; `bonus` still exits to the overworld with
+score 1800 and 9 coins. The `--realtime --window` mode reproduces the native
 Engine::run pacing; the game work itself stays under 0.5 ms, so the remaining
 vsync jitter there comes from the OS window compositor, not the game loop.
 
@@ -216,7 +225,7 @@ Sizes and proportions follow the NES reference sheets:
 | Fireball | 8×8, 4-frame orange/yellow/white flash |
 | Coin | 8×8 flat yellow square shrinking to a bar (4-frame spin); bonus-room coin tiles use the same square |
 | Brick debris / used block | 8×8 / 16×16 |
-| Level tiles | 16×16, screen 16×15 tiles |
+| Level tiles | 16×16, screen 15×15 tiles |
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
 (`src/assets/SpritePalette.h`); tilemap background colours use the single
@@ -234,9 +243,12 @@ Verified:
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`), a closed-loop
   `auto` bot and `--realtime --window` pacing probe; per-frame CSV, framebuffer
   PPM captures and per-section timings (`-DSUPER_PIXELROOT_PROFILE`). After the
-  optimizations the fixed-frame bench reports zero frames over 16.7 ms, the
-  idle frame is pixel-identical to the pre-optimization capture, and every
-  scenario ends at the same player position/score/coins.
+  optimizations (measured at 256×240) the fixed-frame bench reported zero
+  frames over 16.7 ms, the idle frame was pixel-identical to the
+  pre-optimization capture, and every scenario ended at the same player
+  position/score/coins; on the current 240×240 canvas `idle`/`runjump`/`full`
+  keep the same end state, `walk` shifts with the narrower enemy activation
+  window, and 240×240 overworld/bonus captures were inspected.
 - Scripted keyboard playthrough in the native window (captured frames in the
   local, not committed `_ref/tools/`): walk/run/jump cycles with the new sizes,
   camera scrolling, block bump from below (question block becomes used block,
@@ -245,13 +257,16 @@ Verified:
 - Bonus room: it is Room 1 `(48,15,16,15)` of the single 211×30 `level_1_1`
   scene tilemap, painted below the overworld where the reference sheet puts
   it (the scene draws the same tilemap shifted by the Room origin and builds
-  its tile bodies from the Room rect). Starting the scene in the bonus room
+  its tile bodies from the Room rect). On the 240×240 canvas the room's
+  rightmost wall column (col 15) sits off-screen; the exit pipe (cols 13..14)
+  stays fully visible at the right edge. Starting the scene in the bonus room
   (temporary debug start, reverted before the final build) renders it from
   the shared tilemap with the shared 4bpp palette: maroon/crimson bricks,
   yellow coin squares, green two-tone pipes, gray/charcoal floor; the hero
   walks on its floor bodies, collects the 19 coins, enters the exit pipe and
   returns to the overworld at the return pipe (captured at the flagpole/castle
-  section, score 4350, coins 19).
+  section, score 4350, coins 19). The 240×240 bench captures show the same
+  room at the right edge (`bonus` scenario).
 - All `src/generated/` files were re-exported from the ToolSuite desktop app
   (`feature/visual-redesign`): the single 211×30 tilemap (with `ROOMS` /
   `ROOM_LAYER`), the five sprite sheets, the five music headers and the SFX
@@ -270,8 +285,16 @@ Known limitations / not verified:
   verified from a direct bonus start), flagpole and course clear (the rules
   test covers the slide to the ground and the walk to the castle door), game
   over/restart; a full human playthrough is still recommended.
-- Only the native simulator environment is configured in `platformio.ini`; the
-  ESP32 target was not built or run (`src/platforms/esp32_*.h` are not present).
+- `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
+  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 14.6%
+  (47,980 B), Flash 35.6% (466,161 B ST7789 / 466,521 B ILI9341) on the
+  default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
+  (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
+  and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black
+  entries collapse). ILI9341 uses `DISPLAY_ROTATION=3`, `X_OFF_SET=40` so the
+  240×240 canvas is centered on the 320×240 rotated panel.
+- Not verified: neither ESP32 env has been flashed or run on the board (build
+  and memory report only); audio, fps and the 12-bit panel path need hardware.
 - The Tilemap Editor `collisionLayer` workaround lives in the scene specs /
   project files, not in ToolSuite itself; the floor-gap workaround lives in the
   scene. (The exporter's duplicate-black palette bug is fixed in the ToolSuite

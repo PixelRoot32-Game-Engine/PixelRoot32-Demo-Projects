@@ -20,12 +20,12 @@ namespace superpixelroot {
     constexpr int CANVAS_WIDTH = (QUARTER_TURNS % 2 == 0) ? LOGICAL_WIDTH : LOGICAL_HEIGHT;
     constexpr int CANVAS_HEIGHT = (QUARTER_TURNS % 2 == 0) ? LOGICAL_HEIGHT : LOGICAL_WIDTH;
 
-    /** NES framebuffer geometry: 16x15 tiles of 16 px. */
+    /** Panel framebuffer geometry: 15x15 tiles of 16 px (240x240 canvas). */
     constexpr int TILE_SIZE = 16;
-    constexpr int SCREEN_TILES_W = CANVAS_WIDTH / TILE_SIZE;   // 16
+    constexpr int SCREEN_TILES_W = CANVAS_WIDTH / TILE_SIZE;   // 15
     constexpr int SCREEN_TILES_H = CANVAS_HEIGHT / TILE_SIZE;  // 15
 
-    static_assert(CANVAS_WIDTH == 256 && CANVAS_HEIGHT == 240,
-                  "super-pixelroot renders at the NES 256x240 canvas");
+    static_assert(CANVAS_WIDTH == 240 && CANVAS_HEIGHT == 240,
+                  "super-pixelroot renders at the 240x240 panel canvas");
 
 }  // namespace superpixelroot
