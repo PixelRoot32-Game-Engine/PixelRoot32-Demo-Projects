@@ -40,6 +40,8 @@ enum class Phase : uint8_t {
     Fireworks,
     LevelComplete,
     GameOver,
+    Title,
+    WorldCard,
 };
 
 /// Engine-free SFX ids (the scene maps them to the generated ToolSuite bank).
@@ -214,6 +216,9 @@ public:
     static constexpr uint8_t kPiranhaHeight = 24;
     static constexpr uint8_t kPiranhaHideTicks = 80;
     static constexpr uint8_t kPiranhaOutTicks = 64;
+    /// SMB1 single-player flow screens: `WORLD X-Y` card and Game Over.
+    static constexpr uint8_t kWorldCardTicks = 120;
+    static constexpr uint8_t kGameOverTicks = 180;
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -256,6 +261,14 @@ public:
     // --- Lifecycle --------------------------------------------------------
     /// Starts a new game: 3 lives, score 0, small player, level 1-1 start.
     void newGame();
+
+    /// Boots to the single-player title screen (fresh session, no continue).
+    void bootTitle();
+
+    /// Level the `WORLD X-Y` card is announcing (valid in Phase::WorldCard).
+    LevelId cardLevel() const { return pendingLevel_; }
+    /// True when a continue from the last Game Over is available on the title.
+    bool continueAvailable() const { return continueAvailable_; }
 
     /// One 60 Hz tick, engine-driven player variant:
     ///   beginTick(input) -> adapter moves KinematicActor -> afterPlayerMove()
@@ -337,6 +350,11 @@ private:
     uint8_t fireworksLeft_ = 0;     ///< bursts still to fire
     uint8_t fireworkTimer_ = 0;
     uint8_t fireworkLaunchCount_ = 0;
+    LevelId pendingLevel_ = LevelId::World11;
+    bool pendingKeepPower_ = false;
+    bool continueAvailable_ = false;
+    LevelId continueLevel_ = LevelId::World11;
+    bool checkpointReached_ = false;
 
     // Main-room state preserved while inside a sub-room.
     Block savedBlocks_[kMaxBlocks];
@@ -348,6 +366,9 @@ private:
 
     // --- Setup ------------------------------------------------------------
     void startLevel(LevelId id, bool keepPlayerPower);
+    void startLevelWithCard(LevelId id, bool keepPlayerPower);
+    void enterTitle();
+    void startFromTitle(bool continueRun);
     void advanceLevel();
     void enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint8_t toFeetY);
     void applyWarp(const WarpDef& warp);

@@ -217,10 +217,59 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     pendingWarp_ = 0xFF;
     timeTick_ = 0;
     timeLeft = kInitialTime;
+    checkpointReached_ = false;
     phase = Phase::Playing;
     phaseTimer = 0;
     ++levelRevision;
     musicCue = (r.theme == RoomTheme::Overworld) ? MusicCue::Overworld : MusicCue::Underground;
+}
+
+void World::enterTitle() {
+    phase = Phase::Title;
+    phaseTimer = 0;
+    player.vx = 0.0f;
+    player.vy = 0.0f;
+    player.visible = false;
+    musicCue = MusicCue::Stop;
+    ++levelRevision;
+}
+
+void World::bootTitle() {
+    // Load level 1-1 in the background so the scene has a valid room, then
+    // show the single-player title screen.
+    startLevel(LevelId::World11, false);
+    lives = 3;
+    score = 0;
+    coinsCollected = 0;
+    continueAvailable_ = false;
+    continueLevel_ = LevelId::World11;
+    enterTitle();
+}
+
+void World::startLevelWithCard(LevelId id, bool keepPlayerPower) {
+    pendingLevel_ = id;
+    pendingKeepPower_ = keepPlayerPower;
+    phase = Phase::WorldCard;
+    phaseTimer = kWorldCardTicks;
+    player.vx = 0.0f;
+    player.vy = 0.0f;
+    player.visible = false;
+    musicCue = MusicCue::Stop;
+}
+
+void World::startFromTitle(bool continueRun) {
+    const LevelId target = (continueRun && continueAvailable_)
+        ? continueLevel_ : LevelId::World11;
+    lives = 3;
+    score = 0;
+    coinsCollected = 0;
+    player = PlayerState{};
+    prevJump_ = false;
+    prevRun_ = false;
+    prevStart_ = false;
+    continueAvailable_ = false;
+    continueLevel_ = LevelId::World11;
+    startLevelWithCard(target, false);
 }
 
 void World::newGame() {
@@ -236,9 +285,12 @@ void World::newGame() {
 
 void World::advanceLevel() {
     if (level == LevelId::World11) {
-        startLevel(LevelId::World12, true);
+        // Next level keeps the hero's power form, behind the WORLD card.
+        startLevelWithCard(LevelId::World12, true);
     } else {
-        newGame();
+        // Last level implemented so far: back to the title (the ending flow
+        // replaces this when the final castle lands).
+        bootTitle();
     }
 }
 
@@ -680,8 +732,14 @@ void World::beginTick(const InputState& input) {
         advanceLevel();
         return;
     }
+    if (phase == Phase::Title) {
+        // Single-player title: Start starts a new game, A+Start continues
+        // from the last Game Over (start of the saved world).
+        if (startPressed) startFromTitle(in.jump);
+        return;
+    }
     if (phase == Phase::GameOver && startPressed) {
-        newGame();
+        enterTitle();
         return;
     }
 
@@ -1489,10 +1547,44 @@ void World::respawnAfterDeath() {
     if (lives == 0) {
         phase = Phase::GameOver;
         phaseTimer = 0;
+        continueAvailable_ = true;
+        continueLevel_ = LevelId::World11;  // start of the current world
         musicCue = MusicCue::GameOver;
         return;
     }
+    const uint8_t respawnRoom = roomDef().subRoom ? savedRoom_ : room;
+    const bool hadCheckpoint = checkpointReached_;
+    const int cpX = def().checkpointX;
+    const uint8_t startFeetY = def().startFeetY;
+    const uint8_t startRoom = def().startRoom;
+    const uint8_t startTileX = def().startTileX;
     startLevel(level, false);
+    if (respawnRoom != room && respawnRoom < def().roomCount) {
+        // Died in another room of the level (e.g. the 1-2 underground): keep
+        // that room, its own objects and floor.
+        const RoomDef& r = def().rooms[respawnRoom];
+        room = respawnRoom;
+        baseSolid_ = r.solid;
+        mapW_ = r.width;
+        mapH_ = r.height;
+        loadRoomObjects(room);
+        initPlatforms();
+        const float rx = (respawnRoom == startRoom)
+            ? static_cast<float>(startTileX) * 16.0f + 2.0f
+            : 2.0f * 16.0f + 2.0f;
+        player.x = rx;
+        player.y = static_cast<float>(startFeetY) * 16.0f -
+                   static_cast<float>(player.height);
+        cameraX = 0.0f;
+    }
+    if (hadCheckpoint && cpX >= 0) {
+        // SMB1 halfway page: restart at the left edge of the checkpoint page.
+        checkpointReached_ = true;
+        player.x = static_cast<float>(cpX) * 16.0f + 2.0f;
+        player.y = static_cast<float>(startFeetY) * 16.0f -
+                   static_cast<float>(player.height);
+        cameraX = static_cast<float>(cpX) * 16.0f;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1653,8 +1745,24 @@ void World::endTick() {
             return;
         }
 
-        case Phase::LevelComplete:
         case Phase::GameOver:
+            ++phaseTimer;
+            if (phaseTimer >= kGameOverTicks) enterTitle();
+            return;
+
+        case Phase::Title:
+            return;
+
+        case Phase::WorldCard:
+            if (phaseTimer > 0) --phaseTimer;
+            if (phaseTimer == 0) {
+                const LevelId id = pendingLevel_;
+                const bool keep = pendingKeepPower_;
+                startLevel(id, keep);
+            }
+            return;
+
+        case Phase::LevelComplete:
             return;
 
         case Phase::Playing:
@@ -1677,6 +1785,12 @@ void World::endTick() {
     if (player.onGround) stompChain = 0;
 
     updateCamera();
+
+    // SMB1 halfway page: reaching it sets the checkpoint for the next life.
+    if (!checkpointReached_ && def().checkpointX >= 0 &&
+        cameraX >= static_cast<float>(def().checkpointX) * 16.0f) {
+        checkpointReached_ = true;
+    }
 
     handleFlagpole();
     if (phase == Phase::Playing) handleWarps();

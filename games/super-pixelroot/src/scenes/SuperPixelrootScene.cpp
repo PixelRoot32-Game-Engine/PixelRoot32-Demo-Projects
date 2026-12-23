@@ -216,7 +216,7 @@ void SuperPixelrootScene::init() {
     builtRevision = 0xFF;
     builtBlockRevision = 0xFF;
     builtLevel = 0xFF;
-    world.newGame();
+    world.bootTitle();
     if (startLevelOverride_ != rules::LevelId::Count) {
         world.debugStartInLevel(startLevelOverride_);
         startLevelOverride_ = rules::LevelId::Count;
@@ -624,6 +624,30 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     const uint32_t profDraw0 = profileMicros();
     uint32_t profMark = profDraw0;
 #endif
+    if (world.phase == rules::Phase::Title ||
+        world.phase == rules::Phase::WorldCard) {
+        renderer.setDisplayOffset(0, 0);
+        renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
+        const Font* font = &generated::kFont;
+        if (world.phase == rules::Phase::Title) {
+            renderer.drawTextCentered("SUPER PIXELROOT", 76, kColWhite, 1, font);
+            renderer.drawTextCentered("1 PLAYER GAME", 124, kColWhite, 1, font);
+            if (world.continueAvailable()) {
+                renderer.drawTextCentered("A + START TO CONTINUE", 148, kColYellow, 1, font);
+            }
+            renderer.drawTextCentered("PRESS START", 180, kColGray, 1, font);
+        } else {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "WORLD %s",
+                          rules::levelDef(world.cardLevel()).label);
+            renderer.drawTextCentered(buf, 100, kColWhite, 1, font);
+            std::snprintf(buf, sizeof(buf), "MARIO  x%u",
+                          static_cast<unsigned>(world.lives));
+            renderer.drawTextCentered(buf, 128, kColWhite, 1, font);
+        }
+        return;
+    }
+
     const int camX = rnd(world.cameraX);
     const bool overworldTheme = world.roomTheme() == rules::RoomTheme::Overworld;
 

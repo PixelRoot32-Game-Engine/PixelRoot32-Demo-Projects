@@ -689,10 +689,15 @@ void test_flagpole_slide_walk_and_clear_bonus(void) {
     TEST_ASSERT_EQUAL_UINT16(0, w.timeLeft);
     TEST_ASSERT_EQUAL_UINT32(400 + 400u * 50u, w.score);
 
-    // Start advances to the next level (World 1-2) keeping the run state.
+    // Start shows the WORLD card for the next level (World 1-2) keeping the
+    // run state, then the level begins.
     InputState start;
     start.start = true;
     w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World12);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    stepN(w, World::kWorldCardTicks);
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
     TEST_ASSERT_TRUE(w.level == LevelId::World12);
     TEST_ASSERT_EQUAL_UINT8(0, w.room);
@@ -936,10 +941,17 @@ void test_world12_pipe_d_to_end_flagpole_and_new_game(void) {
     }
     TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
 
-    // Start after the last level begins a fresh game on 1-1.
+    // Start after the last implemented level returns to the title screen.
     InputState start;
     start.start = true;
     w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::Title);
+    // Start on the title announces WORLD 1-1 and begins 1-1 fresh.
+    w.debugStep(InputState{});   // release Start
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World11);
+    stepN(w, World::kWorldCardTicks);
     TEST_ASSERT_TRUE(w.level == LevelId::World11);
     TEST_ASSERT_EQUAL_UINT8(0, w.room);
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
@@ -1368,6 +1380,125 @@ void test_world12_piranha_plant_hurts_and_dies_to_fireball_or_star(void) {
     }
 }
 
+void test_title_flow_game_over_and_continue(void) {
+    World w;
+    w.bootTitle();
+    TEST_ASSERT_TRUE(w.phase == Phase::Title);
+    TEST_ASSERT_FALSE(w.continueAvailable());
+    // Title ignores movement, waits for Start.
+    InputState move;
+    move.right = true;
+    w.debugStep(move);
+    TEST_ASSERT_TRUE(w.phase == Phase::Title);
+
+    // Start: WORLD 1-1 card, then the level; card ignores input.
+    InputState start;
+    start.start = true;
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World11);
+    w.debugStep(move);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    stepN(w, World::kWorldCardTicks - 1);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+
+    // Lose the last life -> Game Over; Start returns to the title and offers
+    // continue.
+    w.score = 1234;
+    w.coinsCollected = 7;
+    w.lives = 1;
+    w.hurtPlayerForTest();
+    for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::GameOver);
+    TEST_ASSERT_TRUE(w.continueAvailable());
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::Title);
+    TEST_ASSERT_TRUE(w.continueAvailable());
+
+    // A + Start continues from the start of the saved world with fresh stats.
+    w.debugStep(InputState{});   // release Start
+    InputState cont;
+    cont.start = true;
+    cont.jump = true;
+    w.debugStep(cont);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World11);
+    stepN(w, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(3, w.lives);
+    TEST_ASSERT_EQUAL_UINT32(0, w.score);
+    TEST_ASSERT_EQUAL_UINT16(0, w.coinsCollected);
+    TEST_ASSERT_FALSE(w.continueAvailable());
+
+    // Game Over also returns to the title on its own after the timer, and a
+    // plain Start then starts a new game.
+    w.lives = 1;
+    w.hurtPlayerForTest();
+    for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::GameOver);
+    stepN(w, World::kGameOverTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Title);
+    w.debugStep(InputState{});   // release any held buttons
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    stepN(w, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(3, w.lives);
+}
+
+void test_checkpoint_respawn_after_halfway(void) {
+    // 1-1: halfway page col 80. Before it, death restarts at the start.
+    {
+        World w;
+        w.newGame();
+        w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        w.hurtPlayerForTest();
+        for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+        TEST_ASSERT_EQUAL_UINT8(2, w.lives);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 2.0f * 16.0f + 2.0f, w.player.x);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, w.cameraX);
+    }
+    // After the halfway page, death respawns on the checkpoint page.
+    {
+        World w;
+        w.newGame();
+        w.teleportPlayerFeet(90.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.cameraX >= 80.0f * 16.0f);
+        w.hurtPlayerForTest();
+        for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+        TEST_ASSERT_EQUAL_UINT8(2, w.lives);
+        TEST_ASSERT_FALSE(w.player.big);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 80.0f * 16.0f + 2.0f, w.player.x);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 80.0f * 16.0f, w.cameraX);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                                 w.player.y + static_cast<float>(w.player.height));
+    }
+    // 1-2 underground checkpoint is at col 96.
+    {
+        World w;
+        w.debugStartInRoom(LevelId::World12, 1);
+        w.teleportPlayerFeet(106.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        w.hurtPlayerForTest();
+        for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+        TEST_ASSERT_EQUAL_UINT8(1, w.room);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 96.0f * 16.0f + 2.0f, w.player.x);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 96.0f * 16.0f, w.cameraX);
+    }
+}
+
 void test_level_spawns_are_clear(void) {
     // Regression guard (World 1-2 spawned inside the castle doorway at col 2,
     // walled in on both sides): every level's start spawn must have a free
@@ -1475,6 +1606,8 @@ int main(int, char**) {
     RUN_TEST(test_world12_red_koopa_turns_at_ledge);
     RUN_TEST(test_world12_piranha_plant_cycle_and_pipe_rule);
     RUN_TEST(test_world12_piranha_plant_hurts_and_dies_to_fireball_or_star);
+    RUN_TEST(test_title_flow_game_over_and_continue);
+    RUN_TEST(test_checkpoint_respawn_after_halfway);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

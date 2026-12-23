@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -43,6 +43,8 @@
 //   star      big hero at the 1-1 star brick (cols 100..101, row 9) jumps to
 //             release the Starman and waits for it to bounce into him
 //   fireworks big hero runs to the 1-1 flagpole with timer 393 (three bursts)
+//   title     boots to the single-player title screen, presses Start, waits
+//             through the WORLD 1-1 card and plays level 1-1
 
 #ifdef PLATFORM_BENCH
 
@@ -108,6 +110,10 @@ int64_t nowUs() {
 
 void applyScript(const std::string& scenario, int frame, InputState& in) {
     in = InputState{};
+    if (scenario == "title") {
+        if (frame >= 10 && frame < 12) in.start = true;
+        return;
+    }
     if (scenario == "idle") {
         return;
     }
@@ -182,6 +188,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "crawl") return 300;
     if (scenario == "star") return 260;
     if (scenario == "fireworks") return 900;
+    if (scenario == "title") return 300;
     return 900;
 }
 
@@ -191,10 +198,12 @@ int defaultFrames(const std::string& scenario) {
 void applyAuto(const superpixelroot::rules::World& w, int& jumpFrames, InputState& in) {
     in = InputState{};
     if (w.phase == superpixelroot::rules::Phase::LevelComplete ||
-        w.phase == superpixelroot::rules::Phase::GameOver) {
+        w.phase == superpixelroot::rules::Phase::GameOver ||
+        w.phase == superpixelroot::rules::Phase::Title) {
         in.start = true;
         return;
     }
+    if (w.phase == superpixelroot::rules::Phase::WorldCard) return;
     in.right = true;
     in.run = true;
     const auto& p = w.player;
@@ -392,6 +401,8 @@ int main(int argc, char* argv[]) {
         } else {
             superPixelrootScene.debugStartInLevel(id);
         }
+    } else if (scenario != "title") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
     }
     if (hasTeleport) {
         superPixelrootScene.debugTeleportPlayer(teleportX, teleportFeetY);

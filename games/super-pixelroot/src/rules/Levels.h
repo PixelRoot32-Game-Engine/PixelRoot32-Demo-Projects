@@ -79,6 +79,9 @@ struct LevelDef {
     /// SMB1 pipe-intro area (World 1-2): the hero auto-walks right into the
     /// side pipe at level start; player input is ignored until the warp.
     bool autoIntro;
+    /// SMB1 halfway page (checkpoint) tile column in the main room; -1 = none.
+    /// Computed from half the level length, as the NES HalfwayPage table does.
+    int checkpointX;
 };
 
 const LevelDef& levelDef(LevelId id);

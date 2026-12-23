@@ -36,7 +36,7 @@ const LevelDef kLevel11 = {
     ld::level_1_1::kTexts, ld::level_1_1::kTextCount,
     kWarps11, 2,
     0, 198, 2, 12, 202, 8,
-    false,
+    false, 80,
 };
 
 // ---------------------------------------------------------------------------
@@ -79,7 +79,7 @@ const LevelDef kLevel12 = {
     ld::level_1_2::kTexts, ld::level_1_2::kTextCount,
     kWarps12, 4,
     3, 22, 2, 12, 26, 8,
-    true,
+    true, 96,
 };
 
 }  // namespace

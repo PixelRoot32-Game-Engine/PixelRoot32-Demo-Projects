@@ -26,11 +26,26 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 | Arrows | D-pad | Move; Down = crouch (big) / enter pipe. Run + Down crouch-slides under a one-tile-high gap |
 | Z | A | Jump (hold for higher jump) |
 | X | B | Run; throw fireball (fire form) |
-| Enter | Start | Restart after `COURSE CLEAR!` / `GAME OVER` |
-| Right Shift | Select | Unused |
+| Enter | Start | Title: start a new game (hold Z = A for Continue after Game Over). Advance after `COURSE CLEAR!` / `GAME OVER` |
+| Right Shift | Select | Unused (single-player build) |
 
 The native bindings live in `src/platforms/native.h`; button slots are defined in
 `src/GameConstants.h`.
+
+## Game flow (single player)
+
+- Boot shows a single-player title screen (`SUPER PIXELROOT`, `1 PLAYER GAME`,
+  `PRESS START`); no 2-player/Luigi/Select mode.
+- Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
+  `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
+  for the next level; clearing the last implemented level returns to the title.
+- Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
+  On the title, Start begins a new game and A+Start (Z+Enter) continues from
+  the start of the saved world; both reset score, coins and lives to 3.
+- SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96. Once the camera reaches
+  that page, a lost life respawns at the left edge of the checkpoint page
+  (same room, small hero); before it, the room restarts at its start. Dying in
+  a 1-2 room keeps that room (underground/end) instead of replaying the intro.
 
 ## Build, run, test
 
@@ -55,7 +70,7 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
@@ -327,7 +342,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 49/49 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 51/51 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -336,8 +351,11 @@ Verified:
   (B-coins/B-power/B-star/B-1up, ceiling 1-Up), coin-room 17 coins + ten-coin
   brick, exact 1-2 enemy table/groups/end room, red Koopa ledge turn, Piranha
   Plant emerge/sink cycle, pipe-presence rule, no-stomp hurt and fireball /
-  Starman kills; and the 1-2 pipe intro: input ignored, auto-walk into the
-  pipe A mouth with no input, slide/hide, control returned underground).
+  Starman kills; the 1-2 pipe intro: input ignored, auto-walk into the
+  pipe A mouth with no input, slide/hide, control returned underground; and
+  the single-player flow: title, WORLD card, Game Over -> title, A+Start
+  continue/new game reset and the halfway checkpoint respawn on 1-1 col 80
+  and 1-2 col 96).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
@@ -370,7 +388,10 @@ Verified:
   bottom-row + 8 middle-row coins and the brick platform (ten-coin brick at
   local (12,9)); End room pipe D and floor. `underground` and `w12` bench
   runs: zero frames over 16.7 ms (underground update 12 us / draw 162 us;
-  `w12` update 2 us / draw 145 us). 1-2 pipe intro (`idle --level 1-2`, zero
+  `w12` update 2 us / draw 145 us). Game-flow screens (`title` bench scenario,
+  captures inspected): title at frame 5 (`SUPER PIXELROOT / 1 PLAYER GAME /
+  PRESS START`), `WORLD 1-1 / MARIO X3` card at frame 20 after Start at frame
+  10, and level 1-1 playing by frame 160. 1-2 pipe intro (`idle --level 1-2`, zero
   input): captures at frames 15/40/52 show the hero auto-walking right from
   the castle toward the pipe and walking into its mouth, and by frame 80 (and
   the end of the 100-frame run) the game is in the underground room — the
