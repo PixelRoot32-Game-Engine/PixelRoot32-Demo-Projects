@@ -112,7 +112,13 @@ void World::buildEnemies(uint8_t roomIndex) {
             case 6: e.type = EnemyType::CheepRed; break;
             case 7: e.type = EnemyType::CheepGray; break;
             case 8: e.type = EnemyType::Blooper; break;
+            case 9: e.type = EnemyType::Buzzy; break;
             default: e.type = EnemyType::Goomba; break;
+        }
+        // SMB1 Hard Mode: Little Goombas (single and group entries) become
+        // Buzzy Beetles (CheckForEnemyGroup / HandleGroupEnemies).
+        if (hardMode_ && e.type == EnemyType::Goomba) {
+            e.type = EnemyType::Buzzy;
         }
         e.state = EnemyState::Inactive;
         e.spawnX = ed.x;
@@ -133,7 +139,8 @@ void World::buildEnemies(uint8_t roomIndex) {
             const bool smallFoe = (e.type == EnemyType::Goomba ||
                                    e.type == EnemyType::CheepRed ||
                                    e.type == EnemyType::CheepGray ||
-                                   e.type == EnemyType::Blooper);
+                                   e.type == EnemyType::Blooper ||
+                                   e.type == EnemyType::Buzzy);
             e.h = smallFoe ? kGoombaH : kKoopaH;
             e.x = static_cast<float>(ed.x) * 16.0f + 1.0f;
             e.y = static_cast<float>(ed.y) * 16.0f - static_cast<float>(e.h);
@@ -169,6 +176,11 @@ void World::initPlatforms() {
         p.x = static_cast<float>(pd.x) * 16.0f;
         p.y = static_cast<float>(pd.startRow) * 16.0f;
         p.w = static_cast<int>(pd.widthTiles) * 16;
+        if (hardMode_ && p.w > kHardModeLiftWidth) {
+            // SMB1 Hard Mode: wide lifts are drawn/bounded narrow (last two
+            // 8 px sprites off-screen, bound box $20) from the same left edge.
+            p.w = kHardModeLiftWidth;
+        }
         p.h = 16;
         p.minY = static_cast<float>(pd.minRow) * 16.0f;
         p.maxY = static_cast<float>(pd.maxRow) * 16.0f;
@@ -1254,7 +1266,9 @@ void World::stepEnemies() {
                             ++inAir;
                         }
                     }
-                    if (inAir >= kFlyingCheepMax) continue;  // retry next tick
+                    if (inAir >= (hardMode_ ? kFlyingCheepMaxHard : kFlyingCheepMax)) {
+                        continue;  // retry next tick
+                    }
                     e.spawned = true;
                     e.animTicks = 0;
                     e.timer = 0;
@@ -1294,7 +1308,8 @@ void World::stepEnemies() {
                 const bool smallFoe = (e.type == EnemyType::Goomba ||
                                        e.type == EnemyType::CheepRed ||
                                        e.type == EnemyType::CheepGray ||
-                                       e.type == EnemyType::Blooper);
+                                       e.type == EnemyType::Blooper ||
+                                       e.type == EnemyType::Buzzy);
                 e.h = smallFoe ? kGoombaH : kKoopaH;
                 e.x = (e.spawnGroup == 0)
                     ? static_cast<float>(e.spawnX) * 16.0f + 1.0f
@@ -1381,6 +1396,13 @@ void World::stepEnemies() {
         float speed = 0.0f;
         if (e.state == EnemyState::Walk) {
             speed = (e.type == EnemyType::Goomba) ? kGoombaSpeed : kKoopaSpeed;
+            // SMB1 Hard Mode: normal walkers step faster (NormalXSpdData $F4).
+            if (hardMode_ && (e.type == EnemyType::Goomba ||
+                              e.type == EnemyType::Koopa ||
+                              e.type == EnemyType::RedKoopa ||
+                              e.type == EnemyType::Buzzy)) {
+                speed = kHardModeEnemySpeed;
+            }
         } else if (e.state == EnemyState::ShellMoving) {
             speed = kShellSpeed;
         }
@@ -1498,7 +1520,9 @@ void World::stepBlooper(Enemy& e) {
     // on the NES (mask 0x3F; 0x03 in SecondaryHardMode); deterministic
     // stand-in: turn toward the hero every kBlooperSteerTicks ticks.
     ++e.animTicks;
-    if ((e.animTicks % kBlooperSteerTicks) == 0) {
+    const uint8_t steerTicks = hardMode_ ? kBlooperSteerTicksHard
+                                         : kBlooperSteerTicks;
+    if ((e.animTicks % steerTicks) == 0) {
         const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
         const float ecx = e.x + static_cast<float>(e.w) * 0.5f;
         e.dir = (pcx >= ecx) ? 1 : -1;
@@ -1590,6 +1614,13 @@ void World::stepFireballs() {
             if (e.state != EnemyState::Walk && e.state != EnemyState::Piranha) continue;
             if (e.type == EnemyType::PiranhaPlant && e.emerge < 8) continue;
             if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
+                if (e.type == EnemyType::Buzzy) {
+                    // SMB1 HandleEnemyFBallCol: Buzzy Beetles are fireproof;
+                    // the fireball is spent on contact and the beetle lives.
+                    f.active = false;
+                    emitSfx(Sfx::Bump);
+                    break;
+                }
                 e.state = EnemyState::Dead;
                 addScorePopup(100, e.x + 7.0f, e.y);
                 emitSfx(Sfx::Kick);

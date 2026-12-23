@@ -120,9 +120,9 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   returns to the title and sets `hardModeUnlocked()`. The title then shows
   the world selector: B cycles `WORLD 1`..`WORLD 8`, and a game started from
   the title runs with `hardMode()` true. Only World 1 has authored levels so
-  far, so starting on worlds 2-8 falls back to 1-1, and Hard Mode has no
-  gameplay rule yet (T10/T11). Scene: `drawCastleMessage` (Retainer or
-  Princess, line reveal).
+  far, so starting on worlds 2-8 falls back to 1-1; the Hard Mode rules are
+  in the Buzzy Beetle / Hard Mode bullet below. Scene: `drawCastleMessage`
+  (Retainer or Princess, line reveal).
 - Underwater (S6/S10): `RoomTheme::Underwater` (blue water backdrop like the
   sky) and `MusicCue::Underwater` (new `smb_underwater` loop, 100 BPM; also
   selected when the tool/test override `debugSetUnderwater(true)` forces
@@ -161,6 +161,22 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   floats down 0.5 px/tick until 16 px above the hero and repeats; never
   above row `0x20`; steering turns toward the hero every 64 ticks
   (deterministic stand-in for the LFSR mask 0x3F).
+- Buzzy Beetle and Hard Mode rules (S7/S11): data code 9 -> `EnemyType::Buzzy`
+  (14x14 hitbox, new flat sprites `buzzy_walk0..1`, `buzzy_shell0..1`).
+  Stomping a Buzzy turns it into a shell (`EnemyState::ShellIdle`, 14 px tall)
+  that can be kicked like a Koopa shell and stopped again by stomping; a
+  moving shell kills other walkers. Buzzy Beetles are fireproof (SMB1
+  `HandleEnemyFBallCol`): a fireball that touches one is spent with a bump
+  and the beetle survives; Starman still kills it. Hard Mode (`hardMode()`,
+  set by Start once the world select is unlocked; tool hook
+  `debugSetHardMode`): every Goomba entry (single and group) loads as a Buzzy
+  Beetle; walking Goombas, Koopas (green and red) and Buzzies move at
+  `NormalXSpdData[1]` `$F4` = 0.75 px/tick (normal `$F8` = 0.5); platforms
+  wider than 32 px (`kHardModeLiftWidth`, SMB1 `SPBBox` bound box 5 = `$20`,
+  last two 8 px sprites off-screen) shrink to 32 px from the same left edge;
+  the flying Cheep-cheep cap rises to 4 (`SecondaryHardMode`); Blooper
+  steering re-evaluates every 16 ticks (LFSR mask 0x03 vs 0x3F). Scene:
+  `drawEnemies` walk/shell frames, debug hook `debugSetHardMode`.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms yet; they are covered by host tests
   (`test_athletic_platform_kinds`,
@@ -177,9 +193,11 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_princess_ending_unlocks_hard_mode_world_select`,
   `test_underwater_swim_stroke_and_buoyancy`, `test_underwater_no_stomp`,
   `test_water_current_weakens_swim_and_pulls`, `test_coral_reef_is_solid`,
-  `test_cheep_red_leaps_from_below_screen`, `test_cheep_swimmers_and_blooper`)
+  `test_cheep_red_leaps_from_below_screen`, `test_cheep_swimmers_and_blooper`,
+  `test_buzzy_beetle_shell_and_fire_immunity`,
+  `test_hard_mode_goombas_speed_and_narrow_lifts`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
-  `leaping` / `water` bench scenarios.
+  `leaping` / `water` / `buzzy` / `hardmode` bench scenarios.
 
 ## Build, run, test
 
@@ -204,13 +222,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (70 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (72 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -222,9 +240,11 @@ and fake identity, axe/bridge collapse, hammers and world rules), and the
 castle clear / ending (Retainer message lines -> next level, Princess ending
 -> B unlocks Hard Mode and the title world selector 1..8), and underwater
 (swim stroke/buoyancy/surface clamp/speed cap, no stomp in water, current
-pull + weakened swim, coral solidity), and Cheep-cheeps/Blooper (red leap
+pull + weakened swim, coral solidity), Cheep-cheeps/Blooper (red leap
 arc/timer/cap, gray/red swim speeds + wave, Blooper ramp/float-down/steer/top
-limit)) and
+limit), and the Buzzy Beetle / Hard Mode (stomp to shell + kick + fire
+immunity, Goomba-to-Buzzy conversion for singles and groups, 0.75 enemy walk
+speed, 32 px lifts, flying-Cheep cap 4, 16-tick Blooper steering)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -489,7 +509,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 70/70 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 72/72 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -534,10 +554,16 @@ Verified:
   deferred fourth spawn, stomp squashes + scores, gray/red swim speeds
   0.25/0.5 px/tick and +-15 px wave at 0.125 px/tick, Blooper 8-tick speed
   ramp 0->1->2->1->0, float-down to 16 px above the hero, steer toward the
-  hero every 64 ticks, top clamp at y=0x20.
+  hero every 64 ticks, top clamp at y=0x20; Buzzy Beetle / Hard Mode: stomp
+  to shell (14 px), kick speed 3 px/tick, stomp stops a moving shell,
+  fireball spent with a bump and Buzzy alive while the same fireball kills a
+  Goomba, Hard Mode loads all 16 1-1 Goombas (singles and groups) as Buzzy
+  Beetles with the 1 Koopa unchanged, 0.75 px/tick walk speed, 1-2 room 1
+  lifts narrowed 64 -> 32 px from the same left edge, flying Cheep cap 4
+  with a deferred fifth, Blooper steering within 16 ticks.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

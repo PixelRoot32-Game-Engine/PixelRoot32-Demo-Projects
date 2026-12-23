@@ -117,7 +117,10 @@ enum class EnemyType : uint8_t {
     /// SMB1 gray Cheep-cheep: slow underwater swimmer ($0A).
     CheepGray,
     /// SMB1 Blooper ($07): erratic swimmer.
-    Blooper
+    Blooper,
+    /// SMB1 Buzzy Beetle ($02): shell on stomp, kicks like a Koopa, immune to
+    /// fireballs; replaces Goombas in Hard Mode.
+    Buzzy
 };
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
@@ -453,6 +456,19 @@ public:
     static constexpr uint8_t kBlooperFloatTicks = 2;
     static constexpr uint8_t kBlooperSteerTicks = 0x40;  ///< LFSR mask 0x3F stand-in
 
+    // --- SMB1 Buzzy Beetle and Hard Mode (T11) -----------------------------
+    /// Hard Mode walkers use SMB1 NormalXSpdData[1] = $F4 (0.75 px/tick vs
+    /// the normal $F8 = 0.5).
+    static constexpr float kHardModeEnemySpeed = 0.75f;
+    /// Hard Mode large lifts use SMB1's narrowed bound box $20 (4 sprites,
+    /// 32 px) instead of $30 / 6 sprites; wider platforms shrink to this.
+    static constexpr int kHardModeLiftWidth = 0x20;
+    /// SMB1 SecondaryHardMode lets up to 4 flying Cheep-cheeps stay in the air.
+    static constexpr int kFlyingCheepMaxHard = 4;
+    /// SMB1 Blooper steering mask 0x03 in hard mode: a 4x shorter cadence
+    /// than the normal 64-tick stand-in.
+    static constexpr uint8_t kBlooperSteerTicksHard = 0x10;
+
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
     LevelId level = LevelId::World11;
@@ -619,6 +635,9 @@ public:
     }
     /// Host-test / tool hook: forces (or clears) swim mode in the active room.
     void debugSetUnderwater(bool on);
+    /// Host-test / tool hook: toggles the Hard Mode flag (normally set by the
+    /// title screen Start once the world-8 ending unlocked it).
+    void debugSetHardMode(bool on) { hardMode_ = on; }
     /// True when the hero's tick started inside a current (Whirlpool_Flag).
     bool inCurrent() const { return inCurrent_; }
     /// True when a coral reef rectangle covers tile (tx, ty).

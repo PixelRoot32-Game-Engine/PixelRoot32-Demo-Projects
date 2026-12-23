@@ -70,6 +70,9 @@ public:
     /// Tool hooks: force swim mode in the current room, add a water current
     /// (whirlpool extent) or a coral reef (width/height in tiles).
     void debugSetUnderwater(bool on);
+    /// Tool hook: set the Hard Mode flag before a level/room is loaded
+    /// (Goombas become Buzzy Beetles, faster walkers, narrow lifts).
+    void debugSetHardMode(bool on) { world.debugSetHardMode(on); }
     void debugAddCurrent(int tx, int widthTiles);
     void debugAddCoral(int tx, int ty, int wTiles, int hTiles);
     /// Tool hook: place an enemy entry at (tx, feet row ty) in the current

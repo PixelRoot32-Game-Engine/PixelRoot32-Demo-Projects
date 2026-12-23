@@ -128,6 +128,7 @@ enum EnemyFrame : uint8_t {
     kKoopaRedParaWalk0, kKoopaRedParaWalk1, kKoopaRedParaWalk2, kKoopaRedParaWalk3,
     kCheepRed0, kCheepRed1, kCheepGray0, kCheepGray1,
     kBlooper0, kBlooper1,
+    kBuzzyWalk0, kBuzzyWalk1, kBuzzyShell0, kBuzzyShell1,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -173,6 +174,11 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_cheep_gray1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_blooper0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_blooper1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    // Buzzy Beetle: 16x16 walking frames and its shell.
+    PR32_SPRITE(ENEMY_buzzy_walk0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_buzzy_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_buzzy_shell0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_buzzy_shell1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
 };
 
 enum ItemFrame : uint8_t {

@@ -2917,6 +2917,220 @@ void test_cheep_swimmers_and_blooper(void) {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kBlooperTopY, bl.y);
 }
 
+void test_buzzy_beetle_shell_and_fire_immunity(void) {
+    auto placeBuzzy = [](World& w) -> Enemy& {
+        w.enemyCount = 1;
+        Enemy& b = w.enemies[0];
+        b = Enemy{};
+        b.spawned = true;
+        b.type = EnemyType::Buzzy;
+        b.state = EnemyState::Walk;
+        b.w = 14;
+        b.h = 14;
+        b.x = 100.0f;
+        b.y = 13.0f * 16.0f - 14.0f;
+        b.dir = -1;
+        b.vy = 0.0f;
+        return b;
+    };
+
+    // Stomping a Buzzy Beetle turns it into a shell (like a Koopa), not a
+    // squashed Goomba.
+    World w;
+    w.newGame();
+    Enemy& b = placeBuzzy(w);
+    w.player.x = b.x;
+    w.player.y = b.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.vy = 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(b.state == EnemyState::ShellIdle);
+    TEST_ASSERT_EQUAL_INT(14, b.h);
+    TEST_ASSERT_EQUAL_UINT32(100, w.score);
+    TEST_ASSERT_TRUE(w.player.vy < 0.0f);
+
+    // Touching the idle shell from the side kicks it like a Koopa shell.
+    w.player.x = b.x - 8.0f;
+    w.player.y = b.y + 2.0f;
+    w.player.vy = 0.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(b.state == EnemyState::ShellMoving);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 3.0f, b.vx);
+
+    // Stomping the moving shell stops it again.
+    w.player.x = b.x;
+    w.player.y = b.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.vy = 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(b.state == EnemyState::ShellIdle);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, b.vx);
+
+    // Fireballs are spent on a Buzzy Beetle without killing it (SMB1
+    // HandleEnemyFBallCol); the same fireball kills a Goomba.
+    World fw;
+    fw.newGame();
+    Enemy& fb = placeBuzzy(fw);
+    fw.fireballs[0] = Fireball{};
+    fw.fireballs[0].active = true;
+    fw.fireballs[0].w = 8;
+    fw.fireballs[0].h = 8;
+    fw.fireballs[0].x = fb.x + 2.0f;
+    fw.fireballs[0].y = fb.y + 2.0f;
+    fw.fireballs[0].vx = 2.0f;
+    fw.fireballs[0].vy = 0.0f;
+    fw.debugStep(InputState{});
+    TEST_ASSERT_FALSE(fw.fireballs[0].active);
+    TEST_ASSERT_TRUE(fb.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(hasSfx(fw, Sfx::Bump));
+
+    World gw;
+    gw.newGame();
+    gw.enemyCount = 1;
+    Enemy& g = gw.enemies[0];
+    g = Enemy{};
+    g.spawned = true;
+    g.type = EnemyType::Goomba;
+    g.state = EnemyState::Walk;
+    g.w = 14;
+    g.h = 14;
+    g.x = 100.0f;
+    g.y = 13.0f * 16.0f - 14.0f;
+    g.dir = -1;
+    g.vy = 0.0f;
+    gw.fireballs[0] = Fireball{};
+    gw.fireballs[0].active = true;
+    gw.fireballs[0].w = 8;
+    gw.fireballs[0].h = 8;
+    gw.fireballs[0].x = g.x + 2.0f;
+    gw.fireballs[0].y = g.y + 2.0f;
+    gw.fireballs[0].vx = 2.0f;
+    gw.fireballs[0].vy = 0.0f;
+    gw.debugStep(InputState{});
+    TEST_ASSERT_FALSE(gw.fireballs[0].active);
+    TEST_ASSERT_TRUE(g.state == EnemyState::Dead);
+}
+
+void test_hard_mode_goombas_speed_and_narrow_lifts(void) {
+    auto addRed = [](World& ww, int tx) {
+        Enemy& e = ww.enemies[ww.enemyCount++];
+        e = Enemy{};
+        e.type = EnemyType::CheepRed;
+        e.state = EnemyState::Inactive;
+        e.spawnX = static_cast<uint8_t>(tx);
+        e.spawnFeetRow = 0;
+        e.spawnRoom = ww.room;
+        e.spawned = false;
+        e.dir = -1;
+        e.w = 14;
+        e.h = 14;
+        e.x = static_cast<float>(tx) * 16.0f + 1.0f;
+        e.y = 0.0f;
+        e.baseY = 0.0f;
+    };
+
+    // Hard Mode: every Goomba entry (singles and groups) loads as a Buzzy
+    // Beetle; the green Koopa stays a Koopa.
+    World w;
+    w.debugSetHardMode(true);
+    w.newGame();
+    TEST_ASSERT_TRUE(w.hardMode());
+    int buzzies = 0, goombas = 0, koopas = 0;
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        if (e.type == EnemyType::Buzzy) ++buzzies;
+        if (e.type == EnemyType::Goomba) ++goombas;
+        if (e.type == EnemyType::Koopa) ++koopas;
+    }
+    TEST_ASSERT_EQUAL_INT(16, buzzies);
+    TEST_ASSERT_EQUAL_INT(0, goombas);
+    TEST_ASSERT_EQUAL_INT(1, koopas);
+
+    // Hard Mode walk speed: SMB1 NormalXSpdData $F4 = 0.75 px/tick.
+    w.player.x = 300.0f;                 // camera 202 -> col 22 spawns
+    w.debugStep(InputState{});
+    w.debugStep(InputState{});
+    Enemy& b = w.enemies[0];
+    TEST_ASSERT_TRUE(b.spawned);
+    TEST_ASSERT_TRUE(b.type == EnemyType::Buzzy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        22.0f * 16.0f + 1.0f - World::kHardModeEnemySpeed, b.x);
+
+    // Normal mode keeps the Goomba and the 0.5 px/tick walk speed.
+    World cw;
+    cw.newGame();
+    cw.player.x = 300.0f;
+    cw.debugStep(InputState{});
+    cw.debugStep(InputState{});
+    Enemy& cg = cw.enemies[0];
+    TEST_ASSERT_TRUE(cg.type == EnemyType::Goomba);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 22.0f * 16.0f + 1.0f - 0.5f, cg.x);
+
+    // Hard Mode lifts: 1-2 room 1 has four 4-tile (64 px) platforms; in Hard
+    // Mode they load narrowed to 32 px from the same left edge (SMB1 bound
+    // box $20, 4 sprites instead of 6).
+    World nw;
+    nw.newGame();
+    nw.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_INT(4, nw.platformCount);
+    TEST_ASSERT_EQUAL_INT(64, nw.platforms[0].w);
+    World hw;
+    hw.debugSetHardMode(true);
+    hw.newGame();
+    hw.debugStartInRoom(LevelId::World12, 1);
+    TEST_ASSERT_EQUAL_INT(4, hw.platformCount);
+    TEST_ASSERT_EQUAL_INT(World::kHardModeLiftWidth, hw.platforms[0].w);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 139.0f * 16.0f, hw.platforms[0].x);
+    TEST_ASSERT_EQUAL_INT(World::kHardModeLiftWidth, hw.platforms[2].w);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 154.0f * 16.0f, hw.platforms[2].x);
+
+    // Hard Mode flying Cheep-cheep cap is 4 (SecondaryHardMode) instead of 3.
+    World fw;
+    fw.debugSetHardMode(true);
+    fw.newGame();
+    fw.enemyCount = 0;
+    addRed(fw, 8);
+    addRed(fw, 9);
+    addRed(fw, 10);
+    addRed(fw, 11);
+    addRed(fw, 12);
+    fw.debugStep(InputState{});
+    int airborne = 0;
+    for (int i = 0; i < fw.enemyCount; ++i) {
+        if (fw.enemies[i].state == EnemyState::Walk) ++airborne;
+    }
+    TEST_ASSERT_EQUAL_INT(4, airborne);
+    TEST_ASSERT_FALSE(fw.enemies[4].spawned);
+
+    // Hard Mode Blooper steering cadence is 16 ticks instead of 64.
+    World bw;
+    bw.debugSetHardMode(true);
+    bw.newGame();
+    bw.enemyCount = 1;
+    Enemy& bl = bw.enemies[0];
+    bl = Enemy{};
+    bl.type = EnemyType::Blooper;
+    bl.state = EnemyState::Inactive;
+    bl.spawnX = 12;
+    bl.spawnFeetRow = 8;
+    bl.spawnRoom = bw.room;
+    bl.spawned = false;
+    bl.dir = -1;
+    bl.w = 14;
+    bl.h = 14;
+    bl.x = 12.0f * 16.0f + 1.0f;
+    bl.y = 8.0f * 16.0f - 14.0f;
+    bl.baseY = bl.y;
+    bw.debugStep(InputState{});           // spawns with the hero on its left
+    TEST_ASSERT_EQUAL_INT(-1, static_cast<int>(bl.dir));
+    bw.player.x = 300.0f;                 // hero now on the right
+    int guard = 0;
+    while (bl.dir < 0 && guard++ < 30) bw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(bl.dir > 0);
+    TEST_ASSERT_TRUE(guard <= World::kBlooperSteerTicksHard);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -2974,6 +3188,8 @@ int main(int, char**) {
     RUN_TEST(test_coral_reef_is_solid);
     RUN_TEST(test_cheep_red_leaps_from_below_screen);
     RUN_TEST(test_cheep_swimmers_and_blooper);
+    RUN_TEST(test_buzzy_beetle_shell_and_fire_immunity);
+    RUN_TEST(test_hard_mode_goombas_speed_and_narrow_lifts);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

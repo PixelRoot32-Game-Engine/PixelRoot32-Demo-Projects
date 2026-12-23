@@ -269,6 +269,34 @@
       "gw": 1,
       "gh": 1,
       "name": "blooper1"
+    },
+    {
+      "gx": 5,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "buzzy_walk0"
+    },
+    {
+      "gx": 6,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "buzzy_walk1"
+    },
+    {
+      "gx": 7,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "buzzy_shell0"
+    },
+    {
+      "gx": 0,
+      "gy": 9,
+      "gw": 1,
+      "gh": 1,
+      "name": "buzzy_shell1"
     }
   ],
   "image": {

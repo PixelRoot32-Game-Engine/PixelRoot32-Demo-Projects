@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -60,6 +60,10 @@
 //             once from below the screen (the fourth waits for a free slot)
 //   water    1-2 room with swim mode on: gray Cheep at (61,8), red swimmer at
 //             (61,5) and a Blooper at (63,9); the hero paddles every 70 frames
+//   buzzy    Hard Mode 1-1 (Goombas load as Buzzy Beetles): run/jump right
+//             into the first Buzzy to turn it into a shell
+//   hardmode Hard Mode 1-2 underground at col 149: the narrow 32 px lift at
+//             col 154 and two Buzzy Beetles the hero hops over (stomps one)
 
 #ifdef PLATFORM_BENCH
 
@@ -163,6 +167,18 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "leaping") {
         return;  // leaping red Cheep-cheeps arc on their own
     }
+    if (scenario == "buzzy") {
+        // Hard Mode 1-1: run right and pulse jumps to reach the Buzzies.
+        in.right = true;
+        in.run = true;
+        in.jump = (frame % 48) < 12;
+        return;
+    }
+    if (scenario == "hardmode") {
+        // Jump over the two Buzzy Beetles walking in from the right ground.
+        in.jump = (frame >= 12 && frame < 24) || (frame >= 34 && frame < 46);
+        return;
+    }
     if (scenario == "water") {
         // Swimming foes (gray/red Cheep-cheeps, Blooper) move on their own;
         // the hero paddles every 70 frames and backs off left for the first
@@ -253,6 +269,8 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "underwater") return 200;
     if (scenario == "leaping") return 220;
     if (scenario == "water") return 70;
+    if (scenario == "buzzy") return 200;
+    if (scenario == "hardmode") return 120;
     return 900;
 }
 
@@ -505,6 +523,22 @@ int main(int argc, char* argv[]) {
             superpixelroot::rules::EnemyType::CheepRed, 24, 0);
         superPixelrootScene.debugAddEnemy(
             superpixelroot::rules::EnemyType::CheepRed, 25, 0);
+    } else if (scenario == "buzzy") {
+        // Hard Mode 1-1: every Goomba entry loads as a Buzzy Beetle; the hero
+        // runs right and stomps the first one into its shell.
+        superPixelrootScene.debugSetHardMode(true);
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+    } else if (scenario == "hardmode") {
+        // Hard Mode 1-2 underground room: the lift at col 154 is narrowed to
+        // 32 px, the hero jumps over two Buzzy Beetles on the col 145 ground.
+        superPixelrootScene.debugSetHardMode(true);
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(149.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::Buzzy, 151, 13);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::Buzzy, 152, 13);
     } else if (scenario == "water") {
         // 1-2 underground room with swim mode on: gray and red swimming
         // Cheep-cheeps plus a Blooper in the open water around the hero.

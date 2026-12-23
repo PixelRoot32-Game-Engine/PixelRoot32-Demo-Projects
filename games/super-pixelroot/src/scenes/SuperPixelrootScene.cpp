@@ -606,7 +606,8 @@ void SuperPixelrootScene::debugAddEnemy(rules::EnemyType type, int tx, int ty) {
     const bool smallFoe = (type == rules::EnemyType::Goomba ||
                            type == rules::EnemyType::CheepRed ||
                            type == rules::EnemyType::CheepGray ||
-                           type == rules::EnemyType::Blooper);
+                           type == rules::EnemyType::Blooper ||
+                           type == rules::EnemyType::Buzzy);
     e.h = smallFoe ? 14 : 24;
     e.x = static_cast<float>(tx) * 16.0f + 1.0f;
     e.y = static_cast<float>(ty) * 16.0f - static_cast<float>(e.h);
@@ -1334,6 +1335,20 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
             const uint8_t frame = static_cast<uint8_t>((e.animTicks / 8) % 2);
             renderer.drawSprite(kEnemies[base + frame], rnd(e.x - 1.0f),
                                 rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
+        } else if (e.type == rules::EnemyType::Buzzy) {
+            if (e.state == rules::EnemyState::Walk) {
+                const Sprite4bpp* spr =
+                    &kEnemies[kBuzzyWalk0 + (e.animTicks / 8) % 2];
+                renderer.drawSprite(*spr, rnd(e.x - 1.0f),
+                                    rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
+            } else {
+                const uint8_t frame = (e.state == rules::EnemyState::ShellMoving)
+                    ? static_cast<uint8_t>((e.animTicks / 2) % 2)
+                    : 0;
+                renderer.drawSprite(kEnemies[kBuzzyShell0 + frame],
+                                    rnd(e.x - 1.0f),
+                                    rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
+            }
         } else {
             const bool red = (e.type == rules::EnemyType::RedKoopa);
             if (e.state == rules::EnemyState::Walk) {
