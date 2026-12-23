@@ -71,6 +71,9 @@
 //   bulletbill  1-1 start: an idle hero at col 2 while a Turtle Cannon at
 //             (14,12) fires Bullet Bills left at 1.5 px/tick (first one
 //             before it reaches him; a second launches 80 ticks later)
+//   vine      1-1 start: a vine block at (8,11) is bumped, grows a beanstalk
+//             to the top, carried up to Coin Heaven, collects coins and
+//             falls off the cloud gap back to the vine block
 
 #ifdef PLATFORM_BENCH
 
@@ -196,6 +199,19 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "bulletbill") {
         return;  // the cannon fires on its own while the hero stands nearby
     }
+    if (scenario == "vine") {
+        // Walk under the vine block at col 8, bump it, step left, jump onto
+        // the block top and hold Up to climb as the beanstalk grows; once in
+        // Coin Heaven walk right over the coins and off the cloud gap.
+        if (frame < 69) in.right = true;
+        if (frame >= 100 && frame < 108) in.jump = true;
+        if (frame >= 130 && frame < 155) in.left = true;
+        if (frame >= 185 && frame < 260) in.jump = true;
+        if (frame >= 190 && frame < 202) in.right = true;
+        if (frame >= 270 && frame < 600) in.up = true;
+        if (frame >= 620) in.right = true;
+        return;
+    }
     if (scenario == "water") {
         // Swimming foes (gray/red Cheep-cheeps, Blooper) move on their own;
         // the hero paddles every 70 frames and backs off left for the first
@@ -291,6 +307,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "hammerbro") return 100;
     if (scenario == "lakitu") return 280;
     if (scenario == "bulletbill") return 110;
+    if (scenario == "vine") return 820;
     return 900;
 }
 
@@ -583,6 +600,13 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugAddCannon(14, 12, 1);
+    } else if (scenario == "vine") {
+        // 1-1 start: a vine block at col 8, row 11 is reachable from the
+        // ground; the hero bumps it, climbs the grown beanstalk to Coin
+        // Heaven, collects coins and drops off the cloud gap back to the room.
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugAddVineBlock(8, 11);
     } else if (scenario == "water") {
         // 1-2 underground room with swim mode on: gray and red swimming
         // Cheep-cheeps plus a Blooper in the open water around the hero.

@@ -85,11 +85,13 @@ struct PlayerState {
     uint16_t starTicks = 0;
     /// SMB1 JumpSwimTimer: ticks until a new stroke can start while rising.
     uint8_t swimTimer = 0;
+    /// On a climbable vine/beanstalk: Up/Down climb, A jumps off.
+    bool climbing = false;
 };
 
 enum class BlockKind : uint8_t {
     QuestionCoin, QuestionPower, Brick, TenCoinBrick, HiddenOneUp, StarBrick,
-    PowerBrick, OneUpBrick
+    PowerBrick, OneUpBrick, VineBrick
 };
 enum class BlockState : uint8_t { Active, Used, Broken };
 
@@ -389,6 +391,19 @@ struct Cannon {
     uint8_t timer = 0;          ///< ticks until the next fire attempt (0 = now)
 };
 
+/// SMB1 beanstalk/vine grown from a vine block: the stem starts at the top of
+/// the block (`baseY = blockTy * 16`) and grows upward (`height` px) to
+/// `targetHeight` (one tile above the room top).
+struct Vine {
+    bool active = false;
+    uint8_t tx = 0;
+    uint8_t blockTy = 0;
+    float baseY = 0.0f;         ///< top of the vine block (pixel row)
+    float height = 0.0f;        ///< SMB1 VineHeight (grown pixels)
+    float targetHeight = 0.0f;  ///< grown height needed to clear the room top
+    float topY() const { return baseY - height; }
+};
+
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
@@ -409,6 +424,7 @@ public:
     static constexpr int kMaxCurrents = 5;  ///< SMB1 whirlpool slots
     static constexpr int kMaxCorals = 8;
     static constexpr int kMaxCannons = 6;   ///< SMB1 Cannon_Offset cycles 0..5
+    static constexpr int kMaxVines = 4;
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -604,6 +620,22 @@ public:
     /// Off-screen erase margin beyond the camera edges (SMB1 OffscreenBoundsCheck).
     static constexpr float kBulletBillOffscreen = 16.0f;
 
+    // --- SMB1 beanstalk/vine and Coin Heaven (T15) --------------------------
+    /// VineObjectHandler grows 1 px on frames where FrameCounter bit 1 is set
+    /// (2 of every 4 frames, ~0.5 px/tick) until it clears the room top.
+    static constexpr float kVineGrowSpeed = 1.0f;
+    /// Vine top target: one tile above the room top (the hero climbs off the
+    /// top edge into Coin Heaven, SMB1 Vine_AutoClimb / VineEntr).
+    static constexpr float kVineAboveTop = 16.0f;
+    /// Climb_Y_SpeedData $FF/$01: 1 px/tick up or down.
+    static constexpr float kClimbSpeed = 1.0f;
+    /// SMB1 HandleClimbing keeps the hero within the vine's centre column
+    /// (collision nibble 6..9 of a 16 px tile).
+    static constexpr float kVineCenterTolerance = 6.0f;
+    /// Falling below the Coin Heaven cloud floor returns to the main room
+    /// (SMB1 CloudExit); normal rooms still treat the fall as a pit.
+    static constexpr float kCoinHeavenExitY = 256.0f;
+
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
     LevelId level = LevelId::World11;
@@ -649,6 +681,9 @@ public:
 
     Cannon cannons[kMaxCannons];
     int cannonCount = 0;
+
+    Vine vines[kMaxVines];
+    int vineCount = 0;
 
     Firework fireworks[kMaxFireworks];
 
@@ -703,9 +738,11 @@ public:
     void endTick();
 
     /// True while the adapter should move the engine KinematicActor this tick.
-    /// False while a jumping board animates: the rules move the hero directly
-    /// (SMB1 JumpspringHandler suspends player physics during the cycle).
-    bool isEngineDriven() const { return phase == Phase::Playing && !springAnimating_; }
+    /// False while a jumping board animates (rules move the hero directly)
+    /// or while the hero climbs a vine (SMB1 climbing state, rules move him).
+    bool isEngineDriven() const {
+        return phase == Phase::Playing && !springAnimating_ && !player.climbing;
+    }
 
     // --- Level queries ----------------------------------------------------
     const LevelDef& def() const { return levelDef(level); }
@@ -783,6 +820,11 @@ public:
     /// True when a Turtle Cannon stack covers tile (tx, ty).
     bool isCannonSolid(int tx, int ty) const;
 
+    /// True while the active room is the level's Coin Heaven sub-room.
+    bool inCoinHeaven() const {
+        const int ch = def().coinHeavenRoom;
+        return ch >= 0 && room == static_cast<uint8_t>(ch);
+    }
     /// Host-test / tool helpers -----------------------------------------
     void teleportPlayerFeet(float x, float feetY);
     /// Resets the game and starts directly in the bonus room (tools/tests).
@@ -839,10 +881,21 @@ private:
     // Main-room state preserved while inside a sub-room.
     Block savedBlocks_[kMaxBlocks];
     Enemy savedEnemies_[kMaxEnemies];
+    Vine savedVines_[kMaxVines];
     int savedBlockCount_ = 0;
     int savedEnemyCount_ = 0;
+    int savedVineCount_ = 0;
     float savedCameraX_ = 0.0f;
     uint8_t savedRoom_ = 0;
+    /// Coin Heaven extra coin table loaded once per life.
+    bool extraCoinsLoaded_ = false;
+    /// Index in vines[] while climbing (-1 = not on a vine).
+    int8_t climbVine_ = -1;
+    /// Return target recorded when a vine warp fires (the main room and the
+    /// vine block tile the hero lands on after Coin Heaven).
+    uint8_t vineReturnRoom_ = 0;
+    uint8_t vineReturnTx_ = 0;
+    uint8_t vineReturnBlockTy_ = 0;
 
     // --- Setup ------------------------------------------------------------
     void startLevel(LevelId id, bool keepPlayerPower);
@@ -913,6 +966,12 @@ private:
     void stepSpinyEgg(Enemy& e);
     void stepCannons();
     void spawnBulletBill(const Cannon& cannon);
+    void stepVines();
+    void spawnVine(int tx, int ty);
+    int findClimbVine() const;
+    void stepClimb(const InputState& in, bool jumpPressed);
+    void loadExtraCoins();
+    void exitCoinHeaven();
     bool hasFloorUnder(const Enemy& e) const;
     bool playerOverPipe(const Enemy& e) const;
     void stepItems();

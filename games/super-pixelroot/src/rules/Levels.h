@@ -38,6 +38,7 @@ struct RoomDef {
 enum class WarpTrigger : uint8_t {
     DownOnPipe = 0,       ///< stand on the top of a 2-tile vertical pipe and press Down
     RightIntoMouth = 1,   ///< walk right into a horizontal pipe mouth rect
+    VineTop = 2,          ///< climb a beanstalk above the top of the room
 };
 
 enum class WarpArrival : uint8_t {
@@ -72,6 +73,10 @@ struct LevelDef {
     int enemyCount;
     const level_data::CoinDef* coins;
     int coinCount;
+    /// Coin Heaven sub-room coins (loaded only when that room is entered so
+    /// the main-level coin tables stay unchanged).
+    const level_data::CoinDef* extraCoins;
+    int extraCoinCount;
     const level_data::PlatformDef* platforms;
     int platformCount;
     const level_data::TrampolineDef* trampolines;  ///< SMB1 jumping boards
@@ -101,6 +106,8 @@ struct LevelDef {
     /// SMB1 halfway page (checkpoint) tile column in the main room; -1 = none.
     /// Computed from half the level length, as the NES HalfwayPage table does.
     int checkpointX;
+    /// SMB1 Coin Heaven sub-room reached by climbing a beanstalk; -1 = none.
+    int coinHeavenRoom;
     /// SMB1 world number 1..8: picks the fake Bowser identity (1-7), the real
     /// Bowser (8), and which attacks are used (hammers in 6-8; flames in 1-5
     /// and 8).

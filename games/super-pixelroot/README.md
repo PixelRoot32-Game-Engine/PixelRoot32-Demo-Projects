@@ -240,8 +240,35 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   shells and block bumps, and are erased past the off-screen bounds. Scene:
   `drawEnemies` draws `kBulletBill`; `drawCannons` draws the flat
   charcoal/gray stack; `debugAddCannon` places one in bench/tools.
+- Beanstalk/vine block, climbing and Coin Heaven (S9): `BlockKind::VineBrick`
+  (generator kind code `kBlockVine = 7`; no authored level blocks yet) is
+  hit from below and turns into a used block that grows a `Vine` from its
+  top (`spawnVine`, up to 4): `VineObjectHandler` grows 1 px on frames where
+  `FrameCounter` bit 1 is set (2 of every 4 ticks) until `baseY +
+  kVineAboveTop` (one tile above the screen top). The hero grabs a grown
+  vine with Up/Down when his centre is within 6 px of the vine column and
+  his body overlaps the stem above the block; while `PlayerState::climbing`
+  the rules move him directly (engine actor skipped like the jumping board):
+  Up/Down climb 1 px/tick, horizontal position snaps to the vine centre,
+  Down at the base dismounts onto the block, A jumps off, and the top clamps
+  at the grown tip. Climbing off the top edge (`feet <= 0`) triggers a
+  `WarpTrigger::VineTop` warp: 1-1 room 2 and 1-2 room 4 are built-in 15x15
+  Athletic Coin Heaven sub-rooms (cloud floor row 12 cols 0..10, raised
+  cloud row 9 cols 5..8, exit gap cols 11..14) with 10 coins from
+  `LevelDef::extraCoins` loaded only when entered (main-level coin tables
+  unchanged), dropping the hero in at column 2. Falling below the room
+  (`y > 256`, SMB1 CloudExit) returns to the main room on top of the used
+  vine block with the saved vine state restored; normal rooms still die in
+  pits. Scene: `drawProceduralRoom` draws the flat white cloud platforms and
+  spinning coin sprites for rooms without an exported tilemap,
+  `buildProceduralRoomBodies` gives their solid cells static bodies,
+  `drawVines` draws the green stem/leaves, active `VineBrick` blocks draw
+  flat maroon/crimson brick art, `drawPlayer` uses the climb frames while
+  climbing; `debugAddVineBlock(tx, ty)` stages a block for bench.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
-  /underwater rooms/cannons yet; they are covered by host tests
+  /underwater rooms/cannons/vine blocks yet (the Coin Heaven sub-rooms and
+  their `VineTop` warps exist in both levels, but no authored block triggers
+  them); they are covered by host tests
   (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
   `test_trampoline_bounce_and_high_bounce`,
@@ -264,10 +291,12 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_lakitu_follows_drops_eggs_and_respawns`,
   `test_spiny_egg_hatches_and_spiny_rules`,
   `test_cannon_fires_bullet_bill_and_breaks_off_near_hero`,
-  `test_bullet_bill_fireball_immunity_stomp_and_despawn`)
+  `test_bullet_bill_fireball_immunity_stomp_and_despawn`,
+  `test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven`,
+  `test_vine_edge_cases_and_world12_coin_heaven`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
   `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` /
-  `bulletbill` bench scenarios.
+  `bulletbill` / `vine` bench scenarios.
 
 ## Build, run, test
 
@@ -292,13 +321,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (78 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (80 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -327,8 +356,17 @@ Bullet Bill / Turtle Cannon (first-tick fire cadence 80 ticks / Hard Mode
 px/tick flight without gravity, the hero next to or on top of the cannon
 suppressing the shot with the timer still resetting, opposite-side fire,
 fireball spent with Bump while the bill lives, stomp tumble, Starman kill,
-off-screen erase, flagpole freeze and water-area skip)) and
-`test_smoke` (fixed-step and level data).
+off-screen erase, flagpole freeze and water-area skip), and Beanstalk/vine
+block + Coin Heaven (block bump turns it into a used block and spawns a vine
+from its top, growth 1 px on FrameCounter bit-1 frames = 4 px per 8 ticks
+and clamps at one tile above the top, used block does not spawn a second
+vine, Up/Down grabs only a grown vine while centred on its column, 1 px/tick
+climb up/down, dismount at the base, A jumps off, feet <= 0 warps to the
+15x15 Athletic Coin Heaven drop-in at col 2 with 10 extra coins loaded for
+1-1 room 2 and 1-2 room 4 while base tables stay 19/34, coin overlap
+awards a coin and score, falling past y=256 returns to the main room on top
+of the used vine block with the vine restored, and normal-room pit death is
+unchanged)) and `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -592,7 +630,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 78/78 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 80/80 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -668,10 +706,22 @@ Verified:
   fireball spent with Bump while the bill lives, stomp -> Squashed straight
   down -> Dead without horizontal drift and the hero bounces, Starman kills,
   off-screen bill erased, flagpole freezes the timer and bill position, and
-  underwater skips cannons).
+  underwater skips cannons; Beanstalk/vine block + Coin Heaven: bump at
+  (10,11) marks the block Used, spawns a vine at base y=176 targeting 192 px,
+  grows 4 px in 8 ticks, a second bump does not add a vine, full growth
+  clamps at top y=-16, pressing Up away from a vine does nothing, standing on
+  the block centred on the vine and pressing Up grabs and climbs 1 px/tick
+  with x snapped, Down moves back 1 px/tick and A jumps off; climbing off the
+  top (`feet <= 0`) warps to 1-1 room 2 (Athletic sub-room, drop at column 2)
+  and loads 10 extra coins so coinCount is 29, overlapping a room-2 coin
+  awards it, falling past y=256 exits to room 0 on top of the used vine block
+  (base top 176) with the vine restored; a zero-height vine cannot be
+  grabbed, Down to the base dismounts onto the block, normal-room pit death
+  still triggers, and 1-2 room 1 enters room 4 with 44 coins total and exits
+  back onto its vine block).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

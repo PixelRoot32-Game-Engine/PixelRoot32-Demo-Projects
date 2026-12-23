@@ -75,6 +75,9 @@ void World::buildBlocks(uint8_t roomIndex) {
             case level_data::kBlockOneUpBrick:
                 b.kind = BlockKind::OneUpBrick;
                 break;
+            case level_data::kBlockVine:
+                b.kind = BlockKind::VineBrick;
+                break;
             default:
                 b.kind = BlockKind::QuestionCoin;
                 break;
@@ -159,6 +162,7 @@ void World::buildEnemies(uint8_t roomIndex) {
 
 void World::initCoins() {
     coinCount = 0;
+    extraCoinsLoaded_ = false;
     const LevelDef& d = def();
     for (int i = 0; i < d.coinCount && coinCount < kMaxCoins; ++i) {
         Coin c;
@@ -204,6 +208,8 @@ void World::initPlatforms() {
 }
 
 void World::loadRoomObjects(uint8_t roomIndex) {
+    vineCount = 0;
+    climbVine_ = -1;
     buildBlocks(roomIndex);
     buildEnemies(roomIndex);
     buildRoomHazards(roomIndex);
@@ -459,6 +465,8 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
 
     savedBlockCount_ = 0;
     savedEnemyCount_ = 0;
+    savedVineCount_ = 0;
+    climbVine_ = -1;
     savedRoom_ = room;
     savedCameraX_ = 0.0f;
 
@@ -606,23 +614,33 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
         for (int i = 0; i < blockCount && i < kMaxBlocks; ++i) savedBlocks_[i] = blocks[i];
         savedEnemyCount_ = enemyCount;
         for (int i = 0; i < enemyCount && i < kMaxEnemies; ++i) savedEnemies_[i] = enemies[i];
+        savedVineCount_ = vineCount;
+        for (int i = 0; i < vineCount && i < kMaxVines; ++i) savedVines_[i] = vines[i];
         savedCameraX_ = cameraX;
         blockCount = 0;
         enemyCount = 0;
+        vineCount = 0;
     } else if (fromSub) {
         blockCount = savedBlockCount_;
         for (int i = 0; i < blockCount && i < kMaxBlocks; ++i) blocks[i] = savedBlocks_[i];
         enemyCount = savedEnemyCount_;
         for (int i = 0; i < enemyCount && i < kMaxEnemies; ++i) enemies[i] = savedEnemies_[i];
+        vineCount = savedVineCount_;
+        for (int i = 0; i < vineCount && i < kMaxVines; ++i) vines[i] = savedVines_[i];
     } else {
         blockCount = 0;
         enemyCount = 0;
+        vineCount = 0;
     }
 
     room = targetRoom;
     baseSolid_ = target.solid;
     mapW_ = target.width;
     mapH_ = target.height;
+    if (d.extraCoins != nullptr && d.coinHeavenRoom >= 0 &&
+        room == static_cast<uint8_t>(d.coinHeavenRoom)) {
+        loadExtraCoins();
+    }
     // Every room loads its own block/enemy tables; sub-rooms (bonus / coin
     // rooms) get theirs fresh while the main room's state stays saved.
     if (!fromSub) {
@@ -666,6 +684,8 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     player.facingRight = true;
     player.visible = true;
     player.swimTimer = 0;
+    player.climbing = false;
+    climbVine_ = -1;
     phase = Phase::Playing;
     phaseTimer = 0;
     flagGrabbed_ = false;
@@ -1011,6 +1031,21 @@ void World::bumpBlockAt(int tx, int ty) {
                 emitSfx(Sfx::Bump);
             }
             break;
+
+        case BlockKind::VineBrick:
+            // Item brick with a beanstalk: the first hit grows the vine from
+            // the block top and turns the block into a used block.
+            if (b.state == BlockState::Active) {
+                b.state = BlockState::Used;
+                b.bumpTimer = 8;
+                spawnVine(tx, ty);
+                emitSfx(Sfx::PowerupAppear);
+                bumpEnemiesOnBlock(tx, ty);
+            } else {
+                b.bumpTimer = 4;
+                emitSfx(Sfx::Bump);
+            }
+            break;
     }
 }
 
@@ -1101,6 +1136,23 @@ void World::beginTick(const InputState& input) {
         player.vy = 0.0f;
         player.onGround = false;
         return;
+    }
+
+    if (player.climbing) {
+        stepClimb(in, jumpPressed);
+        return;
+    }
+    // SMB1 HandleClimbing: Up or Down while overlapping a grown vine grabs
+    // it (the rules then move the hero directly, like the jumping board).
+    if (in.up || in.down) {
+        const int vi = findClimbVine();
+        if (vi >= 0) {
+            player.climbing = true;
+            climbVine_ = static_cast<int8_t>(vi);
+            player.onGround = false;
+            stepClimb(in, jumpPressed);
+            return;
+        }
     }
 
     const bool swim = underwater();
@@ -1971,6 +2023,143 @@ void World::spawnBulletBill(const Cannon& cannon) {
     emitSfx(Sfx::Firework);
 }
 
+void World::loadExtraCoins() {
+    if (extraCoinsLoaded_) return;
+    extraCoinsLoaded_ = true;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.extraCoinCount && coinCount < kMaxCoins; ++i) {
+        Coin c;
+        c.room = d.extraCoins[i].room;
+        c.tx = d.extraCoins[i].x;
+        c.ty = d.extraCoins[i].y;
+        c.collected = false;
+        coins[coinCount++] = c;
+    }
+}
+
+void World::spawnVine(int tx, int ty) {
+    int slot = -1;
+    for (int i = 0; i < vineCount; ++i) {
+        if (!vines[i].active) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (vineCount >= kMaxVines) return;
+        slot = vineCount++;
+    }
+    Vine& v = vines[slot];
+    v = Vine{};
+    v.active = true;
+    v.tx = static_cast<uint8_t>(tx);
+    v.blockTy = static_cast<uint8_t>(ty);
+    v.baseY = static_cast<float>(ty) * 16.0f;
+    v.height = 0.0f;
+    v.targetHeight = v.baseY + kVineAboveTop;
+}
+
+void World::stepVines() {
+    for (int i = 0; i < vineCount; ++i) {
+        Vine& v = vines[i];
+        if (!v.active || v.height >= v.targetHeight) continue;
+        // SMB1 VineObjectHandler: 1 px on frames where FrameCounter bit 1 is
+        // set (two frames out of every four).
+        if ((frameCounter_ & 0x02u) == 0) continue;
+        v.height += kVineGrowSpeed;
+        if (v.height > v.targetHeight) v.height = v.targetHeight;
+    }
+}
+
+int World::findClimbVine() const {
+    const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
+    const float feet = player.y + static_cast<float>(player.height);
+    for (int i = 0; i < vineCount; ++i) {
+        const Vine& v = vines[i];
+        if (!v.active || v.height <= 0.0f) continue;
+        const float cx = static_cast<float>(v.tx) * 16.0f + 8.0f;
+        if (std::fabs(pcx - cx) > kVineCenterTolerance) continue;
+        // The hero's body must overlap the grown stem above the block top.
+        if (player.y + 0.01f >= v.baseY) continue;
+        if (feet <= v.topY()) continue;
+        return i;
+    }
+    return -1;
+}
+
+void World::stepClimb(const InputState& in, bool jumpPressed) {
+    if (climbVine_ < 0 || climbVine_ >= vineCount) {
+        player.climbing = false;
+        climbVine_ = -1;
+        return;
+    }
+    Vine& v = vines[climbVine_];
+    if (!v.active) {
+        player.climbing = false;
+        climbVine_ = -1;
+        return;
+    }
+    // SMB1 ClimbingSub: no horizontal speed, the hero stays centred on the
+    // vine column (ClimbXPosAdder).
+    const float cx = static_cast<float>(v.tx) * 16.0f + 8.0f;
+    player.x = cx - static_cast<float>(player.width) * 0.5f;
+    player.vx = 0.0f;
+    player.vy = 0.0f;
+    player.onGround = false;
+    player.crouching = false;
+    player.skidding = false;
+    if (jumpPressed) {
+        // Jumping off the vine returns to normal motion.
+        player.climbing = false;
+        climbVine_ = -1;
+        player.vy = -kJumpSpeed;
+        return;
+    }
+    if (in.up && !in.down) {
+        player.y -= kClimbSpeed;
+    } else if (in.down && !in.up) {
+        player.y += kClimbSpeed;
+    }
+    const float baseY = v.baseY;
+    const float topY = v.topY();
+    const float feet = player.y + static_cast<float>(player.height);
+    if (feet > baseY) {
+        player.y = baseY - static_cast<float>(player.height);
+        if (in.down) {
+            // Climbed back down onto the block/ground.
+            player.climbing = false;
+            climbVine_ = -1;
+            player.onGround = true;
+        }
+    } else if (feet < topY) {
+        player.y = topY - static_cast<float>(player.height);
+    }
+}
+
+void World::exitCoinHeaven() {
+    const uint8_t target = vineReturnRoom_;
+    const uint8_t tx = vineReturnTx_;
+    const uint8_t ty = vineReturnBlockTy_;
+    enterRoom(target, WarpArrival::DropFromTop, tx, 0);
+    // SMB1 CloudExit puts the hero back at the beanstalk: stand him on top of
+    // the used vine block and keep the main-room camera view.
+    player.x = static_cast<float>(tx) * 16.0f + 8.0f -
+               static_cast<float>(player.width) * 0.5f;
+    player.y = static_cast<float>(ty) * 16.0f -
+               static_cast<float>(player.height);
+    player.vx = 0.0f;
+    player.vy = 0.0f;
+    player.onGround = true;
+    player.climbing = false;
+    climbVine_ = -1;
+    float targetCam = player.x + static_cast<float>(player.width) * 0.5f -
+                      static_cast<float>(kCameraAnchor);
+    const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
+    if (targetCam < 0.0f) targetCam = 0.0f;
+    if (targetCam > maxCam) targetCam = maxCam;
+    cameraX = targetCam;
+}
+
 void World::spawnFireball() {
     int activeCount = 0;
     for (const auto& f : fireballs) {
@@ -2204,6 +2393,8 @@ void World::die() {
     player.vy = 0.0f;
     player.crouching = false;
     player.skidding = false;
+    player.climbing = false;
+    climbVine_ = -1;
     player.visible = true;
     emitSfx(Sfx::Death);
     musicCue = MusicCue::Death;
@@ -2460,6 +2651,19 @@ void World::handleWarps() {
     for (int i = 0; i < d.warpCount; ++i) {
         const WarpDef& w = d.warps[i];
         if (w.fromRoom != room) continue;
+        if (w.trigger == WarpTrigger::VineTop) {
+            if (!player.climbing) continue;
+            if (climbVine_ < 0 || climbVine_ >= vineCount) continue;
+            const float feet = player.y + static_cast<float>(player.height);
+            if (feet > 0.0f) continue;  // must climb off the top of the screen
+            const Vine& v = vines[climbVine_];
+            if (!v.active) continue;
+            vineReturnRoom_ = room;
+            vineReturnTx_ = v.tx;
+            vineReturnBlockTy_ = v.blockTy;
+            applyWarp(w);
+            return;
+        }
         if (w.trigger == WarpTrigger::DownOnPipe) {
             if (!input_.down || !player.onGround) continue;
             const float feet = player.y + static_cast<float>(player.height);
@@ -3247,6 +3451,7 @@ void World::endTick() {
     stepTimers();
     if (phase != Phase::Playing) return;
 
+    stepVines();
     stepTrampolines();
     stepFireBars();
     if (phase != Phase::Playing) return;
@@ -3291,6 +3496,13 @@ void World::endTick() {
     }
 
     if (!engineMovedPlayer_) applyPlatformCarry();
+
+    // SMB1 CloudExit: falling below the Coin Heaven cloud floor returns to
+    // the main room on top of the vine block.
+    if (inCoinHeaven() && player.y > kCoinHeavenExitY) {
+        exitCoinHeaven();
+        return;
+    }
 
     if (player.y > 256.0f || touchesLava()) {
         die();

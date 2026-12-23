@@ -75,6 +75,9 @@ public:
     void debugSetHardMode(bool on) { world.debugSetHardMode(on); }
     void debugAddCurrent(int tx, int widthTiles);
     void debugAddCoral(int tx, int ty, int wTiles, int hTiles);
+    /// Tool hook: turn tile (tx, ty) into an active vine block (adds one when
+    /// the cell is empty) and rebuild bodies; drawn flat by the scene.
+    void debugAddVineBlock(int tx, int ty);
     /// Tool hook: place a Turtle Cannon whose top (barrel) row is ty with a
     /// stack `heightTiles` tall and build its solid body.
     void debugAddCannon(int tx, int ty, int heightTiles);
@@ -185,6 +188,7 @@ private:
     void buildBridgeBodies();
     void buildCoralBodies();
     void buildCannonBodies();
+    void buildProceduralRoomBodies();
     void applyMusicCue(rules::MusicCue cue);
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
@@ -202,6 +206,8 @@ private:
     void drawBridge(pr32::graphics::Renderer& renderer);
     void drawCoral(pr32::graphics::Renderer& renderer);
     void drawCannons(pr32::graphics::Renderer& renderer);
+    void drawVines(pr32::graphics::Renderer& renderer);
+    void drawProceduralRoom(pr32::graphics::Renderer& renderer);
     void drawCurrents(pr32::graphics::Renderer& renderer);
     void drawAxe(pr32::graphics::Renderer& renderer);
     void drawBoss(pr32::graphics::Renderer& renderer);

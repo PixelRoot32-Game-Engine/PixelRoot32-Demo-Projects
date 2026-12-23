@@ -10,7 +10,7 @@ inline constexpr int kTileSize = 16;
 enum BlockKind : uint8_t { kBlockQuestionCoin = 0, kBlockQuestionPower = 1,
                             kBlockBrick = 2, kBlockTenCoins = 3,
                             kBlockStarBrick = 4, kBlockPowerBrick = 5,
-                            kBlockOneUpBrick = 6 };
+                            kBlockOneUpBrick = 6, kBlockVine = 7 };
 struct BlockDef { uint8_t room; uint8_t x; uint8_t y; uint8_t kind; };
 struct CellDef { uint8_t room; uint8_t x; uint8_t y; };
 struct EnemyDef { uint8_t room; uint8_t x; uint8_t y; uint8_t type; uint8_t group; };

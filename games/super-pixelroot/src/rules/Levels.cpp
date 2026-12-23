@@ -10,9 +10,42 @@ namespace ld = level_data;
 
 namespace {
 
+// SMB1 Coin Heaven: a 15x15 (one-screen) sky sub-room reached by climbing a
+// beanstalk above the main room. Only the cloud floor (row 12, cols 0..10), a
+// raised cloud (row 9, cols 5..8) and the exit gap (cols 11..14) are solid;
+// the scene draws the cloud platforms and the coins (no exported tilemap).
+const uint8_t kCoinHeavenSolid[15 * 15] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+
+const level_data::CoinDef kHeavenCoins11[] = {
+    {2, 2, 11}, {2, 3, 11}, {2, 4, 11}, {2, 5, 11}, {2, 6, 11},
+    {2, 7, 11}, {2, 8, 11}, {2, 5, 8}, {2, 6, 8}, {2, 7, 8},
+};
+
+const level_data::CoinDef kHeavenCoins12[] = {
+    {4, 2, 11}, {4, 3, 11}, {4, 4, 11}, {4, 5, 11}, {4, 6, 11},
+    {4, 7, 11}, {4, 8, 11}, {4, 5, 8}, {4, 6, 8}, {4, 7, 8},
+};
+
 const RoomDef kRooms11[] = {
     {RoomTheme::Overworld, 211, 15, ld::level_1_1::kRoomSolid0, false},
     {RoomTheme::Underground, 16, 15, ld::level_1_1::kRoomSolid1, true},
+    {RoomTheme::Athletic, 15, 15, kCoinHeavenSolid, true},
 };
 
 const WarpDef kWarps11[] = {
@@ -22,16 +55,19 @@ const WarpDef kWarps11[] = {
     // Bonus room exit mouth at col 13, rows 11..12: walk right -> emerge on
     // the overworld return pipe (cols 163..164, top row 11).
     {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding, 164, 11},
+    // Beanstalk top in the overworld -> Coin Heaven sub-room (drop in col 2).
+    {0, WarpTrigger::VineTop, 0, 0, 0, 2, WarpArrival::DropFromTop, 2, 0},
 };
 
 const LevelDef kLevel11 = {
     "1-1",
-    kRooms11, 2,
+    kRooms11, 3,
     0, 2, 13,
     ld::level_1_1::kBlocks, ld::level_1_1::kBlockCount,
     ld::level_1_1::kHiddenBlocks, ld::level_1_1::kHiddenBlocksCount,
     ld::level_1_1::kEnemies, ld::level_1_1::kEnemyCount,
     ld::level_1_1::kCoins, ld::level_1_1::kCoinCount,
+    kHeavenCoins11, 10,
     ld::level_1_1::kPlatforms, ld::level_1_1::kPlatformCount,
     ld::level_1_1::kTrampolines, ld::level_1_1::kTrampolineCount,
     ld::level_1_1::kLava, ld::level_1_1::kLavaCount,
@@ -41,9 +77,9 @@ const LevelDef kLevel11 = {
     ld::level_1_1::kCorals, ld::level_1_1::kCoralCount,
     ld::level_1_1::kCannons, ld::level_1_1::kCannonCount,
     ld::level_1_1::kTexts, ld::level_1_1::kTextCount,
-    kWarps11, 2,
+    kWarps11, 3,
     0, 198, 2, 12, 202, 8,
-    false, 80,
+    false, 80, 2,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
 };
 
@@ -57,6 +93,7 @@ const RoomDef kRooms12[] = {
     {RoomTheme::Underground, 192, 15, ld::level_1_2::kRoomSolid1, false},
     {RoomTheme::Underground, 16, 15, ld::level_1_2::kRoomSolid2, true},
     {RoomTheme::Overworld, 35, 15, ld::level_1_2::kRoomSolid3, false},
+    {RoomTheme::Athletic, 15, 15, kCoinHeavenSolid, true},
 };
 
 const WarpDef kWarps12[] = {
@@ -71,11 +108,13 @@ const WarpDef kWarps12[] = {
     // Underground: pipe D mouth (cols 166..168, rows 8..9) -> emerge on the
     // End room pipe D (cols 3..4, top row 11).
     {1, WarpTrigger::RightIntoMouth, 166, 8, 2, 3, WarpArrival::EmergeStanding, 4, 11},
+    // Beanstalk top in the underground -> Coin Heaven sub-room (drop in col 2).
+    {1, WarpTrigger::VineTop, 0, 0, 0, 4, WarpArrival::DropFromTop, 2, 0},
 };
 
 const LevelDef kLevel12 = {
     "1-2",
-    kRooms12, 4,
+    kRooms12, 5,
     // Start room spawn: open ground between the decorative castle (cols 0..4)
     // and pipe A (cols 10..12); col 2 is the castle doorway and is walled in.
     0, 6, 13,
@@ -83,6 +122,7 @@ const LevelDef kLevel12 = {
     ld::level_1_2::kHiddenBlocks, ld::level_1_2::kHiddenBlocksCount,
     ld::level_1_2::kEnemies, ld::level_1_2::kEnemyCount,
     ld::level_1_2::kCoins, ld::level_1_2::kCoinCount,
+    kHeavenCoins12, 10,
     ld::level_1_2::kPlatforms, ld::level_1_2::kPlatformCount,
     ld::level_1_2::kTrampolines, ld::level_1_2::kTrampolineCount,
     ld::level_1_2::kLava, ld::level_1_2::kLavaCount,
@@ -92,9 +132,9 @@ const LevelDef kLevel12 = {
     ld::level_1_2::kCorals, ld::level_1_2::kCoralCount,
     ld::level_1_2::kCannons, ld::level_1_2::kCannonCount,
     ld::level_1_2::kTexts, ld::level_1_2::kTextCount,
-    kWarps12, 4,
+    kWarps12, 5,
     3, 22, 2, 12, 26, 8,
-    true, 96,
+    true, 96, 4,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
 };
 

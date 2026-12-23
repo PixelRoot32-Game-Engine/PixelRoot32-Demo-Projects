@@ -3811,6 +3811,236 @@ void test_bullet_bill_fireball_immunity_stomp_and_despawn(void) {
     TEST_ASSERT_EQUAL_UINT8(0, uw.cannons[0].timer);
 }
 
+static Block& addVineBlockAt(World& w, int tx, int ty) {
+    Block& b = w.blocks[w.blockCount++];
+    b = Block{};
+    b.kind = BlockKind::VineBrick;
+    b.state = BlockState::Active;
+    b.tx = static_cast<uint8_t>(tx);
+    b.ty = static_cast<uint8_t>(ty);
+    return b;
+}
+
+void test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    Block& vb = addVineBlockAt(w, 10, 11);
+    w.bumpBlockAt(10, 11);
+    TEST_ASSERT_TRUE(vb.state == BlockState::Used);
+    TEST_ASSERT_EQUAL_INT(1, w.vineCount);
+    Vine& v = w.vines[0];
+    TEST_ASSERT_TRUE(v.active);
+    TEST_ASSERT_EQUAL_UINT8(10, v.tx);
+    TEST_ASSERT_EQUAL_UINT8(11, v.blockTy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f, v.baseY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        11.0f * 16.0f + World::kVineAboveTop, v.targetHeight);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, v.height);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::PowerupAppear));
+
+    // VineObjectHandler cadence: 1 px on frames where FrameCounter bit 1 is
+    // set, so 8 ticks grow 4 px.
+    for (int i = 0; i < 8; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.0f, v.height);
+
+    // A used vine block does not spawn a second vine.
+    w.bumpBlockAt(10, 11);
+    TEST_ASSERT_TRUE(vb.state == BlockState::Used);
+    TEST_ASSERT_EQUAL_INT(1, w.vineCount);
+
+    // Full growth clamps at one tile above the screen top.
+    v.height = v.targetHeight;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, v.targetHeight, v.height);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -World::kVineAboveTop, v.topY());
+
+    // Away from the vine pressing Up does not grab anything.
+    InputState up;
+    up.up = true;
+    w.debugStep(up);
+    TEST_ASSERT_FALSE(w.player.climbing);
+
+    // Stand on top of the used block centred on the vine and press Up: the
+    // hero grabs the stem and climbs 1 px/tick.
+    const float centerX = 10.0f * 16.0f + 8.0f -
+                          static_cast<float>(w.player.width) * 0.5f;
+    w.teleportPlayerFeet(centerX, 11.0f * 16.0f);
+    w.player.onGround = true;
+    const float startY = w.player.y;
+    w.debugStep(up);
+    TEST_ASSERT_TRUE(w.player.climbing);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, centerX, w.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - World::kClimbSpeed, w.player.y);
+    TEST_ASSERT_FALSE(w.player.onGround);
+    for (int i = 0; i < 5; ++i) w.debugStep(up);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, centerX, w.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - 6.0f * World::kClimbSpeed, w.player.y);
+
+    // Down climbs back 1 px/tick; A jumps off the vine.
+    InputState down;
+    down.down = true;
+    for (int i = 0; i < 2; ++i) w.debugStep(down);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - 4.0f, w.player.y);
+    InputState jump;
+    jump.jump = true;
+    w.debugStep(jump);
+    TEST_ASSERT_FALSE(w.player.climbing);
+    TEST_ASSERT_TRUE(w.player.vy < -1.0f);
+
+    // Climbing off the top of the beanstalk warps to the 1-1 Coin Heaven
+    // sub-room (room 2): 10 extra coins load and the hero drops in at col 2.
+    World hw;
+    hw.newGame();
+    hw.enemyCount = 0;
+    addVineBlockAt(hw, 10, 11);
+    hw.bumpBlockAt(10, 11);
+    hw.vines[0].height = hw.vines[0].targetHeight;
+    hw.teleportPlayerFeet(10.0f * 16.0f + 8.0f -
+                              static_cast<float>(hw.player.width) * 0.5f,
+                          11.0f * 16.0f);
+    hw.player.onGround = true;
+    InputState hup;
+    hup.up = true;
+    int guard = 0;
+    while (hw.room == 0 && guard++ < 500) hw.debugStep(hup);
+    TEST_ASSERT_TRUE(guard < 500);
+    TEST_ASSERT_EQUAL_UINT8(2, hw.room);
+    TEST_ASSERT_TRUE(hw.inCoinHeaven());
+    TEST_ASSERT_TRUE(hw.phase == Phase::Playing);
+    TEST_ASSERT_FALSE(hw.player.climbing);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 2.0f * 16.0f + 2.0f, hw.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -static_cast<float>(hw.player.height), hw.player.y);
+    TEST_ASSERT_EQUAL_INT(29, hw.coinCount);  // 19 base + 10 Coin Heaven
+    int heavenCoins = 0;
+    for (int i = 0; i < hw.coinCount; ++i) {
+        if (hw.coins[i].room == 2) ++heavenCoins;
+    }
+    TEST_ASSERT_EQUAL_INT(10, heavenCoins);
+
+    // A Coin Heaven floor coin is collected on overlap (the rules test drives
+    // position directly; the bench scenario shows the fall and walk).
+    InputState right;
+    right.right = true;
+    hw.player.x = 2.0f * 16.0f + 2.0f;
+    hw.player.y = 11.0f * 16.0f + 2.0f;
+    hw.player.onGround = true;
+    hw.debugStep(right);
+    bool gotFloorCoin = false;
+    for (int j = 0; j < hw.coinCount; ++j) {
+        if (hw.coins[j].room == 2 && hw.coins[j].tx == 2 &&
+            hw.coins[j].collected) {
+            gotFloorCoin = true;
+        }
+    }
+    TEST_ASSERT_TRUE(gotFloorCoin);
+    TEST_ASSERT_EQUAL_UINT16(1, hw.coinsCollected);
+
+    // Falling below the cloud floor (cols 11..14 gap) returns the hero to the
+    // main room on top of the used vine block.
+    hw.player.y = World::kCoinHeavenExitY + 1.0f;
+    hw.player.onGround = false;
+    hw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(0, hw.room);
+    TEST_ASSERT_TRUE(hw.phase == Phase::Playing);
+    TEST_ASSERT_FALSE(hw.player.climbing);
+    TEST_ASSERT_TRUE(hw.player.onGround);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
+                             hw.player.y + static_cast<float>(hw.player.height));
+    TEST_ASSERT_EQUAL_INT(1, hw.vineCount);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, hw.vines[0].targetHeight, hw.vines[0].height);
+    const int bi = hw.findBlock(10, 11);
+    TEST_ASSERT_TRUE(bi >= 0);
+    TEST_ASSERT_TRUE(hw.blocks[bi].state == BlockState::Used);
+}
+
+void test_vine_edge_cases_and_world12_coin_heaven(void) {
+    // A vine that has not grown yet cannot be grabbed; standing on the block
+    // without pressing Up/Down keeps normal ground state.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    addVineBlockAt(w, 8, 11);
+    w.bumpBlockAt(8, 11);
+    const float cx8 = 8.0f * 16.0f + 8.0f -
+                      static_cast<float>(w.player.width) * 0.5f;
+    w.teleportPlayerFeet(cx8, 11.0f * 16.0f);
+    w.player.onGround = true;
+    InputState up;
+    up.up = true;
+    w.debugStep(up);
+    TEST_ASSERT_FALSE(w.player.climbing);  // height was 0 at grab time
+    w.vines[0].height = w.vines[0].targetHeight;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(w.player.climbing);  // no Up/Down: no auto-grab
+
+    // Climb up then all the way down: reaching the block top dismounts and
+    // stands on the block.
+    w.teleportPlayerFeet(cx8, 11.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(up);
+    TEST_ASSERT_TRUE(w.player.climbing);
+    for (int i = 0; i < 9; ++i) w.debugStep(up);
+    InputState down;
+    down.down = true;
+    for (int i = 0; i < 20; ++i) w.debugStep(down);
+    TEST_ASSERT_FALSE(w.player.climbing);
+    TEST_ASSERT_TRUE(w.player.onGround);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+
+    // Falling past the bottom in a normal room is still a pit death.
+    World d;
+    d.newGame();
+    d.enemyCount = 0;
+    d.teleportPlayerFeet(500.0f, 300.0f);
+    d.player.onGround = false;
+    d.debugStep(InputState{});
+    TEST_ASSERT_TRUE(d.phase == Phase::Dying);
+    TEST_ASSERT_FALSE(d.inCoinHeaven());
+
+    // World 1-2 underground: the same beanstalk system reaches its own Coin
+    // Heaven (room 4, 34 base + 10 extra = 44 coins) and exits back to the
+    // underground on top of the vine block.
+    World w12;
+    w12.newGame();
+    w12.debugStartInRoom(LevelId::World12, 1);
+    w12.enemyCount = 0;
+    addVineBlockAt(w12, 20, 11);
+    w12.bumpBlockAt(20, 11);
+    w12.vines[0].height = w12.vines[0].targetHeight;
+    w12.teleportPlayerFeet(20.0f * 16.0f + 8.0f -
+                               static_cast<float>(w12.player.width) * 0.5f,
+                           11.0f * 16.0f);
+    w12.player.onGround = true;
+    int guard = 0;
+    while (w12.room == 1 && guard++ < 500) w12.debugStep(up);
+    TEST_ASSERT_TRUE(guard < 500);
+    TEST_ASSERT_EQUAL_UINT8(4, w12.room);
+    TEST_ASSERT_TRUE(w12.inCoinHeaven());
+    TEST_ASSERT_TRUE(w12.roomDef().theme == RoomTheme::Athletic);
+    TEST_ASSERT_TRUE(w12.roomDef().subRoom);
+    TEST_ASSERT_EQUAL_INT(44, w12.coinCount);  // 34 base + 10 Coin Heaven
+    int heavenCoins = 0;
+    for (int i = 0; i < w12.coinCount; ++i) {
+        if (w12.coins[i].room == 4) ++heavenCoins;
+    }
+    TEST_ASSERT_EQUAL_INT(10, heavenCoins);
+
+    InputState right;
+    right.right = true;
+    w12.player.y = World::kCoinHeavenExitY + 1.0f;
+    w12.player.onGround = false;
+    w12.debugStep(right);
+    TEST_ASSERT_EQUAL_UINT8(1, w12.room);
+    TEST_ASSERT_TRUE(w12.phase == Phase::Playing);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
+                             w12.player.y + static_cast<float>(w12.player.height));
+    TEST_ASSERT_EQUAL_INT(1, w12.vineCount);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, w12.vines[0].targetHeight,
+                             w12.vines[0].height);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -3876,6 +4106,8 @@ int main(int, char**) {
     RUN_TEST(test_spiny_egg_hatches_and_spiny_rules);
     RUN_TEST(test_cannon_fires_bullet_bill_and_breaks_off_near_hero);
     RUN_TEST(test_bullet_bill_fireball_immunity_stomp_and_despawn);
+    RUN_TEST(test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven);
+    RUN_TEST(test_vine_edge_cases_and_world12_coin_heaven);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

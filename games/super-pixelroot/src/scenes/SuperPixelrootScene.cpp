@@ -54,6 +54,8 @@ constexpr Color kColCharcoal = static_cast<Color>(3);   // #3A3634
 constexpr Color kColGreen = static_cast<Color>(6);       // #4ECA64
 constexpr Color kColGray = static_cast<Color>(7);       // #868686 (gray mid)
 constexpr Color kColBrown = static_cast<Color>(8);       // #8A6947
+constexpr Color kColMaroon = static_cast<Color>(9);      // #8C2543
+constexpr Color kColCrimson = static_cast<Color>(10);    // #BE2856
 constexpr Color kColRed = static_cast<Color>(11);       // #CD2F50
 constexpr Color kColOrange = static_cast<Color>(12);    // #E76F48
 constexpr Color kColSkin = static_cast<Color>(13);      // #F6D7AA
@@ -376,11 +378,14 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
 void SuperPixelrootScene::buildBlockBodies() {
     for (auto& b : blockBodies) b = nullptr;
     // Bricks and question blocks are part of the merged tile rectangles
-    // (broken bricks are excluded on rebuild). Only invisible hidden blocks
-    // need their own body because they are not painted in the tilemap.
+    // (broken bricks are excluded on rebuild). Invisible hidden blocks and
+    // vine blocks (drawn flat by the scene) need their own body.
     for (int i = 0; i < world.blockCount && i < rules::World::kMaxBlocks; ++i) {
         const rules::Block& b = world.blocks[i];
-        if (b.kind != rules::BlockKind::HiddenOneUp) continue;
+        if (b.kind != rules::BlockKind::HiddenOneUp &&
+            b.kind != rules::BlockKind::VineBrick) {
+            continue;
+        }
         auto* body = new pr32::physics::StaticActor(
             pr32::math::toScalar(static_cast<float>(b.tx) * 16.0f),
             pr32::math::toScalar(static_cast<float>(b.ty) * 16.0f), 16, 16);
@@ -445,6 +450,26 @@ void SuperPixelrootScene::buildCoralBodies() {
     }
 }
 
+void SuperPixelrootScene::buildProceduralRoomBodies() {
+    // Coin Heaven (and any other unexported sky room) is drawn procedurally:
+    // give every solid cloud cell its own static body.
+    const int w = world.mapWidth();
+    const int h = world.mapHeight();
+    for (int ty = 0; ty < h; ++ty) {
+        for (int tx = 0; tx < w; ++tx) {
+            if (!world.isCellSolid(tx, ty)) continue;
+            if (tileBodyCount >= kMaxTileBodies) return;
+            auto* body = new pr32::physics::StaticActor(
+                pr32::math::toScalar(static_cast<float>(tx * 16)),
+                pr32::math::toScalar(static_cast<float>(ty * 16)), 16, 16);
+            body->setCollisionLayer(kLayerTiles);
+            body->setCollisionMask(0);
+            addEntity(body);
+            tileBodies[tileBodyCount++] = body;
+        }
+    }
+}
+
 void SuperPixelrootScene::buildCannonBodies() {
     // Turtle Cannons are drawn by the scene and not painted in the tilemap:
     // one solid body per cannon stack (rules solidity comes from
@@ -506,6 +531,8 @@ void SuperPixelrootScene::rebuildForLevel() {
         if (roomGraph.roomCount() > 0) {
             roomGraph.enterRoom(roomIdx, nullptr);
         }
+    } else {
+        buildProceduralRoomBodies();
     }
     buildBlockBodies();
     buildTrampolineBodies();
@@ -523,6 +550,8 @@ void SuperPixelrootScene::rebuildTileBodiesOnly() {
     const uint8_t roomIdx = world.room;
     if (roomIdx < vis.roomLayer->roomCount) {
         buildTileBodies(*vis.behaviorLayer, vis.roomLayer->rooms[roomIdx]);
+    } else {
+        buildProceduralRoomBodies();
     }
     buildBlockBodies();
     buildTrampolineBodies();
@@ -641,6 +670,22 @@ void SuperPixelrootScene::debugAddEnemy(rules::EnemyType type, int tx, int ty) {
     e.y = static_cast<float>(ty) * 16.0f - static_cast<float>(e.h);
     e.baseY = e.y;
     world.enemies[world.enemyCount++] = e;
+}
+
+void SuperPixelrootScene::debugAddVineBlock(int tx, int ty) {
+    const int bi = world.findBlock(tx, ty);
+    if (bi >= 0) {
+        world.blocks[bi].kind = rules::BlockKind::VineBrick;
+        world.blocks[bi].state = rules::BlockState::Active;
+    } else if (world.blockCount < rules::World::kMaxBlocks) {
+        rules::Block b;
+        b.kind = rules::BlockKind::VineBrick;
+        b.state = rules::BlockState::Active;
+        b.tx = static_cast<uint8_t>(tx);
+        b.ty = static_cast<uint8_t>(ty);
+        world.blocks[world.blockCount++] = b;
+    }
+    rebuildTileBodiesOnly();
 }
 
 void SuperPixelrootScene::debugAddCannon(int tx, int ty, int heightTiles) {
@@ -952,6 +997,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
                                  pr32::graphics::LayerType::Static);
         }
     }
+    drawProceduralRoom(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.tilemapUs += profileMicros() - profMark;
     profMark = profileMicros();
@@ -963,6 +1009,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     drawLevelTexts(renderer);
     drawPlatforms(renderer);
     drawBlocksOverlay(renderer);
+    drawVines(renderer);
     drawTrampolines(renderer);
     drawFireBars(renderer);
     drawPodoboos(renderer);
@@ -1064,12 +1111,81 @@ void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) 
             eraseTile(b.tx * 16, b.ty * 16);
         }
     }
+    // Vine blocks (no exported tilemap art yet; bench/tool blocks): flat
+    // maroon brick with a crimson top edge and black mortar.
+    for (int i = 0; i < world.blockCount; ++i) {
+        const rules::Block& b = world.blocks[i];
+        if (b.state != rules::BlockState::Active ||
+            b.kind != rules::BlockKind::VineBrick) {
+            continue;
+        }
+        const int x = b.tx * 16;
+        const int y = b.ty * 16;
+        renderer.drawFilledRectangle(x, y, 16, 16, kColMaroon);
+        renderer.drawFilledRectangle(x, y, 16, 2, kColCrimson);
+        renderer.drawFilledRectangle(x, y + 7, 16, 1, kColBlack);
+        renderer.drawFilledRectangle(x + 7, y, 1, 7, kColBlack);
+        renderer.drawFilledRectangle(x + 3, y + 8, 1, 8, kColBlack);
+        renderer.drawFilledRectangle(x + 12, y + 8, 1, 8, kColBlack);
+    }
     // Used blocks (question blocks after being hit, hidden block revealed).
     for (int i = 0; i < world.blockCount; ++i) {
         const rules::Block& b = world.blocks[i];
         if (b.state == rules::BlockState::Used) {
             renderer.drawSprite(kExtraTiles[kTileUsedBlock], b.tx * 16, b.ty * 16, 0, false);
         }
+    }
+}
+
+void SuperPixelrootScene::drawProceduralRoom(pr32::graphics::Renderer& renderer) {
+    using namespace assets;
+    const LevelVisuals& vis = visualsFor(world.level);
+    if (world.room < vis.roomLayer->roomCount) return;
+    const int w = world.mapWidth();
+    const int h = world.mapHeight();
+    // Flat cloud platforms: white blocks with a gray underside and a small
+    // gray puff highlight (Coin Heaven sky room).
+    for (int ty = 0; ty < h; ++ty) {
+        for (int tx = 0; tx < w; ++tx) {
+            if (!world.isCellSolid(tx, ty)) continue;
+            const int x = tx * 16;
+            const int y = ty * 16;
+            renderer.drawFilledRectangle(x, y, 16, 16, kColWhite);
+            renderer.drawFilledRectangle(x, y + 12, 16, 4, kColGray);
+            renderer.drawFilledRectangle(x + 2, y + 2, 5, 2, kColGray);
+        }
+    }
+    // Coin Heaven coins come from the extra coin table, not a tilemap.
+    for (int i = 0; i < world.coinCount; ++i) {
+        const rules::Coin& c = world.coins[i];
+        if (c.room != world.room || c.collected) continue;
+        const uint8_t frame = static_cast<uint8_t>((animCounter / 8) % 4);
+        renderer.drawSprite(kItems[kItemCoin0 + frame],
+                            c.tx * 16, c.ty * 16, 0, false);
+    }
+}
+
+void SuperPixelrootScene::drawVines(pr32::graphics::Renderer& renderer) {
+    // SMB1 beanstalk: a dark green stem with a bright green core and
+    // alternating leaf blocks along the grown height.
+    for (int i = 0; i < world.vineCount; ++i) {
+        const rules::Vine& v = world.vines[i];
+        if (!v.active || v.height <= 0.0f) continue;
+        const int cx = static_cast<int>(v.tx) * 16 + 8;
+        const int top = rnd(v.topY());
+        const int base = rnd(v.baseY);
+        if (base <= top) continue;
+        renderer.drawFilledRectangle(cx - 2, top, 4, base - top, kColGreenDark);
+        renderer.drawFilledRectangle(cx - 1, top, 2, base - top, kColGreen);
+        int n = 0;
+        for (int y = top + 2; y + 4 <= base; y += 8, ++n) {
+            if ((n & 1) == 0) {
+                renderer.drawFilledRectangle(cx + 1, y, 5, 4, kColGreen);
+            } else {
+                renderer.drawFilledRectangle(cx - 6, y, 5, 4, kColGreenDark);
+            }
+        }
+        renderer.drawFilledRectangle(cx - 3, top, 6, 3, kColGreen);
     }
 }
 
@@ -1586,6 +1702,13 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
             spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
         } else {
             spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
+        }
+    } else if (p.climbing) {
+        const bool f1 = ((p.animTicks / 4) % 2) != 0;
+        if (useBig) {
+            spr = &kMarioBig[f1 ? kBigClimb1 : kBigClimb0];
+        } else {
+            spr = &kMarioSmall[f1 ? kSmallClimb1 : kSmallClimb0];
         }
     } else if (useBig) {
         if (p.crouching) {
