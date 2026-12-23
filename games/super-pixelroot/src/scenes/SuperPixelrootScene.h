@@ -59,6 +59,9 @@ public:
     void debugSetTimeLeft(uint16_t t) { world.timeLeft = t; }
     /// Tool hook: remove every enemy of the current room (deterministic tests).
     void debugClearEnemies() { world.enemyCount = 0; }
+    /// Tool hook: place a jumping board (trampoline) at tile column tx, top
+    /// row ty of the current room and build its 16x32 body.
+    void debugAddTrampoline(int tx, int ty);
     /// Selects the level started by the next `init()` (native `--level 2`).
     void setStartLevel(rules::LevelId id) { startLevelOverride_ = id; }
 
@@ -101,6 +104,7 @@ private:
     pixelroot32::physics::StaticActor* tileBodies[kMaxTileBodies];
     int tileBodyCount = 0;
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
+    pixelroot32::physics::StaticActor* trampolineBodies[rules::World::kMaxTrampolines]{};
     pixelroot32::physics::KinematicActor* platformActors[rules::World::kMaxPlatforms];
     int platformActorCount = 0;
     uint8_t builtRevision = 0xFF;
@@ -147,6 +151,7 @@ private:
     void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer,
                          const pixelroot32::gameplay::RoomData& room);
     void buildBlockBodies();
+    void buildTrampolineBodies();
     void applyMusicCue(rules::MusicCue cue);
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
@@ -155,6 +160,7 @@ private:
     void drawPlatforms(pr32::graphics::Renderer& renderer);
     void drawLevelTexts(pr32::graphics::Renderer& renderer);
     void drawBlocksOverlay(pr32::graphics::Renderer& renderer);
+    void drawTrampolines(pr32::graphics::Renderer& renderer);
     void drawEnemies(pr32::graphics::Renderer& renderer);
     void drawItems(pr32::graphics::Renderer& renderer);
     void drawFireworks(pr32::graphics::Renderer& renderer);

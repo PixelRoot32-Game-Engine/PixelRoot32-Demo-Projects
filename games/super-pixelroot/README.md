@@ -60,9 +60,21 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   32 px up/down in place. Stomping either removes the wings and turns it into
   a green Koopa Troopa (next stomp shells it); fireballs would kill them as
   normal walkers.
-- No level uses the new kinds/enemies yet; they are covered by host tests
-  (`test_athletic_platform_kinds`,
-  `test_paratroopas_hop_hover_and_lose_wings`).
+- Jumping boards (trampolines, SMB1 `Jumpspring`): a 16×32 spring resting on
+  the ground (two tiles tall, solid). Landing on its top starts the SMB1
+  4-stage cycle: the hero's own movement is suspended and the board moves him
+  2 px/tick down for 8 ticks (plate offsets +8, +16 px) then 2 px/tick up for
+  8 ticks (plate +8, 0 px), keeping his horizontal speed. The 16th tick
+  launches him at 7 px/tick; a fresh A press during the compression/rebound
+  (stages 2–4; A already held on landing does not count) raises it to
+  12 px/tick. Data: `level_data::TrampolineDef {room, x, y}`
+  (x = column, y = top row); the scene draws the flat spring (white plate,
+  orange coil, charcoal base) and builds its 16×32 body.
+- No level uses the new kinds/enemies/trampolines yet; they are covered by
+  host tests (`test_athletic_platform_kinds`,
+  `test_paratroopas_hop_hover_and_lose_wings`,
+  `test_trampoline_bounce_and_high_bounce`) and the `trampoline` bench
+  scenario.
 
 ## Build, run, test
 
@@ -87,18 +99,19 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (42 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (54 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
-1-1 contents/enemy table, Starman, bonus-room bricks and fireworks) and
-`test_smoke` (fixed-step and level data).
+1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
+platform kinds and Paratroopas, and the jumping-board bounce/high-bounce
+cycle) and `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -224,7 +237,8 @@ Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
 `src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
 grid, sub-room flag, blocks, hidden blocks, enemies, coins, moving platforms,
-warps, decorative texts, flagpole/castle, next level) and the generated data in
+jumping boards, warps, decorative texts, flagpole/castle, next level) and the
+generated data in
 `src/assets/level_data.h`; `src/scenes/` adapts it to the engine (physics
 actors, moving-platform actors, renderer, HUD, music/SFX playback). Adding a
 level is one generated `level_data` namespace, one `LevelDef` entry, one scene
@@ -359,7 +373,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 53/53 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 54/54 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -373,10 +387,14 @@ Verified:
   the single-player flow: title, WORLD card, Game Over -> title, A+Start
   continue/new game reset and the halfway checkpoint respawn on 1-1 col 80
   and 1-2 col 96; athletic platform kinds horizontal/flimsy/balance with
-  rider carry; Paratroopa green hop, red hover, wing loss -> green Koopa).
+  rider carry; Paratroopa green hop, red hover, wing loss -> green Koopa;
+  jumping-board landing cycle (16-tick compress/rebound, sunk 16 px with the
+  plate, horizontal speed frozen, launch -7 px/tick, fresh A press on stages
+  2-4 -> -12 px/tick, A held from before the landing does not boost, two-tile
+  solidity and the 16 px landing window).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

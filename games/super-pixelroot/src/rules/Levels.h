@@ -69,6 +69,8 @@ struct LevelDef {
     int coinCount;
     const level_data::PlatformDef* platforms;
     int platformCount;
+    const level_data::TrampolineDef* trampolines;  ///< SMB1 jumping boards
+    int trampolineCount;
     const level_data::TextDef* texts;
     int textCount;
     const WarpDef* warps;

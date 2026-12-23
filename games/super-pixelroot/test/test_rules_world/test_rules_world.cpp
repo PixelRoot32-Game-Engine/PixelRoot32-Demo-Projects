@@ -1676,6 +1676,111 @@ void test_paratroopas_hop_hover_and_lose_wings(void) {
     }
 }
 
+void test_trampoline_bounce_and_high_bounce(void) {
+    auto feetOf = [](const World& w) {
+        return w.player.y + static_cast<float>(w.player.height);
+    };
+    const float top = 11.0f * 16.0f;   // board at col 20, top row 11
+
+    // Landing on an idle board starts the SMB1 4-stage cycle: the hero sinks
+    // 16 px with the plate over 8 ticks, rises 16 px over 8 ticks, then
+    // launches at -7 px/tick (default JumpspringForce).
+    {
+        World w;
+        w.newGame();
+        w.trampolineCount = 1;
+        w.trampolines[0] = Trampoline{};
+        w.trampolines[0].tx = 20;
+        w.trampolines[0].ty = 11;
+        Trampoline& t = w.trampolines[0];
+        w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, top);
+        w.player.onGround = true;
+        w.debugStep(InputState{});               // landing tick: starts stage 1
+        TEST_ASSERT_EQUAL_UINT8(1, t.anim);
+        TEST_ASSERT_FALSE(w.isEngineDriven());
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, top, feetOf(w));
+        stepN(w, 4);                             // stage 1: 4 ticks down 2 px
+        TEST_ASSERT_EQUAL_UINT8(2, t.anim);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, top + 8.0f, feetOf(w));
+        stepN(w, 4);                             // stage 2: full compression
+        TEST_ASSERT_EQUAL_UINT8(3, t.anim);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, top + 16.0f, feetOf(w));
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 16.0f, trampolineTopOffset(2));
+        stepN(w, 4);                             // stage 3: rebound starts
+        TEST_ASSERT_EQUAL_UINT8(4, t.anim);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, top + 8.0f, feetOf(w));
+        stepN(w, 3);                             // 15th tick: 2 px from the top
+        TEST_ASSERT_EQUAL_UINT8(4, t.anim);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, top + 2.0f, feetOf(w));
+        w.debugStep(InputState{});               // 16th tick: launch
+        TEST_ASSERT_EQUAL_UINT8(0, t.anim);
+        TEST_ASSERT_TRUE(w.isEngineDriven());
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, top, feetOf(w));
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, -7.0f, w.player.vy);
+        TEST_ASSERT_FALSE(w.player.onGround);
+    }
+
+    // A fresh A press during the compression (stages 2-4) raises the launch
+    // to -12 px/tick; holding A from before the landing does not.
+    {
+        World w;
+        w.newGame();
+        w.trampolineCount = 1;
+        w.trampolines[0] = Trampoline{};
+        w.trampolines[0].tx = 20;
+        w.trampolines[0].ty = 11;
+        Trampoline& t = w.trampolines[0];
+        InputState held;
+        held.jump = true;
+        w.player.onGround = false;
+        w.debugStep(held);                       // A was already held while falling
+        w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, top);
+        w.player.onGround = true;
+        w.debugStep(held);                       // landing while A is held
+        TEST_ASSERT_EQUAL_UINT8(1, t.anim);
+        stepN(w, 6, held);                       // 6 animation ticks (stage 2)
+        TEST_ASSERT_EQUAL_UINT8(2, t.anim);
+        TEST_ASSERT_FALSE(t.strong);
+        w.debugStep(InputState{});               // release A (no edge)
+        w.debugStep(held);                       // fresh A press on stage 2
+        TEST_ASSERT_TRUE(t.strong);
+        stepN(w, 7, held);                       // 15 animation ticks so far
+        w.debugStep(held);                       // 16th tick: launch
+        TEST_ASSERT_EQUAL_UINT8(0, t.anim);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, -12.0f, w.player.vy);
+    }
+
+    // Landing detection needs the feet on the board top and the hero over
+    // its 16 px column; the board is solid for two tiles (rows ty, ty+1).
+    {
+        World w;
+        w.newGame();
+        w.trampolineCount = 1;
+        w.trampolines[0] = Trampoline{};
+        w.trampolines[0].tx = 20;
+        w.trampolines[0].ty = 11;
+        Trampoline& t = w.trampolines[0];
+        TEST_ASSERT_TRUE(w.isCellSolid(20, 11));
+        TEST_ASSERT_TRUE(w.isCellSolid(20, 12));
+        TEST_ASSERT_FALSE(w.isCellSolid(20, 10));
+        // Beside the board on the ground: no trigger.
+        w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_EQUAL_UINT8(0, t.anim);
+        // Feet at the board top but in the next column: no trigger.
+        w.teleportPlayerFeet(21.0f * 16.0f + 2.0f, top);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_EQUAL_UINT8(0, t.anim);
+        // On the board top over its column: triggers.
+        w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, top);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_EQUAL_UINT8(1, t.anim);
+    }
+}
+
 void test_level_spawns_are_clear(void) {
     // Regression guard (World 1-2 spawned inside the castle doorway at col 2,
     // walled in on both sides): every level's start spawn must have a free
@@ -1787,6 +1892,7 @@ int main(int, char**) {
     RUN_TEST(test_checkpoint_respawn_after_halfway);
     RUN_TEST(test_athletic_platform_kinds);
     RUN_TEST(test_paratroopas_hop_hover_and_lose_wings);
+    RUN_TEST(test_trampoline_bounce_and_high_bounce);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

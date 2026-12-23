@@ -245,6 +245,13 @@ void SuperPixelrootScene::cleanupStaticBodies() {
             b = nullptr;
         }
     }
+    for (auto& b : trampolineBodies) {
+        if (b != nullptr) {
+            removeEntity(b);
+            delete b;
+            b = nullptr;
+        }
+    }
 }
 
 void SuperPixelrootScene::cleanupPlatformActors() {
@@ -348,6 +355,22 @@ void SuperPixelrootScene::buildBlockBodies() {
     }
 }
 
+void SuperPixelrootScene::buildTrampolineBodies() {
+    // Jumping boards are drawn by the scene and are not painted in the
+    // tilemap, so each gets its own 16x32 solid body (two tiles tall).
+    for (auto& b : trampolineBodies) b = nullptr;
+    for (int i = 0; i < world.trampolineCount && i < rules::World::kMaxTrampolines; ++i) {
+        const rules::Trampoline& t = world.trampolines[i];
+        auto* body = new pr32::physics::StaticActor(
+            pr32::math::toScalar(static_cast<float>(t.tx) * 16.0f),
+            pr32::math::toScalar(static_cast<float>(t.ty) * 16.0f), 16, 32);
+        body->setCollisionLayer(kLayerTiles);
+        body->setCollisionMask(0);
+        addEntity(body);
+        trampolineBodies[i] = body;
+    }
+}
+
 void SuperPixelrootScene::rebuildPlatforms() {
     cleanupPlatformActors();
     for (int i = 0; i < world.platformCount && i < rules::World::kMaxPlatforms; ++i) {
@@ -393,6 +416,7 @@ void SuperPixelrootScene::rebuildForLevel() {
         }
     }
     buildBlockBodies();
+    buildTrampolineBodies();
     rebuildPlatforms();
     syncPlatformActors();
 }
@@ -406,6 +430,7 @@ void SuperPixelrootScene::rebuildTileBodiesOnly() {
         buildTileBodies(*vis.behaviorLayer, vis.roomLayer->rooms[roomIdx]);
     }
     buildBlockBodies();
+    buildTrampolineBodies();
 }
 
 void SuperPixelrootScene::debugStartInBonusRoom() {
@@ -438,6 +463,15 @@ void SuperPixelrootScene::debugSetPlayerBig(bool big) {
     world.player.height = big ? rules::kPlayerBigHeight : rules::kPlayerSmallHeight;
     world.player.y = feet - static_cast<float>(world.player.height);
     syncActorFromRules();
+}
+
+void SuperPixelrootScene::debugAddTrampoline(int tx, int ty) {
+    if (world.trampolineCount >= rules::World::kMaxTrampolines) return;
+    rules::Trampoline t;
+    t.tx = static_cast<uint8_t>(tx);
+    t.ty = static_cast<uint8_t>(ty);
+    world.trampolines[world.trampolineCount++] = t;
+    buildTrampolineBodies();
 }
 
 void SuperPixelrootScene::syncActorFromRules() {
@@ -684,6 +718,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     drawLevelTexts(renderer);
     drawPlatforms(renderer);
     drawBlocksOverlay(renderer);
+    drawTrampolines(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.blocksUs += profileMicros() - profMark;
     profMark = profileMicros();
@@ -783,6 +818,38 @@ void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) 
         if (b.state == rules::BlockState::Used) {
             renderer.drawSprite(kExtraTiles[kTileUsedBlock], b.tx * 16, b.ty * 16, 0, false);
         }
+    }
+}
+
+void SuperPixelrootScene::drawTrampolines(pr32::graphics::Renderer& renderer) {
+    const bool overworldTheme = world.roomTheme() != rules::RoomTheme::Underground;
+    for (int i = 0; i < world.trampolineCount; ++i) {
+        const rules::Trampoline& t = world.trampolines[i];
+        const int x = static_cast<int>(t.tx) * 16;
+        const int cellTop = static_cast<int>(t.ty) * 16;
+        const int bottom = cellTop + 32;
+        // The board is drawn by the scene (not painted in the tilemap):
+        // erase its two cells to the room background first.
+        if (overworldTheme) {
+            renderer.drawFilledRectangleW(x, cellTop, 16, 32, kColSkyBlue);
+        } else {
+            renderer.drawFilledRectangle(x, cellTop, 16, 32, kColBlack);
+        }
+        // Flat springboard: white plate with a charcoal rim, orange coil with
+        // charcoal gaps and a charcoal base. The plate follows the SMB1
+        // compression offsets (+8, +16, +8, 0 px); the base stays grounded.
+        const int top = cellTop + static_cast<int>(rules::trampolineTopOffset(t.anim));
+        renderer.drawFilledRectangle(x, top, 16, 4, kColWhite);
+        renderer.drawFilledRectangle(x, top + 4, 16, 2, kColCharcoal);
+        const int coilTop = top + 6;
+        const int coilBottom = bottom - 4;
+        if (coilBottom > coilTop) {
+            renderer.drawFilledRectangle(x + 4, coilTop, 8, coilBottom - coilTop, kColOrange);
+            for (int y = coilTop + 2; y + 2 <= coilBottom; y += 6) {
+                renderer.drawFilledRectangle(x + 4, y, 8, 2, kColCharcoal);
+            }
+        }
+        renderer.drawFilledRectangle(x, bottom - 4, 16, 4, kColCharcoal);
     }
 }
 

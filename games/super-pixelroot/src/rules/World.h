@@ -204,6 +204,26 @@ struct Platform {
     float moveY = 0.0f;
 };
 
+/// SMB1 jumping board ("trampoline"): a 16x32 spring object resting on the
+/// ground. Landing on its top starts the SMB1 board cycle (`anim` follows the
+/// NES JumpspringAnimCtrl): stages 1-2 compress the board while the hero
+/// sinks 2 px/tick, stages 3-4 rebound while he rises 2 px/tick, and the last
+/// tick of stage 4 launches him upward. A fresh A press during stages 2-4
+/// raises the launch speed from 7 to 12 px/tick (SMB1 JumpspringForce).
+struct Trampoline {
+    uint8_t tx = 0;      ///< left tile column (the board is 1 tile wide)
+    uint8_t ty = 0;      ///< top tile row (the board occupies ty and ty+1)
+    uint8_t anim = 0;    ///< 0 idle; 1..4 SMB1 animation control
+    uint8_t timer = 0;   ///< ticks elapsed in the current stage
+    bool strong = false; ///< A freshly pressed during the compression: high launch
+};
+
+/// SMB1 Jumpspring_Y_PosData {8, 16, 8, 0}: vertical offset (px) of the board
+/// top from its resting position for each animation stage (0 for idle).
+constexpr float trampolineTopOffset(uint8_t anim) {
+    return (anim == 1 || anim == 3) ? 8.0f : (anim == 2 ? 16.0f : 0.0f);
+}
+
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
@@ -215,6 +235,7 @@ public:
     static constexpr int kMaxDebris = 32;
     static constexpr int kMaxSfxEvents = 12;
     static constexpr int kMaxPlatforms = 8;
+    static constexpr int kMaxTrampolines = 4;
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -239,6 +260,13 @@ public:
     /// SMB1 single-player flow screens: `WORLD X-Y` card and Game Over.
     static constexpr uint8_t kWorldCardTicks = 120;
     static constexpr uint8_t kGameOverTicks = 180;
+    /// SMB1 jumping board: four 4-tick stages (compress, compress, rebound,
+    /// launch). The hero moves 2 px/tick with the board plate; launch speeds
+    /// are SMB1 JumpspringForce $F9 (-7 px/tick) and $F4 (-12 px/tick).
+    static constexpr uint8_t kTrampolineStageTicks = 4;
+    static constexpr float kTrampolineStep = 2.0f;
+    static constexpr float kTrampolineForce = 7.0f;
+    static constexpr float kTrampolineForceHigh = 12.0f;
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -263,6 +291,9 @@ public:
 
     Platform platforms[kMaxPlatforms];
     int platformCount = 0;
+
+    Trampoline trampolines[kMaxTrampolines];
+    int trampolineCount = 0;
 
     Firework fireworks[kMaxFireworks];
 
@@ -298,7 +329,9 @@ public:
     void endTick();
 
     /// True while the adapter should move the engine KinematicActor this tick.
-    bool isEngineDriven() const { return phase == Phase::Playing; }
+    /// False while a jumping board animates: the rules move the hero directly
+    /// (SMB1 JumpspringHandler suspends player physics during the cycle).
+    bool isEngineDriven() const { return phase == Phase::Playing && !springAnimating_; }
 
     // --- Level queries ----------------------------------------------------
     const LevelDef& def() const { return levelDef(level); }
@@ -364,6 +397,8 @@ private:
     bool growToFire_ = false;
     bool flagGrabbed_ = false;
     bool engineMovedPlayer_ = false;  ///< afterPlayerMove ran this tick
+    bool springAnimating_ = false;    ///< a jumping board cycle is running
+    bool springJumpPressed_ = false;  ///< A freshly pressed this tick
     uint8_t timeTick_ = 0;
     uint8_t pendingWarp_ = 0xFF;
     uint8_t fireworksDue_ = 0;      ///< bursts earned by the timer digit at the flag
@@ -395,6 +430,7 @@ private:
     void buildBlocks(uint8_t roomIndex);
     void buildEnemies(uint8_t roomIndex);
     void loadRoomObjects(uint8_t roomIndex);
+    void buildTrampolines(uint8_t roomIndex);
     void initCoins();
     void initPlatforms();
 
@@ -415,6 +451,7 @@ private:
     bool standingOnPlatform(const Platform& p) const;
     void stepPlatforms();
     void applyPlatformCarry();
+    void stepTrampolines();
 
     void stepEnemies();
     void stepPiranha(Enemy& e);

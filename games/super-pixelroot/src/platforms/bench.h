@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -45,6 +45,8 @@
 //   fireworks big hero runs to the 1-1 flagpole with timer 393 (three bursts)
 //   title     boots to the single-player title screen, presses Start, waits
 //             through the WORLD 1-1 card and plays level 1-1
+//   trampoline  starts on a jumping board placed at 1-1 (10,11) and presses A
+//             during the compression, exercising the SMB1 high-bounce cycle
 
 #ifdef PLATFORM_BENCH
 
@@ -112,6 +114,12 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     in = InputState{};
     if (scenario == "title") {
         if (frame >= 10 && frame < 12) in.start = true;
+        return;
+    }
+    if (scenario == "trampoline") {
+        // Fresh A press during the compression (first frame of stage 2) for
+        // the high bounce; release after the plate starts rebounding.
+        in.jump = (frame >= 5 && frame < 9);
         return;
     }
     if (scenario == "idle") {
@@ -189,6 +197,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "star") return 260;
     if (scenario == "fireworks") return 900;
     if (scenario == "title") return 300;
+    if (scenario == "trampoline") return 90;
     return 900;
 }
 
@@ -392,6 +401,11 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugSetTimeLeft(393);
         // Airborne just left of the pole (col 198), like the rules test.
         superPixelrootScene.debugTeleportPlayer(3160.0f, 165.0f);
+    } else if (scenario == "trampoline") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugAddTrampoline(10, 11);
+        superPixelrootScene.debugTeleportPlayer(10.0f * 16.0f + 2.0f, 11.0f * 16.0f);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12

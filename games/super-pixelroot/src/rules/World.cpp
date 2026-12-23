@@ -178,6 +178,24 @@ void World::initPlatforms() {
 void World::loadRoomObjects(uint8_t roomIndex) {
     buildBlocks(roomIndex);
     buildEnemies(roomIndex);
+    buildTrampolines(roomIndex);
+}
+
+void World::buildTrampolines(uint8_t roomIndex) {
+    // Jumping boards are static per-room objects (SMB1 puts them in the enemy
+    // buffer, one 16x32 two-tile object each); a room load resets them idle.
+    trampolineCount = 0;
+    springAnimating_ = false;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.trampolineCount && trampolineCount < kMaxTrampolines; ++i) {
+        const level_data::TrampolineDef& td = d.trampolines[i];
+        if (td.room != roomIndex) continue;
+        Trampoline t;
+        t.tx = td.x;
+        t.ty = td.y;
+        trampolines[trampolineCount++] = t;
+    }
+    for (int i = trampolineCount; i < kMaxTrampolines; ++i) trampolines[i] = Trampoline{};
 }
 
 void World::startLevel(LevelId id, bool keepPlayerPower) {
@@ -336,7 +354,12 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     mapH_ = target.height;
     // Every room loads its own block/enemy tables; sub-rooms (bonus / coin
     // rooms) get theirs fresh while the main room's state stays saved.
-    if (!fromSub) loadRoomObjects(room);
+    if (!fromSub) {
+        loadRoomObjects(room);
+    } else {
+        // The main room's jumping boards are static and come back idle.
+        buildTrampolines(room);
+    }
     initPlatforms();
 
     for (auto& it : items) it = Item{};
@@ -414,6 +437,10 @@ bool World::isCellSolid(int tx, int ty) const {
     int bi = findBlock(tx, ty);
     if (bi >= 0) {
         return blocks[bi].state != BlockState::Broken;
+    }
+    for (int i = 0; i < trampolineCount; ++i) {
+        const Trampoline& t = trampolines[i];
+        if (tx == t.tx && (ty == t.ty || ty == t.ty + 1)) return true;
     }
     return baseSolid_[ty * mapW_ + tx] != 0;
 }
@@ -758,7 +785,17 @@ void World::beginTick(const InputState& input) {
         return;
     }
 
+    springJumpPressed_ = jumpPressed;
     stepPlatforms();
+
+    if (springAnimating_) {
+        // SMB1 JumpspringHandler: while the board cycles, the hero's own
+        // horizontal and vertical movement is suspended; the board moves him.
+        // His horizontal speed stays frozen for the launch (SMB1 keeps it).
+        player.vy = 0.0f;
+        player.onGround = false;
+        return;
+    }
 
     MotionInput mi;
     mi.moveDir = (in.right ? 1 : 0) - (in.left ? 1 : 0);
@@ -1641,6 +1678,73 @@ void World::applyPlatformCarry() {
     }
 }
 
+void World::stepTrampolines() {
+    if (springAnimating_) {
+        // SMB1 JumpspringHandler: stages 1-2 push the hero down 2 px/tick as
+        // the board plate sinks (+8, +16 px); stages 3-4 lift him back up
+        // (+8, 0 px). A fresh A press on stages 2-4 raises the launch speed;
+        // the last tick of stage 4 sets it and ends the cycle.
+        bool anyActive = false;
+        for (int i = 0; i < trampolineCount; ++i) {
+            Trampoline& t = trampolines[i];
+            if (t.anim == 0) continue;
+            const int stage = static_cast<int>(t.anim) - 1;  // 0..3
+            if ((stage & 2) == 0) {
+                player.y += kTrampolineStep;
+            } else {
+                player.y -= kTrampolineStep;
+            }
+            if (stage >= 1 && springJumpPressed_) t.strong = true;
+            if (++t.timer >= kTrampolineStageTicks) {
+                t.timer = 0;
+                if (stage == 3) {
+                    player.vy = -(t.strong ? kTrampolineForceHigh : kTrampolineForce);
+                    player.onGround = false;
+                    t.anim = 0;
+                } else {
+                    ++t.anim;
+                }
+            }
+            if (t.anim != 0) anyActive = true;
+        }
+        springAnimating_ = anyActive;
+        return;
+    }
+
+    // Idle boards: a grounded hero whose feet rest on the top of the spring
+    // starts the compression (SMB1 ChkForLandJumpSpring).
+    if (!player.onGround) return;
+    const float feet = player.y + static_cast<float>(player.height);
+    for (int i = 0; i < trampolineCount; ++i) {
+        Trampoline& t = trampolines[i];
+        if (t.anim != 0) continue;
+        const float top = static_cast<float>(t.ty) * 16.0f;
+        if (std::fabs(feet - top) > 2.0f) continue;
+        const float left = static_cast<float>(t.tx) * 16.0f;
+        if (player.x + static_cast<float>(player.width) <= left ||
+            player.x >= left + 16.0f) {
+            continue;
+        }
+        // Land on the board: restore the standing hitbox, keep the horizontal
+        // speed (SMB1 freezes it through the cycle) and start stage 1.
+        const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
+        if (player.height != standH) {
+            const float bottom = player.y + static_cast<float>(player.height);
+            player.height = standH;
+            player.y = bottom - static_cast<float>(standH);
+        }
+        t.anim = 1;
+        t.timer = 0;
+        t.strong = false;
+        springAnimating_ = true;
+        player.vy = 0.0f;
+        player.onGround = false;
+        player.crouching = false;
+        player.skidding = false;
+        break;
+    }
+}
+
 void World::respawnAfterDeath() {
     if (lives > 0) --lives;
     if (lives == 0) {
@@ -1872,6 +1976,7 @@ void World::endTick() {
     stepTimers();
     if (phase != Phase::Playing) return;
 
+    stepTrampolines();
     stepEnemies();
     if (phase != Phase::Playing) return;
     stepFireballs();

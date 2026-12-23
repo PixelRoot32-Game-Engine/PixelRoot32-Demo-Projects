@@ -19,6 +19,7 @@ struct PlatformDef { uint8_t room; uint8_t x; uint8_t widthTiles;
                      uint8_t startRow; uint8_t minRow; uint8_t maxRow;
                      int8_t dir; uint8_t speed16; uint8_t kind;
                      uint8_t minCol; uint8_t maxCol; uint8_t link; };
+struct TrampolineDef { uint8_t room; uint8_t x; uint8_t y; };
 struct TextDef { uint8_t room; uint8_t x; uint8_t y; const char* text; };
 
 namespace level_1_1 {
@@ -194,6 +195,10 @@ inline constexpr PlatformDef kPlatforms[] = {
     {0, 0, 0, 0, 0, 0, 0, 0},
 };
 inline constexpr int kPlatformCount = 0;
+inline constexpr TrampolineDef kTrampolines[] = {
+    {0, 0, 0},
+};
+inline constexpr int kTrampolineCount = 0;
 inline constexpr TextDef kTexts[] = {
     {0, 0, 0, ""},
 };
@@ -582,6 +587,10 @@ inline constexpr PlatformDef kPlatforms[] = {
     {1, 154, 4, 9, 1, 13, -1, 8, 0, 0, 0, 255},
 };
 inline constexpr int kPlatformCount = 4;
+inline constexpr TrampolineDef kTrampolines[] = {
+    {0, 0, 0},
+};
+inline constexpr int kTrampolineCount = 0;
 inline constexpr TextDef kTexts[] = {
     {1, 178, 6, "WELCOME TO WARP ZONE!"},
     {1, 178, 8, "4"},
