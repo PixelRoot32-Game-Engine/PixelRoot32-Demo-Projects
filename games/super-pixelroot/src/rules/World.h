@@ -42,6 +42,7 @@ enum class Phase : uint8_t {
     GameOver,
     Title,
     WorldCard,
+    CastleVictory,
 };
 
 /// Engine-free SFX ids (the scene maps them to the generated ToolSuite bank).
@@ -264,6 +265,50 @@ struct Flame {
     uint8_t moveForce = 0; ///< SMB1 X_MoveForce accumulator (0x40 / tick)
 };
 
+/// SMB1 Bowser boss (fake in worlds 1-7, real in world 8). The hitbox is
+/// 28x32 with (x, y) at its top-left; he stands on the boss-room bridge.
+struct Boss {
+    bool active = false;
+    bool real = false;       ///< world 8: real Bowser
+    bool defeated = false;   ///< falling after the fifth fireball or the axe
+    bool mouthOpen = false;  ///< toggles on each flame breath
+    bool onGround = true;
+    uint8_t hp = 5;
+    uint8_t world = 1;
+    /// SMB1 BowserIdentities value revealed when a fake Bowser goes down:
+    /// 1 Goomba, 2 Green Koopa, 3 Buzzy Beetle, 4 Spiny, 5 Lakitu, 6 Blooper,
+    /// 7 Hammer Bro; 0 for the real Bowser.
+    uint8_t fakeKind = 0;
+    float x = 0.0f, y = 0.0f;
+    float originX = 0.0f;
+    float vy = 0.0f;
+    int8_t dir = -1;         ///< -1 left, +1 right
+    uint8_t frameTimer = 0x20;  ///< SMB1 EnemyFrameTimer (jump / drop cycle)
+    uint8_t breathTimer = 0;    ///< ticks until the next flame breath
+    uint8_t breathCount = 0;    ///< selects the SMB1 FlameYPosData row
+};
+
+/// SMB1 hammer thrown by Bowser in worlds 6-8 (8x8 around (x, y)).
+struct Hammer {
+    bool active = false;
+    float x = 0.0f, y = 0.0f;
+    float vx = 0.0f, vy = 0.0f;
+};
+
+/// Boss-room bridge over the lava, collapsed from the right end.
+struct Bridge {
+    bool present = false;
+    uint8_t x = 0, y = 0, width = 0;
+    uint8_t removed = 0;  ///< tiles already collapsed from the right end
+};
+
+/// SMB1 axe at the right end of the boss bridge.
+struct Axe {
+    bool present = false;
+    uint8_t tx = 0, ty = 0;
+    bool collected = false;
+};
+
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
@@ -280,6 +325,7 @@ public:
     static constexpr int kMaxFireBars = 8;
     static constexpr int kMaxPodoboos = 8;
     static constexpr int kMaxFlames = 4;
+    static constexpr int kMaxHammers = 4;
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -325,6 +371,24 @@ public:
     static constexpr uint8_t kPodobooHideTicks = 32;
     static constexpr int kFlameWidth = 24;
     static constexpr int kFlameHeight = 8;
+    /// SMB1 boss room (T7): Bowser, axe, collapsing bridge and hammers.
+    static constexpr int kBossWidth = 28;
+    static constexpr int kBossHeight = 32;
+    static constexpr uint8_t kBossHitPoints = 5;
+    static constexpr uint16_t kBossAward = 5000;        ///< 5 fireballs
+    static constexpr float kBossPatrolRange = 33.0f;    ///< SMB1 PRandomRange[0]
+    static constexpr float kBossMoveStep = 2.0f;        ///< 2 px every 4th tick
+    static constexpr uint8_t kBossJumpPeriod = 0x20;    ///< SMB1 EnemyFrameTimer init
+    static constexpr float kBossJumpSpeed = 2.0f;       ///< SMB1 $FE
+    static constexpr float kBossGravity = 0x0F / 256.0f;///< SMB1 MoveEnemySlowVert
+    static constexpr float kBossMaxFall = 2.0f;
+    static constexpr float kBossKillY = 0xE0;           ///< SMB1 KillAllEnemies at Y >= 224
+    static constexpr uint8_t kBossBreathTicks = 0x40;   ///< SMB1 short flame timer
+    static constexpr uint8_t kBridgeCollapseTicks = 4;  ///< one tile per 4 ticks
+    static constexpr float kHammerSpeedX = 1.0f;        ///< SMB1 HammerXSpdData $10
+    static constexpr float kHammerSpeedY = 2.0f;        ///< SMB1 $FE
+    static constexpr float kHammerGravity = 0x10 / 256.0f;  ///< SMB1 ProcHammerObj
+    static constexpr float kHammerMaxFall = 4.0f;
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -360,6 +424,10 @@ public:
     Podoboo podoboos[kMaxPodoboos];
     int podobooCount = 0;
     Flame flames[kMaxFlames];
+    Boss boss;
+    Bridge bridge;
+    Axe axe;
+    Hammer hammers[kMaxHammers];
 
     Firework fireworks[kMaxFireworks];
 
@@ -445,6 +513,18 @@ public:
     /// Spawns a Bowser flame at (x, y) drifting toward target row targetY.
     void spawnFlame(float x, float y, int targetY);
 
+    /// True when the bridge tile (tx, ty) is still standing.
+    bool isBridgeSolid(int tx, int ty) const;
+    /// SMB1 BowserIdentities value revealed when a fake Bowser is defeated
+    /// (world 1..7 -> 1..7; 0 for the real Bowser in world 8).
+    static uint8_t fakeBossKind(uint8_t world) { return world >= 8 ? 0 : world; }
+    /// Host-test / tool helper: arms the boss-room encounter directly
+    /// (world number selects fake/real Bowser, flames and hammers).
+    void debugStartBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
+                            int bridgeTx, int bridgeTy, int bridgeWidth);
+    /// Tool/test hook: grabs the axe now (same as touching its tile).
+    void triggerAxeForTest() { triggerAxe(); }
+
     // --- Host-test / tool helpers -----------------------------------------
     void teleportPlayerFeet(float x, float feetY);
     /// Resets the game and starts directly in the bonus room (tools/tests).
@@ -474,6 +554,9 @@ private:
     bool engineMovedPlayer_ = false;  ///< afterPlayerMove ran this tick
     bool springAnimating_ = false;    ///< a jumping board cycle is running
     bool springJumpPressed_ = false;  ///< A freshly pressed this tick
+    uint8_t bossTick_ = 0;            ///< boss movement cadence counter
+    uint8_t collapseTimer_ = 0;       ///< ticks until the next bridge tile drops
+    bool collapseNeeded_ = false;     ///< living boss: the bridge collapses
     uint8_t timeTick_ = 0;
     uint8_t pendingWarp_ = 0xFF;
     uint8_t fireworksDue_ = 0;      ///< bursts earned by the timer digit at the flag
@@ -510,6 +593,9 @@ private:
     void buildLava(uint8_t roomIndex);
     void buildFireBars(uint8_t roomIndex);
     void buildPodoboos(uint8_t roomIndex);
+    void buildBossRoom(uint8_t roomIndex);
+    void armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
+                     int bridgeTx, int bridgeTy, int bridgeWidth);
     void initCoins();
     void initPlatforms();
     MusicCue roomMusic() const;
@@ -535,6 +621,13 @@ private:
     void stepFireBars();
     void stepPodoboos();
     void stepFlames();
+    void stepBoss();
+    void stepHammers();
+    void stepCastleVictory();
+    float bossSupportY() const;
+    void throwHammer();
+    void defeatBoss();
+    void triggerAxe();
     bool touchesLava() const;
 
     void stepEnemies();

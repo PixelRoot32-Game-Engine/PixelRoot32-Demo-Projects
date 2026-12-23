@@ -186,6 +186,64 @@ void World::buildRoomHazards(uint8_t roomIndex) {
     buildLava(roomIndex);
     buildFireBars(roomIndex);
     buildPodoboos(roomIndex);
+    buildBossRoom(roomIndex);
+}
+
+void World::armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
+                        int bridgeTx, int bridgeTy, int bridgeWidth) {
+    boss = Boss{};
+    bridge = Bridge{};
+    axe = Axe{};
+    for (auto& h : hammers) h = Hammer{};
+    bossTick_ = 0;
+    collapseTimer_ = 0;
+    collapseNeeded_ = false;
+    bridge.present = true;
+    bridge.x = static_cast<uint8_t>(bridgeTx);
+    bridge.y = static_cast<uint8_t>(bridgeTy);
+    bridge.width = static_cast<uint8_t>(bridgeWidth);
+    bridge.removed = 0;
+    axe.present = true;
+    axe.tx = static_cast<uint8_t>(axeTx);
+    axe.ty = static_cast<uint8_t>(axeTy);
+    axe.collected = false;
+    boss.active = true;
+    boss.world = static_cast<uint8_t>(worldNumber);
+    boss.real = (worldNumber >= 8);
+    boss.fakeKind = fakeBossKind(boss.world);
+    boss.hp = kBossHitPoints;
+    boss.originX = static_cast<float>(bx) * 16.0f;
+    boss.x = boss.originX;
+    boss.y = static_cast<float>(by) * 16.0f - static_cast<float>(kBossHeight);
+    boss.dir = -1;
+    boss.frameTimer = kBossJumpPeriod;
+    boss.breathTimer = kBossBreathTicks;
+    boss.onGround = true;
+}
+
+void World::buildBossRoom(uint8_t roomIndex) {
+    boss = Boss{};
+    bridge = Bridge{};
+    axe = Axe{};
+    for (auto& h : hammers) h = Hammer{};
+    bossTick_ = 0;
+    collapseTimer_ = 0;
+    collapseNeeded_ = false;
+    const LevelDef& d = def();
+    if (d.bossRoom < 0 || roomIndex != d.bossRoom) return;
+    armBossRoom(d.world, d.bossX, d.bossY, d.axeX, d.axeY,
+                d.bridgeX, d.bridgeY, d.bridgeWidth);
+}
+
+void World::debugStartBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
+                               int bridgeTx, int bridgeTy, int bridgeWidth) {
+    armBossRoom(worldNumber, bx, by, axeTx, axeTy, bridgeTx, bridgeTy, bridgeWidth);
+}
+
+bool World::isBridgeSolid(int tx, int ty) const {
+    if (!bridge.present || ty != bridge.y) return false;
+    if (tx < bridge.x) return false;
+    return tx < bridge.x + bridge.width - bridge.removed;
 }
 
 void World::buildLava(uint8_t roomIndex) {
@@ -505,6 +563,7 @@ bool World::isCellSolid(int tx, int ty) const {
         const Trampoline& t = trampolines[i];
         if (tx == t.tx && (ty == t.ty || ty == t.ty + 1)) return true;
     }
+    if (isBridgeSolid(tx, ty)) return true;
     return baseSolid_[ty * mapW_ + tx] != 0;
 }
 
@@ -1235,6 +1294,16 @@ void World::stepFireballs() {
                 break;
             }
         }
+        if (!f.active) continue;
+        // SMB1 HurtBowser: each fireball hit costs one of the 5 hit points;
+        // the fifth awards 5000 and makes him fall.
+        if (boss.active && !boss.defeated &&
+            aabb(f.x, f.y, f.w, f.h, boss.x, boss.y, kBossWidth, kBossHeight)) {
+            f.active = false;
+            emitSfx(Sfx::Kick);
+            if (boss.hp > 0) --boss.hp;
+            if (boss.hp == 0) defeatBoss();
+        }
     }
 }
 
@@ -1915,6 +1984,173 @@ void World::stepFlames() {
     }
 }
 
+float World::bossSupportY() const {
+    if (!bridge.present) return 1e9f;
+    const int col = static_cast<int>(
+        std::floor((boss.x + static_cast<float>(kBossWidth) * 0.5f) / 16.0f));
+    if (isBridgeSolid(col, bridge.y)) return static_cast<float>(bridge.y) * 16.0f;
+    return 1e9f;
+}
+
+void World::throwHammer() {
+    for (auto& h : hammers) {
+        if (h.active) continue;
+        h = Hammer{};
+        h.active = true;
+        h.x = boss.x + 2.0f;   // SMB1 SetHPos: enemy X + 2
+        h.y = boss.y;
+        h.vx = static_cast<float>(boss.dir) * kHammerSpeedX;
+        h.vy = -kHammerSpeedY; // SMB1 $FE
+        return;
+    }
+}
+
+void World::defeatBoss() {
+    // SMB1 HurtBowser: fifth fireball -> hop (speed $FE), 5000 points, then
+    // he falls off the screen (fake Bowser reveals BowserIdentities[world]).
+    boss.defeated = true;
+    boss.vy = -kBossJumpSpeed;
+    addScorePopup(kBossAward, boss.x + static_cast<float>(kBossWidth) * 0.5f, boss.y);
+}
+
+void World::stepHammers() {
+    for (auto& h : hammers) {
+        if (!h.active) continue;
+        // SMB1 ProcHammerObj: gravity 0x10/256, max fall 4, horizontal speed
+        // HammerXSpdData ($10/$f0 = 1 px/tick) away from the boss.
+        h.vy += kHammerGravity;
+        if (h.vy > kHammerMaxFall) h.vy = kHammerMaxFall;
+        h.x += h.vx;
+        h.y += h.vy;
+        if (h.y > 260.0f || h.x < cameraX - 32.0f ||
+            h.x > cameraX + static_cast<float>(kScreenW) + 32.0f) {
+            h.active = false;
+            continue;
+        }
+        if (overlapPlayer(h.x - 4.0f, h.y - 4.0f, 8, 8)) {
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
+        }
+    }
+}
+
+void World::stepBoss() {
+    if (!boss.active) return;
+    if (boss.defeated) {
+        // SMB1 defeated Bowser: slow fall (MoveEnemySlowVert) off the screen.
+        boss.vy += kBossGravity;
+        if (boss.vy > kBossMaxFall) boss.vy = kBossMaxFall;
+        boss.y += boss.vy;
+        if (boss.y >= kBossKillY) boss.active = false;
+        return;
+    }
+    ++bossTick_;
+    // SMB1 BowserControl: patrol 2 px every 4th frame within a 33 px range
+    // around his origin (deterministic PRandomRange[0]).
+    if ((bossTick_ & 3) == 0) {
+        boss.x += kBossMoveStep * static_cast<float>(boss.dir);
+        if (boss.x > boss.originX + kBossPatrolRange) {
+            boss.x = boss.originX + kBossPatrolRange;
+            boss.dir = -1;
+        } else if (boss.x < boss.originX - kBossPatrolRange) {
+            boss.x = boss.originX - kBossPatrolRange;
+            boss.dir = 1;
+        }
+    }
+    if (boss.frameTimer > 1) {
+        --boss.frameTimer;
+    } else if (boss.frameTimer == 1) {
+        // SMB1 MakeBJump: DEC Y and vertical speed $FE (-2 px/tick).
+        --boss.frameTimer;
+        boss.y -= 1.0f;
+        boss.vy = -kBossJumpSpeed;
+        boss.onGround = false;
+    } else {
+        // SMB1 frameTimer == 0: slow fall, hammers in worlds 6-8, then reload
+        // the jump timer once landed (EnemyFrameTimer is reloaded at Y >= $80).
+        boss.vy += kBossGravity;
+        if (boss.vy > kBossMaxFall) boss.vy = kBossMaxFall;
+        boss.y += boss.vy;
+        const float support = bossSupportY();
+        const bool landed = support < 1e8f &&
+            boss.y + static_cast<float>(kBossHeight) >= support;
+        if (landed) {
+            boss.y = support - static_cast<float>(kBossHeight);
+            boss.vy = 0.0f;
+            boss.onGround = true;
+        } else {
+            boss.onGround = false;
+        }
+        if (boss.world >= 6 && (bossTick_ & 3) == 0) throwHammer();
+        if (landed) {
+            boss.frameTimer = kBossJumpPeriod;
+            const float heroCx = player.x + static_cast<float>(player.width) * 0.5f;
+            boss.dir = (heroCx < boss.x + static_cast<float>(kBossWidth) * 0.5f) ? -1 : 1;
+        }
+    }
+    // SMB1 ChkFireB: worlds 1-5 and 8 breathe flames (6-7 throw hammers).
+    if (boss.world != 6 && boss.world != 7) {
+        if (boss.breathTimer > 0) --boss.breathTimer;
+        if (boss.breathTimer == 0) {
+            static constexpr int16_t kFlameY[4] = {144, 128, 112, 144};
+            boss.mouthOpen = !boss.mouthOpen;
+            spawnFlame(boss.x - 14.0f, boss.y + 8.0f, kFlameY[boss.breathCount & 3]);
+            boss.breathCount = static_cast<uint8_t>((boss.breathCount + 1) & 3);
+            boss.breathTimer = kBossBreathTicks;
+        }
+    }
+    if (overlapPlayer(boss.x, boss.y, kBossWidth, kBossHeight)) {
+        hurtPlayer();
+    }
+}
+
+void World::triggerAxe() {
+    if (!axe.present || axe.collected) return;
+    axe.collected = true;
+    collapseTimer_ = 0;
+    collapseNeeded_ = boss.active && !boss.defeated;
+    player.vx = 0.0f;
+    player.vy = 0.0f;
+    player.crouching = false;
+    player.skidding = false;
+    player.animTicks = 0;
+    phase = Phase::CastleVictory;
+    phaseTimer = 0;
+    musicCue = MusicCue::Stop;
+}
+
+void World::stepCastleVictory() {
+    ++phaseTimer;
+    // SMB1 BridgeCollapse: a living Bowser's bridge drops one tile every 4
+    // ticks from the right end; once the whole bridge is gone Bowser's state
+    // turns defeated ($40) and he falls slowly into the lava until Y >= $E0.
+    if (collapseNeeded_ && bridge.present && bridge.removed < bridge.width) {
+        if (++collapseTimer_ >= kBridgeCollapseTicks) {
+            collapseTimer_ = 0;
+            ++bridge.removed;
+            ++blockRevision;  // the scene rebuilds the remaining bridge bodies
+        }
+    }
+    const bool bridgeGone = !bridge.present || bridge.removed >= bridge.width;
+    const bool collapseDone = !collapseNeeded_ || bridgeGone;
+    if (boss.active) {
+        if (!boss.defeated && collapseDone && collapseNeeded_) {
+            boss.defeated = true;
+            boss.vy = 0.0f;
+        }
+        if (boss.defeated) {
+            boss.vy += kBossGravity;
+            if (boss.vy > kBossMaxFall) boss.vy = kBossMaxFall;
+            boss.y += boss.vy;
+            if (boss.y >= kBossKillY) boss.active = false;
+        }
+    }
+    if (collapseDone && !boss.active) {
+        phase = Phase::LevelComplete;
+        phaseTimer = 0;
+    }
+}
+
 bool World::touchesLava() const {
     const float feet = player.y + static_cast<float>(player.height);
     const float left = player.x;
@@ -2150,6 +2386,10 @@ void World::endTick() {
             }
             return;
 
+        case Phase::CastleVictory:
+            stepCastleVictory();
+            return;
+
         case Phase::LevelComplete:
             return;
 
@@ -2167,6 +2407,10 @@ void World::endTick() {
     stepPodoboos();
     if (phase != Phase::Playing) return;
     stepFlames();
+    if (phase != Phase::Playing) return;
+    stepBoss();
+    if (phase != Phase::Playing) return;
+    stepHammers();
     if (phase != Phase::Playing) return;
     stepEnemies();
     if (phase != Phase::Playing) return;
@@ -2190,6 +2434,15 @@ void World::endTick() {
     handleFlagpole();
     if (phase == Phase::Playing) handleWarps();
     if (phase != Phase::Playing) return;
+
+    // SMB1 HandleAxeMetatile: touching the axe tile starts the victory mode
+    // (bridge collapse and Bowser's fall).
+    if (axe.present && !axe.collected &&
+        overlapPlayer(static_cast<float>(axe.tx) * 16.0f,
+                      static_cast<float>(axe.ty) * 16.0f, 16, 16)) {
+        triggerAxe();
+        return;
+    }
 
     if (!engineMovedPlayer_) applyPlatformCarry();
 

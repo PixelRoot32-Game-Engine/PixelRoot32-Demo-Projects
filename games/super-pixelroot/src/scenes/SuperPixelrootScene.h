@@ -67,6 +67,12 @@ public:
     void debugAddFireBar(int tx, int ty, int length, int speed, int dir);
     void debugAddPodoboo(int tx, int ty);
     void debugSpawnFlame(float x, float y, int targetY);
+    /// Tool hook: arm a boss-room encounter (world picks fake/real Bowser,
+    /// flames and hammers) and build the bridge bodies.
+    void debugAddBossRoom(int worldNumber, int bossTx, int bossFeetTy,
+                          int axeTx, int axeTy, int bridgeTx, int bridgeTy,
+                          int bridgeWidth);
+    void debugGrabAxe();
     /// Selects the level started by the next `init()` (native `--level 2`).
     void setStartLevel(rules::LevelId id) { startLevelOverride_ = id; }
 
@@ -97,6 +103,7 @@ public:
 
 private:
     static constexpr int kMaxTileBodies = 128;
+    static constexpr int kMaxBridgeTiles = 32;
     static constexpr int kMaxMaskBytes = (192 * 45 + 7) / 8;   // largest level map
     static constexpr int kMaxBrokenBytes = (211 * 15 + 7) / 8; // largest room grid
     static constexpr int kLayerPlayer = 1;    // bit 0
@@ -110,6 +117,7 @@ private:
     int tileBodyCount = 0;
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
     pixelroot32::physics::StaticActor* trampolineBodies[rules::World::kMaxTrampolines]{};
+    pixelroot32::physics::StaticActor* bridgeBodies[kMaxBridgeTiles]{};
     pixelroot32::physics::KinematicActor* platformActors[rules::World::kMaxPlatforms];
     int platformActorCount = 0;
     uint8_t builtRevision = 0xFF;
@@ -157,6 +165,7 @@ private:
                          const pixelroot32::gameplay::RoomData& room);
     void buildBlockBodies();
     void buildTrampolineBodies();
+    void buildBridgeBodies();
     void applyMusicCue(rules::MusicCue cue);
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
@@ -170,6 +179,10 @@ private:
     void drawFireBars(pr32::graphics::Renderer& renderer);
     void drawPodoboos(pr32::graphics::Renderer& renderer);
     void drawFlames(pr32::graphics::Renderer& renderer);
+    void drawBridge(pr32::graphics::Renderer& renderer);
+    void drawAxe(pr32::graphics::Renderer& renderer);
+    void drawBoss(pr32::graphics::Renderer& renderer);
+    void drawHammers(pr32::graphics::Renderer& renderer);
     void drawEnemies(pr32::graphics::Renderer& renderer);
     void drawItems(pr32::graphics::Renderer& renderer);
     void drawFireworks(pr32::graphics::Renderer& renderer);

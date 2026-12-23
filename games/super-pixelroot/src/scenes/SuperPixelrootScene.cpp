@@ -48,10 +48,13 @@ using pr32::math::Vector2;
 // Palette-relative colours. kSpritePalette orders its entries by sorted RGB,
 // so these indices resolve to the style palette (see _ref/tools/STYLE_SPEC.md).
 constexpr Color kColBlack = static_cast<Color>(0);      // #000000
+constexpr Color kColGreenDark = static_cast<Color>(2);   // #2C6335
 constexpr Color kColCharcoal = static_cast<Color>(3);   // #3A3634
+constexpr Color kColGreen = static_cast<Color>(6);       // #4ECA64
 constexpr Color kColGray = static_cast<Color>(7);       // #868686 (gray mid)
-constexpr Color kColOrange = static_cast<Color>(12);    // #E76F48
+constexpr Color kColBrown = static_cast<Color>(8);       // #8A6947
 constexpr Color kColRed = static_cast<Color>(11);       // #CD2F50
+constexpr Color kColOrange = static_cast<Color>(12);    // #E76F48
 constexpr Color kColYellow = static_cast<Color>(14);    // #FBCD1E
 constexpr Color kColWhite = static_cast<Color>(15);     // #FFFFFF
 
@@ -260,6 +263,13 @@ void SuperPixelrootScene::cleanupStaticBodies() {
             b = nullptr;
         }
     }
+    for (auto& b : bridgeBodies) {
+        if (b != nullptr) {
+            removeEntity(b);
+            delete b;
+            b = nullptr;
+        }
+    }
 }
 
 void SuperPixelrootScene::cleanupPlatformActors() {
@@ -379,6 +389,26 @@ void SuperPixelrootScene::buildTrampolineBodies() {
     }
 }
 
+void SuperPixelrootScene::buildBridgeBodies() {
+    // Boss-room bridge tiles are drawn by the scene and not painted in the
+    // tilemap: every remaining tile gets its own 16x16 solid body (collapsed
+    // tiles bump blockRevision, which rebuilds these).
+    for (auto& b : bridgeBodies) b = nullptr;
+    const rules::Bridge& br = world.bridge;
+    if (!br.present) return;
+    const int remain = static_cast<int>(br.width) - static_cast<int>(br.removed);
+    int n = 0;
+    for (int i = 0; i < remain && n < kMaxBridgeTiles; ++i) {
+        auto* body = new pr32::physics::StaticActor(
+            pr32::math::toScalar(static_cast<float>(br.x + i) * 16.0f),
+            pr32::math::toScalar(static_cast<float>(br.y) * 16.0f), 16, 16);
+        body->setCollisionLayer(kLayerTiles);
+        body->setCollisionMask(0);
+        addEntity(body);
+        bridgeBodies[n++] = body;
+    }
+}
+
 void SuperPixelrootScene::rebuildPlatforms() {
     cleanupPlatformActors();
     for (int i = 0; i < world.platformCount && i < rules::World::kMaxPlatforms; ++i) {
@@ -425,6 +455,7 @@ void SuperPixelrootScene::rebuildForLevel() {
     }
     buildBlockBodies();
     buildTrampolineBodies();
+    buildBridgeBodies();
     rebuildPlatforms();
     syncPlatformActors();
 }
@@ -439,6 +470,7 @@ void SuperPixelrootScene::rebuildTileBodiesOnly() {
     }
     buildBlockBodies();
     buildTrampolineBodies();
+    buildBridgeBodies();
 }
 
 void SuperPixelrootScene::debugStartInBonusRoom() {
@@ -514,6 +546,18 @@ void SuperPixelrootScene::debugAddPodoboo(int tx, int ty) {
 
 void SuperPixelrootScene::debugSpawnFlame(float x, float y, int targetY) {
     world.spawnFlame(x, y, targetY);
+}
+
+void SuperPixelrootScene::debugAddBossRoom(int worldNumber, int bossTx, int bossFeetTy,
+                                           int axeTx, int axeTy, int bridgeTx,
+                                           int bridgeTy, int bridgeWidth) {
+    world.debugStartBossRoom(worldNumber, bossTx, bossFeetTy, axeTx, axeTy,
+                             bridgeTx, bridgeTy, bridgeWidth);
+    buildBridgeBodies();
+}
+
+void SuperPixelrootScene::debugGrabAxe() {
+    world.triggerAxeForTest();
 }
 
 void SuperPixelrootScene::syncActorFromRules() {
@@ -772,6 +816,8 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     drawFireBars(renderer);
     drawPodoboos(renderer);
     drawFlames(renderer);
+    drawBridge(renderer);
+    drawAxe(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.blocksUs += profileMicros() - profMark;
     profMark = profileMicros();
@@ -792,6 +838,8 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     profile.popupsUs += profileMicros() - profMark;
     profMark = profileMicros();
 #endif
+    drawBoss(renderer);
+    drawHammers(renderer);
     drawPlayer(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.playerUs += profileMicros() - profMark;
@@ -976,6 +1024,90 @@ void SuperPixelrootScene::drawFlames(pr32::graphics::Renderer& renderer) {
                                        : (hot ? kColOrange : kColRed);
             renderer.drawFilledRectangle(x + i * 8, y, 8, 8, col);
         }
+    }
+}
+
+void SuperPixelrootScene::drawBridge(pr32::graphics::Renderer& renderer) {
+    const rules::Bridge& br = world.bridge;
+    if (!br.present) return;
+    const int remain = static_cast<int>(br.width) - static_cast<int>(br.removed);
+    for (int i = 0; i < remain; ++i) {
+        const int x = static_cast<int>(br.x + i) * 16;
+        const int y = static_cast<int>(br.y) * 16;
+        // Flat bridge plank: orange top rail, brown deck, charcoal underside.
+        renderer.drawFilledRectangle(x, y, 16, 4, kColOrange);
+        renderer.drawFilledRectangle(x, y + 4, 16, 8, kColBrown);
+        renderer.drawFilledRectangle(x + 7, y + 4, 2, 8, kColCharcoal);
+        renderer.drawFilledRectangle(x, y + 12, 16, 4, kColCharcoal);
+    }
+}
+
+void SuperPixelrootScene::drawAxe(pr32::graphics::Renderer& renderer) {
+    const rules::Axe& a = world.axe;
+    if (!a.present || a.collected) return;
+    const int x = static_cast<int>(a.tx) * 16;
+    const int y = static_cast<int>(a.ty) * 16;
+    // Flat axe: brown handle with a gray head and a white edge.
+    renderer.drawFilledRectangle(x + 2, y + 8, 8, 3, kColBrown);
+    renderer.drawFilledRectangle(x + 9, y + 3, 5, 8, kColGray);
+    renderer.drawFilledRectangle(x + 9, y + 3, 5, 3, kColWhite);
+}
+
+void SuperPixelrootScene::drawBoss(pr32::graphics::Renderer& renderer) {
+    const rules::Boss& boss = world.boss;
+    if (!boss.active) return;
+    // 32x32 flat Bowser drawn at (hitbox.x - 2, hitbox.y): green head/shell,
+    // dark green shell back, white horns and spikes, red hair, yellow belly,
+    // white eye with a black pupil and an open orange//red mouth on breath.
+    // Mirrors horizontally when facing right and vertically once defeated.
+    const int left = rnd(boss.x) - 2;
+    const int top = rnd(boss.y);
+    const bool flipX = boss.dir > 0;
+    const bool flipY = boss.defeated;
+    auto part = [&](int px, int py, int w, int h, Color c) {
+        const int rx = flipX ? 32 - (px + w) : px;
+        const int ry = flipY ? 32 - (py + h) : py;
+        renderer.drawFilledRectangle(left + rx, top + ry, w, h, c);
+    };
+    part(14, 10, 16, 18, kColGreenDark);  // shell back
+    part(18, 6, 4, 4, kColWhite);         // shell spikes
+    part(24, 9, 4, 4, kColWhite);
+    part(26, 16, 4, 4, kColWhite);
+    part(24, 23, 4, 4, kColWhite);
+    part(2, 8, 16, 14, kColGreen);        // head
+    part(0, 12, 6, 8, kColGreen);         // snout
+    part(6, 4, 8, 5, kColRed);            // hair
+    part(3, 1, 4, 7, kColWhite);          // horns
+    part(13, 1, 4, 7, kColWhite);
+    part(4, 10, 5, 5, kColWhite);         // eye
+    part(4, 11, 2, 3, kColBlack);
+    if (boss.mouthOpen) {
+        part(0, 17, 8, 4, kColRed);       // open mouth
+        part(0, 17, 8, 1, kColWhite);     // teeth
+    } else {
+        part(0, 19, 8, 1, kColCharcoal);  // closed mouth line
+    }
+    part(8, 18, 10, 12, kColYellow);      // belly
+    part(8, 18, 10, 2, kColOrange);
+    part(2, 22, 6, 8, kColGreen);         // arm
+    part(14, 26, 8, 6, kColGreen);        // leg
+    part(6, 27, 6, 5, kColGreenDark);     // feet
+    part(24, 27, 6, 5, kColGreenDark);
+    part(2, 28, 2, 2, kColWhite);         // claws
+    part(18, 29, 2, 2, kColWhite);
+    part(8, 29, 2, 2, kColWhite);
+    part(26, 29, 2, 2, kColWhite);
+}
+
+void SuperPixelrootScene::drawHammers(pr32::graphics::Renderer& renderer) {
+    for (const rules::Hammer& h : world.hammers) {
+        if (!h.active) continue;
+        const int x = rnd(h.x) - 4;
+        const int y = rnd(h.y) - 4;
+        // Flat hammer: gray head with a white edge, brown handle.
+        renderer.drawFilledRectangle(x, y, 6, 4, kColGray);
+        renderer.drawFilledRectangle(x, y, 6, 2, kColWhite);
+        renderer.drawFilledRectangle(x + 3, y + 4, 2, 4, kColBrown);
     }
 }
 

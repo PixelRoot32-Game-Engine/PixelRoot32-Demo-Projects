@@ -90,14 +90,38 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   left (2,1,1,1 px per 4 ticks = 1.25 px/tick average), drifts 1 px/tick to
   `targetY` and stops, hurts on contact (16×8 box), disappears off-screen
   left.
-- No level uses the new kinds/enemies/trampolines/castle hazards yet; they
-  are covered by host tests (`test_athletic_platform_kinds`,
+- Castle boss room (S5/S7): `LevelDef` gains `world` (1–8) and the boss-room
+  fields `bossRoom` (-1 = none), `bossX/bossY`, `axeX/axeY`,
+  `bridgeX/bridgeY/bridgeWidth`. The bridge is solid (rules solidity + per-tile
+  16×16 scene bodies drawn as orange/brown planks); the axe tile sits at its
+  right end. Touching the axe (`Phase::CastleVictory`) freezes input; a living
+  Bowser's bridge drops one tile every 4 ticks from the right end, then Bowser
+  turns defeated and falls until Y ≥ 224 (`LevelComplete`). Bowser:
+  28×32 hitbox standing on the bridge, patrols 2 px every 4th tick within
+  ±33 px of his origin, hops (`DEC Y`, −2 px/tick, SMB1 EnemyFrameTimer 0x20)
+  then slow-falls back (gravity 0x0F/256, max 2) and reloads; breathes a
+  Bowser flame (boss.x − 14, boss.y + 8; targets 144/128/112/144) every 64
+  ticks in worlds 1–5 and 8; throws hammers in worlds 6–8 while dropping
+  (every 4th tick: vx ±1 px/tick, vy −2, gravity 0x10/256, max 4); contact
+  hurts (Starman protects, cannot be stomped). Five fireball hits remove one
+  `hp` each; the fifth makes him hop and fall with a 5000-point popup
+  (fake Bowser in worlds 1–7 maps to `fakeKind` 1..7 = SMB1 BowserIdentities
+  Goomba/Koopa/Buzzy/Spiny/Lakitu/Blooper/HammerBro; world 8 is the real
+  Bowser, `fakeKind` 0). If he was already defeated by fireballs the axe
+  skips the bridge collapse (SMB1 behaviour). The room currently ends at
+  `LevelComplete`; T8 adds the castle clear message/ending.
+- No level uses the new kinds/enemies/trampolines/castle hazards/boss room
+  yet; they are covered by host tests (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
   `test_trampoline_bounce_and_high_bounce`,
   `test_castle_lava_kills_like_a_pit`, `test_firebar_spins_and_hurts`,
   `test_podoboo_leaps_from_lava_and_hurts`,
-  `test_bowser_flame_travels_left_and_hurts`) and the `trampoline` / `castle`
-  bench scenarios.
+  `test_bowser_flame_travels_left_and_hurts`,
+  `test_bowser_boss_patrol_jump_and_breath`,
+  `test_bowser_fireballs_fake_and_real_boss`,
+  `test_axe_bridge_collapse_and_boss_defeat`,
+  `test_boss_hammers_and_world_rules`) and the `trampoline` / `castle` /
+  `boss` bench scenarios.
 
 ## Build, run, test
 
@@ -122,20 +146,22 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (58 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (62 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
 platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
-and the castle hazards: lava kill, fire-bar spin/contact, Podoboo leap cycle,
-Bowser flame travel) and `test_smoke` (fixed-step and level data).
+the castle hazards (lava kill, fire-bar spin/contact, Podoboo leap cycle,
+Bowser flame travel), and the boss room (patrol/jump/breath, 5-fireball defeat
+and fake identity, axe/bridge collapse, hammers and world rules)) and
+`test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -262,7 +288,7 @@ state, scoring, progression) covered by the host tests; level tables live in
 `src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
 grid, sub-room flag, blocks, hidden blocks, enemies, coins, moving platforms,
 jumping boards, lava pools, fire bars, podoboos, warps, decorative texts,
-flagpole/castle, next level) and the
+boss room (world, Bowser/axe/bridge), flagpole/castle, next level) and the
 generated data in
 `src/assets/level_data.h`; `src/scenes/` adapts it to the engine (physics
 actors, moving-platform actors, renderer, HUD, music/SFX playback). Adding a
@@ -398,7 +424,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 58/58 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 62/62 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -421,10 +447,16 @@ Verified:
   counter-clockwise, 6/12 ball counts and long-vs-short outer contact,
   Podoboo -7 leap with ~224 px apex and hide/re-leap, Bowser flame 1.25 px/tick
   left travel + row drift/stop + off-screen deactivation, Starman ignoring
-  fire bars, Podoboos and flames).
+  fire bars, Podoboos and flames); boss room: patrol clamp, jump phase and
+  landing reload, 64-tick flame breath (targets 144/128/112/144), five
+  fireball hits with 5000-point award and fake/real identity per world,
+  contact hurt/Starman, axe start, bridge one-tile-per-4-ticks right-to-left
+  collapse, boss fall to Y >= 224 -> LevelComplete, fireball-defeated boss
+  skipping the collapse, hammers in worlds 6-8 with no breath in 6-7, world 8
+  real Bowser using both).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

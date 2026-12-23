@@ -92,6 +92,17 @@ struct LevelDef {
     /// SMB1 halfway page (checkpoint) tile column in the main room; -1 = none.
     /// Computed from half the level length, as the NES HalfwayPage table does.
     int checkpointX;
+    /// SMB1 world number 1..8: picks the fake Bowser identity (1-7), the real
+    /// Bowser (8), and which attacks are used (hammers in 6-8; flames in 1-5
+    /// and 8).
+    int world;
+    /// Castle boss room: -1 = none. Bowser stands on the bridge over the lava;
+    /// touching the axe tile at the right end collapses the bridge right to
+    /// left, dropping him into the lava.
+    int bossRoom;
+    int bossX, bossY;                          ///< spawn column, feet tile row
+    int axeX, axeY;                            ///< axe tile
+    int bridgeX, bridgeY, bridgeWidth;         ///< bridge span in tiles
 };
 
 const LevelDef& levelDef(LevelId id);

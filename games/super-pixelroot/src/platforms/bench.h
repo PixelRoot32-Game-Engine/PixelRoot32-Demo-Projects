@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -49,6 +49,8 @@
 //             during the compression, exercising the SMB1 high-bounce cycle
 //   castle    starts in the 1-2 underground (black backdrop) with a lava pool,
 //             a rotating fire bar, a Podoboo and a Bowser flame placed in view
+//   boss      starts on a boss-room bridge over lava with Bowser at (61,11);
+//             grabs the axe at frame 140 to collapse the bridge and drop him
 
 #ifdef PLATFORM_BENCH
 
@@ -112,6 +114,12 @@ int64_t nowUs() {
         .count();
 }
 
+// Mid-run tool hooks keyed on the scripted frame (deterministic scenarios).
+void applyMidRun(const std::string& scenario, int frame,
+                 superpixelroot::SuperPixelrootScene& scene) {
+    if (scenario == "boss" && frame == 140) scene.debugGrabAxe();
+}
+
 void applyScript(const std::string& scenario, int frame, InputState& in) {
     in = InputState{};
     if (scenario == "title") {
@@ -126,6 +134,9 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     }
     if (scenario == "castle") {
         return;  // hazards animate on their own
+    }
+    if (scenario == "boss") {
+        return;  // boss cycles on its own; the axe is grabbed mid-run
     }
     if (scenario == "idle") {
         return;
@@ -204,6 +215,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "title") return 300;
     if (scenario == "trampoline") return 90;
     if (scenario == "castle") return 90;
+    if (scenario == "boss") return 320;
     return 900;
 }
 
@@ -420,6 +432,12 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugAddFireBar(11, 6, 1, 1, 0);
         superPixelrootScene.debugAddPodoboo(10, 10);
         superPixelrootScene.debugSpawnFlame(220.0f, 200.0f, 128);
+    } else if (scenario == "boss") {
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+        superPixelrootScene.debugAddLava(56, 12, 10, 3);
+        superPixelrootScene.debugAddBossRoom(1, 61, 11, 64, 10, 56, 11, 10);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12
@@ -474,6 +492,7 @@ int main(int argc, char* argv[]) {
             } else {
                 applyScript(scenario, frame, input);
             }
+            applyMidRun(scenario, frame, superPixelrootScene);
             surface.processEvents();
 #ifdef _WIN32
             if (focus && (frame % 30) == 0) {
@@ -533,6 +552,7 @@ int main(int argc, char* argv[]) {
             } else {
                 applyScript(scenario, frame, input);
             }
+            applyMidRun(scenario, frame, superPixelrootScene);
             // 17 ms: one 60 Hz tick every frame (an extra tick every ~50).
             const uint32_t dt = 17u;
 #ifdef SUPER_PIXELROOT_PROFILE

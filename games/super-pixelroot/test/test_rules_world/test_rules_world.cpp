@@ -2017,6 +2017,277 @@ void test_bowser_flame_travels_left_and_hurts(void) {
     }
 }
 
+void test_bowser_boss_patrol_jump_and_breath(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugStartBossRoom(1, 38, 11, 45, 10, 26, 11, 20);
+    Boss& b = w.boss;
+    TEST_ASSERT_TRUE(b.active);
+    TEST_ASSERT_FALSE(b.real);
+    TEST_ASSERT_EQUAL_UINT8(1, b.fakeKind);
+    TEST_ASSERT_EQUAL_UINT8(5, b.hp);
+    const float originX = 38.0f * 16.0f;
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, originX, b.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f - 32.0f, b.y);
+    TEST_ASSERT_EQUAL_UINT8(World::kBossJumpPeriod, b.frameTimer);
+    TEST_ASSERT_EQUAL_UINT8(World::kBossBreathTicks, b.breathTimer);
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+
+    // Patrol: 2 px every 4th tick, clamped to origin +/- 33 px.
+    stepN(w, 4);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, originX - 2.0f, b.x);
+    b.x = originX - 32.5f;
+    b.dir = -1;
+    stepN(w, 4);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, originX - World::kBossPatrolRange, b.x);
+    TEST_ASSERT_EQUAL_INT8(1, b.dir);
+
+    // Jump: when the frame timer reaches 1 the boss hops (DEC Y, vy = -2),
+    // then the slow-fall phase brings him back to the bridge and reloads.
+    World wj;
+    wj.newGame();
+    wj.enemyCount = 0;
+    wj.debugStartBossRoom(1, 38, 11, 45, 10, 26, 11, 20);
+    Boss& bj = wj.boss;
+    wj.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    wj.player.onGround = true;
+    stepN(wj, 31);                      // frameTimer 32 -> 1
+    TEST_ASSERT_EQUAL_UINT8(1, bj.frameTimer);
+    wj.debugStep(InputState{});         // jump tick
+    TEST_ASSERT_EQUAL_UINT8(0, bj.frameTimer);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -2.0f, bj.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f - 32.0f - 1.0f, bj.y);
+    float minY = bj.y;
+    bool landed = false;
+    for (int i = 0; i < 200 && !landed; ++i) {
+        wj.debugStep(InputState{});
+        if (bj.y < minY) minY = bj.y;
+        landed = bj.onGround && bj.frameTimer == World::kBossJumpPeriod;
+    }
+    TEST_ASSERT_TRUE(landed);
+    TEST_ASSERT_TRUE(minY < 11.0f * 16.0f - 32.0f - 20.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f - 32.0f, bj.y);
+    TEST_ASSERT_EQUAL_INT8(-1, bj.dir);  // faces the hero on the left
+
+    // Flame breath: 64-tick cadence, spawned at (boss.x - 14, boss.y + 8)
+    // with the SMB1 FlameYPosData targets 144, 128, 112, 144.
+    World wf;
+    wf.newGame();
+    wf.enemyCount = 0;
+    wf.debugStartBossRoom(1, 38, 11, 45, 10, 26, 11, 20);
+    Boss& bf = wf.boss;
+    wf.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    wf.player.onGround = true;
+    stepN(wf, World::kBossBreathTicks - 1);
+    TEST_ASSERT_FALSE(wf.flames[0].active);
+    wf.debugStep(InputState{});
+    TEST_ASSERT_TRUE(wf.flames[0].active);
+    TEST_ASSERT_EQUAL_INT(144, wf.flames[0].targetY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, bf.x - 14.0f, wf.flames[0].x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, bf.y + 8.0f, wf.flames[0].y);
+    TEST_ASSERT_EQUAL_UINT8(World::kBossBreathTicks, bf.breathTimer);
+    stepN(wf, World::kBossBreathTicks);
+    TEST_ASSERT_TRUE(wf.flames[1].active);
+    TEST_ASSERT_EQUAL_INT(128, wf.flames[1].targetY);
+}
+
+void test_bowser_fireballs_fake_and_real_boss(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugStartBossRoom(1, 8, 11, 23, 10, 4, 11, 20);
+    Boss& b = w.boss;
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    for (int hit = 1; hit <= 5; ++hit) {
+        Fireball& f = w.fireballs[0];
+        f = Fireball{};
+        f.active = true;
+        f.w = 8;
+        f.h = 8;
+        f.x = b.x + 4.0f;
+        f.y = b.y + 10.0f;
+        f.vx = 1.0f;
+        f.vy = 0.0f;
+        w.debugStep(InputState{});
+        TEST_ASSERT_FALSE(f.active);     // consumed by the hit
+        TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(5 - hit), b.hp);
+        if (hit < 5) TEST_ASSERT_FALSE(b.defeated);
+    }
+    TEST_ASSERT_TRUE(b.defeated);
+    TEST_ASSERT_TRUE(b.vy < 0.0f);       // SMB1 defeated hop ($FE)
+    TEST_ASSERT_EQUAL_UINT32(5000, w.score);
+    // The fake Bowser identity follows the world (SMB1 BowserIdentities);
+    // world 8 is the real Bowser and reveals nothing.
+    for (int world = 1; world <= 8; ++world) {
+        TEST_ASSERT_EQUAL_UINT8(world == 8 ? 0 : world,
+                                World::fakeBossKind(static_cast<uint8_t>(world)));
+    }
+    World w8;
+    w8.newGame();
+    w8.enemyCount = 0;
+    w8.debugStartBossRoom(8, 38, 11, 45, 10, 26, 11, 20);
+    TEST_ASSERT_TRUE(w8.boss.real);
+    TEST_ASSERT_EQUAL_UINT8(0, w8.boss.fakeKind);
+    // Touch: Bowser hurts the hero on contact (no stomp); Starman protects.
+    World wt;
+    wt.newGame();
+    wt.enemyCount = 0;
+    wt.debugStartBossRoom(1, 38, 11, 45, 10, 26, 11, 20);
+    Boss& bt = wt.boss;
+    wt.teleportPlayerFeet(bt.x + 6.0f, bt.y + 30.0f);
+    wt.player.onGround = false;
+    wt.debugStep(InputState{});
+    TEST_ASSERT_TRUE(wt.phase == Phase::Dying);
+    World ws;
+    ws.newGame();
+    ws.enemyCount = 0;
+    ws.debugStartBossRoom(1, 38, 11, 45, 10, 26, 11, 20);
+    Boss& bs = ws.boss;
+    ws.player.starTicks = 10;
+    ws.teleportPlayerFeet(bs.x + 6.0f, bs.y + 30.0f);
+    ws.player.onGround = false;
+    ws.debugStep(InputState{});
+    TEST_ASSERT_TRUE(ws.phase == Phase::Playing);
+}
+
+void test_axe_bridge_collapse_and_boss_defeat(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugStartBossRoom(1, 30, 11, 33, 10, 26, 11, 8);
+    Boss& b = w.boss;
+    TEST_ASSERT_TRUE(w.isCellSolid(26, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(33, 11));
+    TEST_ASSERT_FALSE(w.isCellSolid(34, 11));
+    TEST_ASSERT_FALSE(w.isCellSolid(26, 10));
+    // Stand on the bridge at the axe tile (row 10 above the right end).
+    w.teleportPlayerFeet(33.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});           // axe overlap: victory mode starts
+    TEST_ASSERT_TRUE(w.axe.collected);
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleVictory);
+    TEST_ASSERT_FALSE(w.isEngineDriven());
+    TEST_ASSERT_EQUAL_UINT8(0, w.bridge.removed);
+    // One tile every 4 ticks from the right end; the boss stays frozen.
+    stepN(w, 4);
+    TEST_ASSERT_EQUAL_UINT8(1, w.bridge.removed);
+    TEST_ASSERT_FALSE(w.isCellSolid(33, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(32, 11));
+    stepN(w, 27);
+    TEST_ASSERT_EQUAL_UINT8(7, w.bridge.removed);
+    TEST_ASSERT_TRUE(w.isCellSolid(26, 11));
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(8, w.bridge.removed);
+    TEST_ASSERT_FALSE(w.isCellSolid(26, 11));
+    TEST_ASSERT_TRUE(b.defeated);        // whole bridge gone -> state $40
+    for (int i = 0; i < 200 && w.phase == Phase::CastleVictory; ++i) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+    TEST_ASSERT_FALSE(b.active);
+
+    // A Bowser already downed by fireballs also enables the axe, but the
+    // bridge stays intact (SMB1 skips BridgeCollapse for a defeated boss).
+    World w2;
+    w2.newGame();
+    w2.enemyCount = 0;
+    w2.debugStartBossRoom(1, 30, 11, 33, 10, 26, 11, 8);
+    w2.boss.defeated = true;
+    w2.boss.vy = -2.0f;
+    w2.teleportPlayerFeet(33.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+    w2.player.onGround = true;
+    w2.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w2.phase == Phase::CastleVictory);
+    for (int i = 0; i < 300 && w2.phase == Phase::CastleVictory; ++i) {
+        w2.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w2.phase == Phase::LevelComplete);
+    TEST_ASSERT_EQUAL_UINT8(0, w2.bridge.removed);
+    TEST_ASSERT_TRUE(w2.isCellSolid(33, 11));
+}
+
+void test_boss_hammers_and_world_rules(void) {
+    // Worlds 6-7: no flame breath; hammers spawn while frameTimer == 0.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugStartBossRoom(6, 12, 11, 27, 10, 8, 11, 20);
+    Boss& b = w.boss;
+    TEST_ASSERT_EQUAL_UINT8(6, b.fakeKind);
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    b.frameTimer = 0;                    // drop phase: hammer every 4th tick
+    b.y -= 24.0f;                        // airborne so the drop phase lasts
+    b.onGround = false;
+    bool spawned = false;
+    for (int i = 0; i < 4 && !spawned; ++i) {
+        w.debugStep(InputState{});
+        for (const auto& h : w.hammers) spawned = spawned || h.active;
+    }
+    TEST_ASSERT_TRUE(spawned);
+    bool sawHammer = false;
+    for (const auto& h : w.hammers) {
+        if (!h.active) continue;
+        sawHammer = true;
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, -World::kHammerSpeedX, h.vx);
+        TEST_ASSERT_TRUE(h.vy > -World::kHammerSpeedY);  // gravity applied
+    }
+    TEST_ASSERT_TRUE(sawHammer);
+    for (int i = 0; i < 80; ++i) w.debugStep(InputState{});
+    for (const auto& fl : w.flames) TEST_ASSERT_FALSE(fl.active);
+
+    // Hammer contact hurts; Starman protects.
+    World wc;
+    wc.newGame();
+    wc.enemyCount = 0;
+    wc.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    wc.player.onGround = true;
+    Hammer& hm = wc.hammers[0];
+    hm = Hammer{};
+    hm.active = true;
+    hm.x = wc.player.x + 6.0f;
+    hm.y = wc.player.y + 7.0f;
+    wc.debugStep(InputState{});
+    TEST_ASSERT_TRUE(wc.phase == Phase::Dying);
+    World wcs;
+    wcs.newGame();
+    wcs.enemyCount = 0;
+    wcs.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    wcs.player.onGround = true;
+    wcs.player.starTicks = 10;
+    Hammer& hs = wcs.hammers[0];
+    hs = Hammer{};
+    hs.active = true;
+    hs.x = wcs.player.x + 6.0f;
+    hs.y = wcs.player.y + 7.0f;
+    wcs.debugStep(InputState{});
+    TEST_ASSERT_TRUE(wcs.phase == Phase::Playing);
+
+    // World 8 real Bowser: flames (1-5 and 8) and hammers (6-8) both enabled.
+    World w8;
+    w8.newGame();
+    w8.enemyCount = 0;
+    w8.debugStartBossRoom(8, 12, 11, 27, 10, 8, 11, 20);
+    TEST_ASSERT_TRUE(w8.boss.real);
+    TEST_ASSERT_EQUAL_UINT8(0, w8.boss.fakeKind);
+    w8.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w8.player.onGround = true;
+    stepN(w8, World::kBossBreathTicks);
+    TEST_ASSERT_TRUE(w8.flames[0].active);
+    w8.boss.frameTimer = 0;
+    w8.boss.y -= 24.0f;
+    w8.boss.onGround = false;
+    bool hspawned = false;
+    for (int i = 0; i < 4 && !hspawned; ++i) {
+        w8.debugStep(InputState{});
+        for (const auto& h : w8.hammers) hspawned = hspawned || h.active;
+    }
+    TEST_ASSERT_TRUE(hspawned);
+}
+
 void test_level_spawns_are_clear(void) {
     // Regression guard (World 1-2 spawned inside the castle doorway at col 2,
     // walled in on both sides): every level's start spawn must have a free
@@ -2133,6 +2404,10 @@ int main(int, char**) {
     RUN_TEST(test_firebar_spins_and_hurts);
     RUN_TEST(test_podoboo_leaps_from_lava_and_hurts);
     RUN_TEST(test_bowser_flame_travels_left_and_hurts);
+    RUN_TEST(test_bowser_boss_patrol_jump_and_breath);
+    RUN_TEST(test_bowser_fireballs_fake_and_real_boss);
+    RUN_TEST(test_axe_bridge_collapse_and_boss_defeat);
+    RUN_TEST(test_boss_hammers_and_world_rules);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();
