@@ -177,6 +177,27 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   the flying Cheep-cheep cap rises to 4 (`SecondaryHardMode`); Blooper
   steering re-evaluates every 16 ticks (LFSR mask 0x03 vs 0x3F). Scene:
   `drawEnemies` walk/shell frames, debug hook `debugSetHardMode`.
+- Hammer Bro (S7): data code 10 -> `EnemyType::HammerBro` (14x24 hitbox, new
+  flat sprites `hammer_bro0..3`: 16x24 art bottom-aligned in a 16x32 cell,
+  walk frames 0-1 and raised-arm throw pose 2-3). Hops: when the jump timer
+  expires (`HammerBroJumpCode`) it launches at `$FA` = -6 px/tick when in the
+  lower screen half or `$FD` = -3 above (the `$70-$7F` band picks by a
+  deterministic spawn bit); gravity `0x3D/256`, max fall 3; landing waits for
+  the `EnemyFrameTimer` air lock (32 ticks, or 55 `$37` in Hard Mode when the
+  upper-screen bit matches); the next jump timer is `$C0` plus a deterministic
+  6-bit pattern from the spawn column/row. While the jump timer counts it
+  throws hammers on `HammerThrowTmrData` (`$30` = 48 ticks, Hard Mode `$1C` =
+  28): a hammer is held above the head (enemy X+2, Y-10) for 14 ticks, then
+  launched at vy -2 and vx +-1 px/tick in the Hammer Bro's facing direction
+  with gravity `0x10/256` and max fall 4, off-screen despawn; touching the
+  hero hurts, bounces once horizontally, and Starman takes no damage. The
+  throw pose draws while it holds a hammer. Movement: shimmy +-0.25 px/tick on
+  `FrameCounter` bit 6, facing the hero; once the walking timer (`$80` interval
+  ticks of 21 frames = 2688 frames, ~100 time units; Hard Mode `$50` = 1680)
+  expires with the hero on its left it charges left at -0.5 px/tick. Stomping
+  defeats it (tumbles down off-screen); fireballs, moving shells, block bumps
+  and Starman also kill it. Hammer Bros are placed in pairs in level data
+  (two adjacent entries; SMB1 has no pair-spawning code).
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms yet; they are covered by host tests
   (`test_athletic_platform_kinds`,
@@ -195,9 +216,11 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_water_current_weakens_swim_and_pulls`, `test_coral_reef_is_solid`,
   `test_cheep_red_leaps_from_below_screen`, `test_cheep_swimmers_and_blooper`,
   `test_buzzy_beetle_shell_and_fire_immunity`,
-  `test_hard_mode_goombas_speed_and_narrow_lifts`)
+  `test_hard_mode_goombas_speed_and_narrow_lifts`,
+  `test_hammer_bro_hop_throw_and_hammer_rules`,
+  `test_hammer_bro_pair_stomp_and_hard_mode`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
-  `leaping` / `water` / `buzzy` / `hardmode` bench scenarios.
+  `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` bench scenarios.
 
 ## Build, run, test
 
@@ -222,13 +245,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (72 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (74 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -244,7 +267,10 @@ pull + weakened swim, coral solidity), Cheep-cheeps/Blooper (red leap
 arc/timer/cap, gray/red swim speeds + wave, Blooper ramp/float-down/steer/top
 limit), and the Buzzy Beetle / Hard Mode (stomp to shell + kick + fire
 immunity, Goomba-to-Buzzy conversion for singles and groups, 0.75 enemy walk
-speed, 32 px lifts, flying-Cheep cap 4, 16-tick Blooper steering)) and
+speed, 32 px lifts, flying-Cheep cap 4, 16-tick Blooper steering), and Hammer
+Bro (hop launch/timers/air lock, hammer hold/launch/gravity/bounce/Starman,
+walk-timer charge and shimmy, pair + Hard Mode timers, stomp/fall and
+fireball)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -509,7 +535,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 72/72 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 74/74 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -560,10 +586,18 @@ Verified:
   Goomba, Hard Mode loads all 16 1-1 Goombas (singles and groups) as Buzzy
   Beetles with the 1 Koopa unchanged, 0.75 px/tick walk speed, 1-2 room 1
   lifts narrowed 64 -> 32 px from the same left edge, flying Cheep cap 4
-  with a deferred fifth, Blooper steering within 16 ticks.
+  with a deferred fifth, Blooper steering within 16 ticks; Hammer Bro: first
+  tick hop from the ground at -6 px/tick (gravity `0x3D/256`, air lock 32
+  ticks, jump timer `$C0`+), throw timer `$30` with a 14-tick hold then launch
+  at vx -1 (facing the hero) and vy -2, gravity `0x10/256`, hammer hurts and
+  bounces off the hero / Starman bounces with no damage, landing back on the
+  ground, shimmy +-0.25 px/tick then -0.5 charge left after the 2688-frame
+  walk timer, Hard Mode `$1C` throw timer / 1680-frame walk timer / `$37` air
+  lock with spawn col/row bits and both members of a pair firing, stomp
+  tumbles it off-screen and fireballs kill it.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

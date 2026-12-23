@@ -297,6 +297,34 @@
       "gw": 1,
       "gh": 1,
       "name": "buzzy_shell1"
+    },
+    {
+      "gx": 1,
+      "gy": 9,
+      "gw": 1,
+      "gh": 2,
+      "name": "hammer_bro0"
+    },
+    {
+      "gx": 2,
+      "gy": 9,
+      "gw": 1,
+      "gh": 2,
+      "name": "hammer_bro1"
+    },
+    {
+      "gx": 3,
+      "gy": 9,
+      "gw": 1,
+      "gh": 2,
+      "name": "hammer_bro2"
+    },
+    {
+      "gx": 4,
+      "gy": 9,
+      "gw": 1,
+      "gh": 2,
+      "name": "hammer_bro3"
     }
   ],
   "image": {

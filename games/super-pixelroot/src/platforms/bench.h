@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -64,6 +64,8 @@
 //             into the first Buzzy to turn it into a shell
 //   hardmode Hard Mode 1-2 underground at col 149: the narrow 32 px lift at
 //             col 154 and two Buzzy Beetles the hero hops over (stomps one)
+//   hammerbro 1-1 start: a Hammer Bro pair at cols 11 and 13 hops and throws
+//             hammers left toward the idle hero at col 5
 
 #ifdef PLATFORM_BENCH
 
@@ -179,6 +181,9 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.jump = (frame >= 12 && frame < 24) || (frame >= 34 && frame < 46);
         return;
     }
+    if (scenario == "hammerbro") {
+        return;  // the Hammer Bro pair hops and throws on its own
+    }
     if (scenario == "water") {
         // Swimming foes (gray/red Cheep-cheeps, Blooper) move on their own;
         // the hero paddles every 70 frames and backs off left for the first
@@ -271,6 +276,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "water") return 70;
     if (scenario == "buzzy") return 200;
     if (scenario == "hardmode") return 120;
+    if (scenario == "hammerbro") return 100;
     return 900;
 }
 
@@ -539,6 +545,16 @@ int main(int argc, char* argv[]) {
             superpixelroot::rules::EnemyType::Buzzy, 151, 13);
         superPixelrootScene.debugAddEnemy(
             superpixelroot::rules::EnemyType::Buzzy, 152, 13);
+    } else if (scenario == "hammerbro") {
+        // 1-1 start: a Hammer Bro pair on the ground hops and throws hammers
+        // left; the hero stands idle at col 5.
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(5.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::HammerBro, 11, 13);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::HammerBro, 13, 13);
     } else if (scenario == "water") {
         // 1-2 underground room with swim mode on: gray and red swimming
         // Cheep-cheeps plus a Blooper in the open water around the hero.

@@ -3131,6 +3131,252 @@ void test_hard_mode_goombas_speed_and_narrow_lifts(void) {
     TEST_ASSERT_TRUE(guard <= World::kBlooperSteerTicksHard);
 }
 
+static Enemy& addHammerBroSpawn(World& w, int col, int feetRow = 13) {
+    Enemy& e = w.enemies[w.enemyCount++];
+    e = Enemy{};
+    e.type = EnemyType::HammerBro;
+    e.state = EnemyState::Inactive;
+    e.spawnX = static_cast<uint8_t>(col);
+    e.spawnFeetRow = static_cast<uint8_t>(feetRow);
+    e.spawnRoom = w.room;
+    e.spawned = false;
+    e.dir = -1;
+    e.w = 14;
+    e.h = 24;
+    e.x = static_cast<float>(col) * 16.0f + 1.0f;
+    e.y = static_cast<float>(feetRow) * 16.0f - 24.0f;
+    e.baseY = e.y;
+    return e;
+}
+
+static Enemy& addStandingHammerBro(World& w, float x, float feetY) {
+    Enemy& e = w.enemies[w.enemyCount++];
+    e = Enemy{};
+    e.type = EnemyType::HammerBro;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.spawnX = static_cast<uint8_t>(x / 16.0f);
+    e.spawnFeetRow = static_cast<uint8_t>(feetY / 16.0f);
+    e.w = 14;
+    e.h = 24;
+    e.x = x;
+    e.y = feetY - 24.0f;
+    e.baseY = e.y;
+    e.dir = -1;
+    e.hammerJumpTimer = 0x80;      // stay in the throw branch (no new hop)
+    e.hammerThrowTimer = 0x80;     // no hammer this tick
+    e.hammerAirTimer = 0;
+    e.hammerWalkTimer = World::kHammerBroWalkTicks;
+    e.hammerJumping = false;
+    return e;
+}
+
+void test_hammer_bro_hop_throw_and_hammer_rules(void) {
+    // Spawn: hammer jump timer starts at 0 -> first tick hops (lower half of
+    // the screen: $FA = -6 px/tick), arms EnemyFrameTimer $20 and the
+    // HammerBroJumpTimer ($C0 | deterministic low bits); walking timer $80
+    // interval ticks = 128 * 21 = 2688 frames.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    Enemy& h = addHammerBroSpawn(w, 12);
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(h.spawned);
+    TEST_ASSERT_TRUE(h.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(h.hammerJumping);
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerBroJumpAirTicks, h.hammerAirTimer);
+    TEST_ASSERT_TRUE(h.hammerJumpTimer >= World::kHammerBroJumpTimerBase);
+    TEST_ASSERT_EQUAL_UINT16(World::kHammerBroWalkTicks - 1, h.hammerWalkTimer);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f,
+        -World::kHammerBroJumpHigh + World::kHammerBroGravity, h.vy);
+    TEST_ASSERT_TRUE(h.y < 184.0f);
+
+    // Next tick: the jump timer branch sets the throw timer ($30) and readies
+    // a hammer held above the head for kHammerHoldTicks (14) frames.
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerBroThrowTicks, h.hammerThrowTimer);
+    Hammer& hm = w.hammers[0];
+    TEST_ASSERT_TRUE(hm.active);
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerHoldTicks, hm.holdTicks);
+    TEST_ASSERT_EQUAL_INT(0, static_cast<int>(hm.owner));
+
+    // Held for 14 ticks, then launched from the Hammer Bro's facing side:
+    // vy -2 ($FE), vx HammerXSpdData -1 ($F0) since the hero is on the left.
+    for (int i = 0; i < World::kHammerHoldTicks; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(hm.active);
+    TEST_ASSERT_EQUAL_UINT8(0, hm.holdTicks);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -World::kHammerSpeedX, hm.vx);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -World::kHammerSpeedY, hm.vy);
+    const float hx = hm.x;
+    const float hy = hm.y;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, hx - World::kHammerSpeedX, hm.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        hy - World::kHammerSpeedY + World::kHammerGravity, hm.y);
+
+    // The hop lands back on the 1-1 ground (gravity $3D/256, max fall 3, no
+    // landing while the $20 air window is still counting).
+    int ticks = 0;
+    while (h.hammerJumping && ticks++ < 100) w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(h.hammerJumping);
+    TEST_ASSERT_TRUE(ticks < 100);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 184.0f, h.y);
+
+    // MoveHammerBroXDir: before the walk timer expires the Hammer Bro only
+    // shimmies +-0.25 px/tick; once it expires and the hero is on its left it
+    // charges left at $F8 = -0.5 px/tick; with the hero on its right it faces
+    // right with the shimmy speed again.
+    World cw;
+    cw.newGame();
+    cw.enemyCount = 0;
+    cw.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    Enemy& c = addStandingHammerBro(cw, 193.0f, 13.0f * 16.0f);
+    cw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(-1, static_cast<int>(c.dir));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, World::kHammerBroShimmySpeed,
+                             std::fabs(c.vx));
+    c.hammerWalkTimer = 0;
+    cw.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -World::kHammerBroChargeSpeed, c.vx);
+    const float cx = c.x;
+    cw.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, cx - World::kHammerBroChargeSpeed, c.x);
+    cw.player.x = 400.0f;
+    cw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, static_cast<int>(c.dir));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, World::kHammerBroShimmySpeed,
+                             std::fabs(c.vx));
+
+    // PlayerHammerCollision: a hammer hurts the hero and bounces off;
+    // Starman takes no damage and still bounces it.
+    World hw;
+    hw.newGame();
+    hw.enemyCount = 0;
+    hw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    hw.player.onGround = true;
+    Hammer& hb = hw.hammers[0];
+    hb = Hammer{};
+    hb.active = true;
+    hb.x = hw.player.x + 6.0f;
+    hb.y = hw.player.y + 7.0f;
+    hb.vx = 1.0f;
+    hw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(hw.phase == Phase::Dying);
+
+    World hs;
+    hs.newGame();
+    hs.enemyCount = 0;
+    hs.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    hs.player.onGround = true;
+    hs.player.starTicks = 10;
+    Hammer& hsb = hs.hammers[0];
+    hsb = Hammer{};
+    hsb.active = true;
+    hsb.x = hs.player.x + 6.0f;
+    hsb.y = hs.player.y + 7.0f;
+    hsb.vx = 1.0f;
+    hs.debugStep(InputState{});
+    TEST_ASSERT_TRUE(hs.phase == Phase::Playing);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -1.0f, hsb.vx);
+}
+
+void test_hammer_bro_pair_stomp_and_hard_mode(void) {
+    // Hard Mode: throw timer $1C (28 ticks), walking timer $50 interval ticks
+    // (1680 frames); a pair on adjacent columns loads together and hops with
+    // different jump timers (deterministic per spawn column).
+    World hw;
+    hw.debugSetHardMode(true);
+    hw.newGame();
+    hw.enemyCount = 0;
+    hw.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    hw.player.onGround = true;
+    Enemy& a = addHammerBroSpawn(hw, 11);
+    Enemy& b = addHammerBroSpawn(hw, 12);
+    hw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(a.spawned && b.spawned);
+    TEST_ASSERT_EQUAL_UINT16(World::kHammerBroWalkTicksHard - 1,
+                             a.hammerWalkTimer);
+    TEST_ASSERT_EQUAL_UINT16(World::kHammerBroWalkTicksHard - 1,
+                             b.hammerWalkTimer);
+    TEST_ASSERT_TRUE(a.hammerJumping && b.hammerJumping);
+    TEST_ASSERT_TRUE(a.hammerJumpTimer != b.hammerJumpTimer);
+    hw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerBroThrowTicksHard, a.hammerThrowTimer);
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerBroThrowTicksHard, b.hammerThrowTimer);
+    int held = 0;
+    for (const auto& hm : hw.hammers) {
+        if (hm.active && hm.holdTicks > 0) ++held;
+    }
+    TEST_ASSERT_EQUAL_INT(2, held);
+
+    // HammerBroJumpCode: in an upper-screen position (y < $70 = 112) the hop
+    // is the short $FD = -3 px/tick one; SecondaryHardMode can extend the
+    // landing lock to $37 (spawn col 12 + row 8 gives the matching LFSR
+    // stand-in bit), while normal mode always uses $20.
+    World jw;
+    jw.debugSetHardMode(true);
+    jw.newGame();
+    jw.enemyCount = 0;
+    jw.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    Enemy& j = addHammerBroSpawn(jw, 12, 8);
+    jw.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.05f,
+        -World::kHammerBroJumpLow + World::kHammerBroGravity, j.vy);
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerBroJumpAirTicksHard, j.hammerAirTimer);
+
+    World nw;
+    nw.newGame();
+    nw.enemyCount = 0;
+    nw.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    Enemy& nj = addHammerBroSpawn(nw, 12, 8);
+    nw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(World::kHammerBroJumpAirTicks, nj.hammerAirTimer);
+
+    // Stomping a Hammer Bro defeats it (Squashed = SMB1 d5): it awards points,
+    // bounces the hero and tumbles down off the screen.
+    World sw;
+    sw.newGame();
+    sw.enemyCount = 0;
+    sw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    Enemy& sb = addStandingHammerBro(sw, 100.0f, 13.0f * 16.0f);
+    sw.player.x = sb.x;
+    sw.player.y = sb.y - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.vy = 1.0f;
+    sw.player.onGround = false;
+    sw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(sb.state == EnemyState::Squashed);
+    TEST_ASSERT_EQUAL_UINT32(100, sw.score);
+    TEST_ASSERT_TRUE(sw.player.vy < 0.0f);
+    const float fallY = sb.y;
+    sw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(sb.y > fallY);
+    int ticks = 0;
+    while (sb.state == EnemyState::Squashed && ticks++ < 120) {
+        sw.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(sb.state == EnemyState::Dead);
+
+    // A fireball kills a Hammer Bro (unlike the fireproof Buzzy Beetle).
+    World fw;
+    fw.newGame();
+    fw.enemyCount = 0;
+    fw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    Enemy& fb = addStandingHammerBro(fw, 100.0f, 13.0f * 16.0f);
+    fw.fireballs[0] = Fireball{};
+    fw.fireballs[0].active = true;
+    fw.fireballs[0].w = 8;
+    fw.fireballs[0].h = 8;
+    fw.fireballs[0].x = fb.x + 2.0f;
+    fw.fireballs[0].y = fb.y + 2.0f;
+    fw.fireballs[0].vx = 2.0f;
+    fw.fireballs[0].vy = 0.0f;
+    fw.debugStep(InputState{});
+    TEST_ASSERT_FALSE(fw.fireballs[0].active);
+    TEST_ASSERT_TRUE(fb.state == EnemyState::Dead);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -3190,6 +3436,8 @@ int main(int, char**) {
     RUN_TEST(test_cheep_swimmers_and_blooper);
     RUN_TEST(test_buzzy_beetle_shell_and_fire_immunity);
     RUN_TEST(test_hard_mode_goombas_speed_and_narrow_lifts);
+    RUN_TEST(test_hammer_bro_hop_throw_and_hammer_rules);
+    RUN_TEST(test_hammer_bro_pair_stomp_and_hard_mode);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

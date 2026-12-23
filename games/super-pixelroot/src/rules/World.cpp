@@ -113,6 +113,7 @@ void World::buildEnemies(uint8_t roomIndex) {
             case 7: e.type = EnemyType::CheepGray; break;
             case 8: e.type = EnemyType::Blooper; break;
             case 9: e.type = EnemyType::Buzzy; break;
+            case 10: e.type = EnemyType::HammerBro; break;
             default: e.type = EnemyType::Goomba; break;
         }
         // SMB1 Hard Mode: Little Goombas (single and group entries) become
@@ -1330,6 +1331,19 @@ void World::stepEnemies() {
                     const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
                     const float ecx = e.x + static_cast<float>(e.w) * 0.5f;
                     e.dir = (pcx >= ecx) ? 1 : -1;
+                } else if (e.type == EnemyType::HammerBro) {
+                    // SMB1 InitHammerBro: walking timer starts at $80/$50
+                    // interval ticks (hard mode $50); the jump timer starts
+                    // at 0 so the first ProcHammerBro tick hops immediately;
+                    // the throwing timer starts at 0 so a hammer is readied
+                    // on the second tick.
+                    e.hammerWalkTimer = hardMode_
+                        ? kHammerBroWalkTicksHard : kHammerBroWalkTicks;
+                    e.hammerJumpTimer = 0;
+                    e.hammerThrowTimer = 0;
+                    e.hammerAirTimer = 0;
+                    e.hammerJumping = false;
+                    e.dir = (e.x < player.x) ? 1 : -1;
                 }
             } else {
                 continue;
@@ -1351,6 +1365,17 @@ void World::stepEnemies() {
         }
         if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) continue;
         if (e.state == EnemyState::Squashed) {
+            if (e.type == EnemyType::HammerBro) {
+                // SMB1 EnemyStomped -> SetStun + d5 defeated state: the Hammer
+                // Bro tumbles straight down (MoveDefeatedEnemy: gravity $3D/256,
+                // max 3, no horizontal speed) and leaves the screen.
+                e.vy += kHammerBroGravity;
+                if (e.vy > kHammerBroMaxFall) e.vy = kHammerBroMaxFall;
+                e.y += e.vy;
+                ++e.animTicks;
+                if (e.y > 260.0f) e.state = EnemyState::Dead;
+                continue;
+            }
             ++e.timer;
             if (e.timer >= kSquashTicks) e.state = EnemyState::Dead;
             continue;
@@ -1390,6 +1415,10 @@ void World::stepEnemies() {
             if (e.x + static_cast<float>(e.w) < cameraX - 16.0f) {
                 e.state = EnemyState::Dead;
             }
+            continue;
+        }
+        if (e.type == EnemyType::HammerBro && e.state == EnemyState::Walk) {
+            stepHammerBro(e, i);
             continue;
         }
 
@@ -1559,6 +1588,112 @@ void World::stepBlooper(Enemy& e) {
     const float ny = e.y - e.vy;
     if (ny >= kBlooperTopY) e.y = ny;
     e.x += static_cast<float>(e.dir) * e.vy;
+}
+
+void World::stepHammerBro(Enemy& e, int enemyIndex) {
+    if (e.hammerWalkTimer > 0) --e.hammerWalkTimer;  // EnemyIntervalTimer
+    if (e.hammerAirTimer > 0) --e.hammerAirTimer;    // EnemyFrameTimer
+    if (e.hammerJumpTimer != 0) {
+        // SMB1 ProcHammerBro: count the jump timer down, throw hammers while
+        // the Hammer Bro is on screen.
+        --e.hammerJumpTimer;
+        const bool onScreen = e.x >= cameraX &&
+            e.x + static_cast<float>(e.w) <= cameraX + static_cast<float>(kScreenW);
+        if (onScreen) {
+            if (e.hammerThrowTimer == 0) {
+                e.hammerThrowTimer = hardMode_ ? kHammerBroThrowTicksHard
+                                               : kHammerBroThrowTicks;
+                if (!spawnHammerBroHammer(enemyIndex)) {
+                    --e.hammerThrowTimer;  // SMB1 DecHT: retry next tick
+                }
+            } else {
+                --e.hammerThrowTimer;
+            }
+        }
+    } else if (!e.hammerJumping) {
+        // SMB1 HammerBroJumpCode: pick the hop from the Hammer Bro's height.
+        // Deterministic stand-ins for the LFSR bits use the spawn position.
+        const bool lsb1 = ((e.spawnX + e.spawnFeetRow) & 1) != 0;
+        const bool lsb2 = ((e.spawnX + 1 + e.spawnFeetRow) & 1) != 0;
+        float up = kHammerBroJumpHigh;
+        uint8_t mask = 0;
+        if (e.y >= 128.0f) {
+            up = kHammerBroJumpHigh;        // lower half: $FA (-6)
+        } else if (e.y < 112.0f) {
+            up = kHammerBroJumpLow;         // upper half, above $70: $FD (-3)
+            mask = 1;
+        } else if (lsb1) {
+            up = kHammerBroJumpLow;         // $FD with $00 = 0
+        }
+        e.vy = -up;
+        e.hammerJumping = true;
+        e.hammerAirTimer = (hardMode_ && mask != 0 && lsb2)
+            ? kHammerBroJumpAirTicksHard : kHammerBroJumpAirTicks;
+        e.hammerJumpTimer = static_cast<uint8_t>(
+            kHammerBroJumpTimerBase |
+            ((e.spawnX * 5 + e.spawnFeetRow * 3) & 0x3F));
+    }
+
+    // SMB1 MoveHammerBroXDir: shimmy +-0.25 px/tick on FrameCounter bit 6,
+    // face the hero, and walk left at 0.5 px/tick once the walk timer expired
+    // while the hero is to the left.
+    const bool enemyLeftOfPlayer = e.x < player.x;
+    e.dir = enemyLeftOfPlayer ? 1 : -1;
+    float speed = (frameCounter_ & 0x40) ? -kHammerBroShimmySpeed
+                                         : kHammerBroShimmySpeed;
+    if (!enemyLeftOfPlayer && e.hammerWalkTimer == 0) {
+        speed = -kHammerBroChargeSpeed;     // SMB1 $F8
+    }
+    e.vx = speed;
+
+    if (e.hammerJumping) {
+        // SMB1 MoveNormalEnemy jump branch: gravity $3D/256, max fall 3; the
+        // Hammer Bro only lands once EnemyFrameTimer has expired.
+        e.vy += kHammerBroGravity;
+        if (e.vy > kHammerBroMaxFall) e.vy = kHammerBroMaxFall;
+        bool wall = false;
+        bool floor = false;
+        moveBox(e.x, e.y, e.w, e.h, e.vx, e.vy, wall, floor);
+        if (floor) {
+            e.vy = 0.0f;
+            if (e.hammerAirTimer == 0) e.hammerJumping = false;
+        }
+    } else {
+        bool wall = false;
+        bool floor = false;
+        moveBox(e.x, e.y, e.w, e.h, e.vx, 0.0f, wall, floor);
+    }
+    // SMB1 NoUnderHammerBro: without a block under the feet, d0 stays set.
+    if (!e.hammerJumping && !hasFloorUnder(e)) {
+        e.hammerJumping = true;
+    }
+    ++e.animTicks;
+    if (e.y > 260.0f) e.state = EnemyState::Dead;
+}
+
+bool World::spawnHammerBroHammer(int enemyIndex) {
+    // SMB1 SpawnHammerObj: take a free hammer slot and hold it above the
+    // Hammer Bro (ProcHammerObj) until the state counts down to 2.
+    for (auto& h : hammers) {
+        if (h.active) continue;
+        const Enemy& e = enemies[enemyIndex];
+        h = Hammer{};
+        h.active = true;
+        h.holdTicks = kHammerHoldTicks;
+        h.owner = static_cast<int8_t>(enemyIndex);
+        h.x = e.x + 2.0f;    // SMB1 SetHPos: enemy X + 2
+        h.y = e.y - 10.0f;   // SMB1 SetHPos: enemy Y - 10
+        return true;
+    }
+    return false;
+}
+
+bool World::hasFloorUnder(const Enemy& e) const {
+    const float cx = e.x + static_cast<float>(e.w) * 0.5f;
+    const int col = static_cast<int>(std::floor(cx / 16.0f));
+    const int row = static_cast<int>(
+        std::floor((e.y + static_cast<float>(e.h) + 1.0f) / 16.0f));
+    return isCellSolid(col, row);
 }
 
 void World::spawnFireball() {
@@ -1830,7 +1965,14 @@ void World::stepPlayerEnemyInteractions() {
 
         if (e.state == EnemyState::Walk) {
             if (stomp) {
-                if (e.type == EnemyType::Goomba ||
+                if (e.type == EnemyType::HammerBro) {
+                    // SMB1 EnemyStomped -> SetStun + defeated state d5: the
+                    // Hammer Bro tumbles down and leaves the screen.
+                    e.state = EnemyState::Squashed;
+                    e.timer = 0;
+                    e.vx = 0.0f;
+                    e.vy = 0.0f;
+                } else if (e.type == EnemyType::Goomba ||
                     e.type == EnemyType::CheepRed ||
                     e.type == EnemyType::CheepGray ||
                     e.type == EnemyType::Blooper) {
@@ -2362,20 +2504,50 @@ void World::defeatBoss() {
 void World::stepHammers() {
     for (auto& h : hammers) {
         if (!h.active) continue;
+        if (h.holdTicks > 0) {
+            // SMB1 ProcHammerObj state > 2: the hammer hovers above the
+            // Hammer Bro (enemy X + 2, enemy Y - 10) while the state counts
+            // down from $10 to 2; then SetHSpd launches it at vy -2 and
+            // vx = HammerXSpdData (+-1 px/tick) in the enemy's facing dir.
+            if (h.owner >= 0 && h.owner < enemyCount) {
+                const Enemy& o = enemies[h.owner];
+                h.x = o.x + 2.0f;
+                h.y = o.y - 10.0f;
+            }
+            --h.holdTicks;
+            if (h.holdTicks == 0) {
+                const float dir = (h.owner >= 0 && h.owner < enemyCount)
+                    ? static_cast<float>(enemies[h.owner].dir) : 1.0f;
+                h.vx = dir * kHammerSpeedX;
+                h.vy = -kHammerSpeedY;  // SMB1 $FE
+            }
+            continue;
+        }
         // SMB1 ProcHammerObj: gravity 0x10/256, max fall 4, horizontal speed
-        // HammerXSpdData ($10/$f0 = 1 px/tick) away from the boss.
+        // HammerXSpdData ($10/$f0 = 1 px/tick).
         h.vy += kHammerGravity;
         if (h.vy > kHammerMaxFall) h.vy = kHammerMaxFall;
         h.x += h.vx;
         h.y += h.vy;
-        if (h.y > 260.0f || h.x < cameraX - 32.0f ||
+        if (h.y > 260.0f || h.y + 4.0f < -16.0f ||
+            h.x < cameraX - 32.0f ||
             h.x > cameraX + static_cast<float>(kScreenW) + 32.0f) {
             h.active = false;
             continue;
         }
         if (overlapPlayer(h.x - 4.0f, h.y - 4.0f, 8, 8)) {
-            hurtPlayer();
-            if (phase != Phase::Playing) return;
+            // SMB1 PlayerHammerCollision: one bounce per overlap; Starman
+            // takes no damage.
+            if (!h.touchingPlayer) {
+                h.touchingPlayer = true;
+                h.vx = -h.vx;
+                if (player.starTicks == 0) {
+                    hurtPlayer();
+                    if (phase != Phase::Playing) return;
+                }
+            }
+        } else {
+            h.touchingPlayer = false;
         }
     }
 }

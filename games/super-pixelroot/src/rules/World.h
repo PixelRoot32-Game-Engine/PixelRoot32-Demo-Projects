@@ -120,7 +120,10 @@ enum class EnemyType : uint8_t {
     Blooper,
     /// SMB1 Buzzy Beetle ($02): shell on stomp, kicks like a Koopa, immune to
     /// fireballs; replaces Goombas in Hard Mode.
-    Buzzy
+    Buzzy,
+    /// SMB1 Hammer Bro ($05): hops between rows, throws hammers, always
+    /// placed in pairs.
+    HammerBro
 };
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
@@ -149,6 +152,15 @@ struct Enemy {
     uint8_t swimState = 0;
     /// SMB1 EnemyIntervalTimer duplicate (Blooper float-down countdown).
     uint8_t floatTimer = 0;
+    /// SMB1 Hammer Bro: HammerBroJumpTimer (ticks until the next hop),
+    /// HammerThrowingTimer, EnemyFrameTimer (landing lock while > 0) and
+    /// EnemyIntervalTimer (walk-left delay, in frames). hammerJumping mirrors
+    /// Enemy_State d0 (hopping/falling).
+    uint8_t hammerJumpTimer = 0;
+    uint8_t hammerThrowTimer = 0;
+    uint8_t hammerAirTimer = 0;
+    uint16_t hammerWalkTimer = 0;
+    bool hammerJumping = false;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
@@ -310,6 +322,12 @@ struct Hammer {
     bool active = false;
     float x = 0.0f, y = 0.0f;
     float vx = 0.0f, vy = 0.0f;
+    /// Hammer Bro hammers: ticks still held above the head before launch
+    /// (SMB1 ProcHammerObj state 16 -> 2) and the owning enemy slot (-1 for
+    /// an independent Boss hammer).
+    uint8_t holdTicks = 0;
+    int8_t owner = -1;
+    bool touchingPlayer = false;  ///< SMB1 Misc_Collision_Flag (one bounce)
 };
 
 /// Boss-room bridge over the lava, collapsed from the right end.
@@ -468,6 +486,39 @@ public:
     /// SMB1 Blooper steering mask 0x03 in hard mode: a 4x shorter cadence
     /// than the normal 64-tick stand-in.
     static constexpr uint8_t kBlooperSteerTicksHard = 0x10;
+
+    // --- SMB1 Hammer Bro (T12) ---------------------------------------------
+    /// SMB1 MoveD_EnemyVertically: downward force $3D, max vertical speed 3.
+    static constexpr float kHammerBroGravity = 0x3D / 256.0f;
+    static constexpr float kHammerBroMaxFall = 3.0f;
+    /// HammerBroJumpCode launch speeds: $FD (-3) / $FA (-6) px/tick.
+    static constexpr float kHammerBroJumpLow = 3.0f;
+    static constexpr float kHammerBroJumpHigh = 6.0f;
+    /// EnemyFrameTimer landing lock: $20 normal; $37 in SecondaryHardMode when
+    /// the upper-screen bit choice lines up.
+    static constexpr uint8_t kHammerBroJumpAirTicks = 0x20;
+    static constexpr uint8_t kHammerBroJumpAirTicksHard = 0x37;
+    /// HammerThrowTmrData: $30 (48 ticks) normal, $1C (28) hard mode.
+    static constexpr uint8_t kHammerBroThrowTicks = 0x30;
+    static constexpr uint8_t kHammerBroThrowTicksHard = 0x1C;
+    /// SMB1 interval timers tick every 21 frames (DecTimers); HBroWalkingTimer
+    /// is EnemyIntervalTimer = $80 (normal) / $50 (hard) interval ticks before
+    /// the Hammer Bro walks left toward the hero (~100 time units).
+    static constexpr uint16_t kIntervalTickFrames = 21;
+    static constexpr uint16_t kHammerBroWalkTicks =
+        static_cast<uint16_t>(0x80u * kIntervalTickFrames);
+    static constexpr uint16_t kHammerBroWalkTicksHard =
+        static_cast<uint16_t>(0x50u * kIntervalTickFrames);
+    /// MoveHammerBroXDir: shimmy +-0.25 px/tick ($FC/$04, FrameCounter bit6)
+    /// and the expired-timer left walk at $F8 (-0.5 px/tick).
+    static constexpr float kHammerBroShimmySpeed = 0.25f;
+    static constexpr float kHammerBroChargeSpeed = 0.5f;
+    /// Initial HammerBroJumpTimer keeps the LFSR's top bits ($C0) over a
+    /// deterministic low 6-bit pattern.
+    static constexpr uint8_t kHammerBroJumpTimerBase = 0xC0;
+    /// ProcHammerObj: the hammer stays above the Hammer Bro from state $10
+    /// down to 2 (14 frames) before SetHSpd launches it (vy -2, vx +-1).
+    static constexpr uint8_t kHammerHoldTicks = 14;
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -764,6 +815,9 @@ private:
     void stepEnemies();
     void stepPiranha(Enemy& e);
     void stepBlooper(Enemy& e);
+    void stepHammerBro(Enemy& e, int enemyIndex);
+    bool spawnHammerBroHammer(int enemyIndex);
+    bool hasFloorUnder(const Enemy& e) const;
     bool playerOverPipe(const Enemy& e) const;
     void stepItems();
     void stepFireballs();

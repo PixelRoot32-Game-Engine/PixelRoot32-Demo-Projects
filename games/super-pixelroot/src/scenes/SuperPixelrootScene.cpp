@@ -1349,6 +1349,21 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
                                     rnd(e.x - 1.0f),
                                     rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
             }
+        } else if (e.type == rules::EnemyType::HammerBro) {
+            // SMB1 state d3 (hammer throw pose) while the held hammer waits
+            // above the head; otherwise the walk cycle. Art is 16x24 in a
+            // 16x32 cell, bottom-aligned.
+            bool pose = false;
+            for (const rules::Hammer& hm : world.hammers) {
+                if (hm.active && hm.holdTicks > 0 && hm.owner == i) {
+                    pose = true;
+                    break;
+                }
+            }
+            const uint8_t base = pose ? kHammerBroThrow0 : kHammerBroWalk0;
+            const uint8_t frame = static_cast<uint8_t>((e.animTicks / 8) % 2);
+            renderer.drawSprite(kEnemies[base + frame], rnd(e.x - 1.0f),
+                                rnd(e.y + static_cast<float>(e.h) - 32.0f), 0, flip);
         } else {
             const bool red = (e.type == rules::EnemyType::RedKoopa);
             if (e.state == rules::EnemyState::Walk) {

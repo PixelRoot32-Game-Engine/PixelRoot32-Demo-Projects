@@ -129,6 +129,7 @@ enum EnemyFrame : uint8_t {
     kCheepRed0, kCheepRed1, kCheepGray0, kCheepGray1,
     kBlooper0, kBlooper1,
     kBuzzyWalk0, kBuzzyWalk1, kBuzzyShell0, kBuzzyShell1,
+    kHammerBroWalk0, kHammerBroWalk1, kHammerBroThrow0, kHammerBroThrow1,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -179,6 +180,12 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_buzzy_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_buzzy_shell0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_buzzy_shell1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    // Hammer Bro: 16x24 art bottom-aligned in a 16x32 cell; walk 0-1 and
+    // throw pose 2-3 (arm raised).
+    PR32_SPRITE(ENEMY_hammer_bro0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_hammer_bro1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_hammer_bro2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_hammer_bro3_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
 };
 
 enum ItemFrame : uint8_t {
