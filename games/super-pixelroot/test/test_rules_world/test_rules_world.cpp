@@ -1499,6 +1499,183 @@ void test_checkpoint_respawn_after_halfway(void) {
     }
 }
 
+void test_athletic_platform_kinds(void) {
+    World w;
+    w.newGame();
+    w.platformCount = 4;
+    for (auto& p : w.platforms) p = Platform{};
+    Platform& h = w.platforms[0];
+    h.kind = PlatformKind::Horizontal;
+    h.x = 4.0f * 16.0f;
+    h.y = 8.0f * 16.0f;
+    h.w = 32;
+    h.h = 16;
+    h.minX = 4.0f * 16.0f;
+    h.maxX = 8.0f * 16.0f;
+    h.dir = 1;
+    h.speed = 0.5f;
+    Platform& f = w.platforms[1];
+    f.kind = PlatformKind::Flimsy;
+    f.x = 10.0f * 16.0f;
+    f.y = 6.0f * 16.0f;
+    f.w = 32;
+    f.h = 16;
+    Platform& b0 = w.platforms[2];
+    b0.kind = PlatformKind::Balance;
+    b0.x = 14.0f * 16.0f;
+    b0.y = 8.0f * 16.0f;
+    b0.w = 32;
+    b0.h = 16;
+    b0.minY = 6.0f * 16.0f;
+    b0.maxY = 10.0f * 16.0f;
+    b0.speed = 0.5f;
+    b0.link = 3;
+    Platform& b1 = w.platforms[3];
+    b1.kind = PlatformKind::Balance;
+    b1.x = 16.0f * 16.0f;
+    b1.y = 8.0f * 16.0f;
+    b1.w = 32;
+    b1.h = 16;
+    b1.minY = 6.0f * 16.0f;
+    b1.maxY = 10.0f * 16.0f;
+    b1.speed = 0.5f;
+    b1.link = 2;
+
+    // Horizontal lift moves and carries the rider sideways.
+    w.teleportPlayerFeet(4.0f * 16.0f + 8.0f, 8.0f * 16.0f);
+    w.player.onGround = true;
+    stepN(w, 2);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.0f * 16.0f + 1.0f, h.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.0f * 16.0f + 9.0f, w.player.x);
+
+    // Horizontal wrap teleports without carrying.
+    h.x = 8.0f * 16.0f - 0.2f;
+    w.teleportPlayerFeet(h.x + 8.0f, h.y);
+    w.player.onGround = true;
+    const float pxBefore = w.player.x;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4.0f * 16.0f, h.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, pxBefore, w.player.x);
+
+    // Flimsy lift stays put until stepped on, then falls carrying the rider.
+    w.teleportPlayerFeet(10.0f * 16.0f + 8.0f, 6.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(f.triggered);
+    const float fY1 = f.y;
+    TEST_ASSERT_TRUE(fY1 > 6.0f * 16.0f);
+    stepN(w, 8);
+    TEST_ASSERT_TRUE(f.y > fY1 + 2.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, f.y,
+                             w.player.y + static_cast<float>(w.player.height));
+
+    // Balance pair: weight on the left lowers it and raises the right.
+    w.teleportPlayerFeet(14.0f * 16.0f + 8.0f, 8.0f * 16.0f);
+    w.player.onGround = true;
+    stepN(w, 2);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f + 1.0f, b0.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f - 1.0f, b1.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f + 1.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+    // Clamped at the bottom of the travel range.
+    b0.y = 10.0f * 16.0f;
+    b1.y = 6.0f * 16.0f;
+    w.teleportPlayerFeet(14.0f * 16.0f + 8.0f, 10.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f * 16.0f, b0.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f, b1.y);
+}
+
+void test_paratroopas_hop_hover_and_lose_wings(void) {
+    // Green Paratroopa hops along the ground.
+    {
+        World w;
+        w.newGame();
+        Enemy& e = w.enemies[0];
+        e.type = EnemyType::ParatroopaGreen;
+        e.spawned = true;
+        e.state = EnemyState::Walk;
+        e.w = 14;
+        e.h = 24;
+        e.x = 100.0f;
+        e.y = 13.0f * 16.0f - 24.0f;
+        e.dir = -1;
+        e.vy = 0.0f;
+        w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        bool hopped = false;
+        for (int i = 0; i < 20 && !hopped; ++i) {
+            w.debugStep(InputState{});
+            hopped = e.vy < -0.5f;
+        }
+        TEST_ASSERT_TRUE(hopped);
+        TEST_ASSERT_TRUE(e.type == EnemyType::ParatroopaGreen);
+    }
+    // Stomping removes the wings: becomes a green Koopa, next stomp -> shell.
+    {
+        World w;
+        w.newGame();
+        Enemy& e = w.enemies[0];
+        e.type = EnemyType::ParatroopaGreen;
+        e.spawned = true;
+        e.state = EnemyState::Walk;
+        e.w = 14;
+        e.h = 24;
+        e.x = 200.0f;
+        e.y = 13.0f * 16.0f - 24.0f;
+        e.dir = -1;
+        e.vy = 0.0f;
+        w.player.x = e.x;
+        w.player.y = e.y - static_cast<float>(w.player.height) + 4.0f;
+        w.player.vy = 1.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(e.type == EnemyType::Koopa);
+        TEST_ASSERT_TRUE(e.state == EnemyState::Walk);
+        TEST_ASSERT_TRUE(w.player.vy < 0.0f);
+        w.player.x = e.x;
+        w.player.y = e.y - static_cast<float>(w.player.height) + 4.0f;
+        w.player.vy = 1.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(e.state == EnemyState::ShellIdle);
+    }
+    // Red Paratroopa hovers up and down in place; stomped -> green Koopa.
+    {
+        World w;
+        w.newGame();
+        Enemy& e = w.enemies[0];
+        e.type = EnemyType::ParatroopaRed;
+        e.spawned = true;
+        e.state = EnemyState::Walk;
+        e.w = 14;
+        e.h = 24;
+        e.x = 100.0f;
+        e.y = 100.0f;
+        e.baseY = 100.0f;
+        e.dir = -1;
+        w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        const float x0 = e.x;
+        stepN(w, 20);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, x0, e.x);
+        TEST_ASSERT_TRUE(e.y > 100.0f);
+        stepN(w, 90);
+        TEST_ASSERT_TRUE(e.y >= 100.0f);
+        TEST_ASSERT_TRUE(e.y <= 100.0f + 32.0f + 0.01f);
+        e.animTicks = 0;
+        e.y = 100.0f;
+        w.player.x = e.x;
+        w.player.y = e.y - static_cast<float>(w.player.height) + 4.0f;
+        w.player.vy = 1.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(e.type == EnemyType::Koopa);
+        TEST_ASSERT_TRUE(e.state == EnemyState::Walk);
+    }
+}
+
 void test_level_spawns_are_clear(void) {
     // Regression guard (World 1-2 spawned inside the castle doorway at col 2,
     // walled in on both sides): every level's start spawn must have a free
@@ -1608,6 +1785,8 @@ int main(int, char**) {
     RUN_TEST(test_world12_piranha_plant_hurts_and_dies_to_fireball_or_star);
     RUN_TEST(test_title_flow_game_over_and_continue);
     RUN_TEST(test_checkpoint_respawn_after_halfway);
+    RUN_TEST(test_athletic_platform_kinds);
+    RUN_TEST(test_paratroopas_hop_hover_and_lose_wings);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

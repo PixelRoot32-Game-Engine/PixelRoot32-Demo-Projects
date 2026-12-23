@@ -105,7 +105,9 @@ struct Coin {
     bool collected = false;
 };
 
-enum class EnemyType : uint8_t { Goomba, Koopa, RedKoopa, PiranhaPlant };
+enum class EnemyType : uint8_t {
+    Goomba, Koopa, RedKoopa, PiranhaPlant, ParatroopaGreen, ParatroopaRed
+};
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
 };
@@ -127,6 +129,8 @@ struct Enemy {
     /// and cycle stage (0 hidden wait, 1 rising, 2 out wait, 3 lowering).
     uint8_t emerge = 0;
     uint8_t piranhaStage = 0;
+    /// Red Koopa Paratroopa hover origin (pixels) around which it patrols.
+    float baseY = 0.0f;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
@@ -171,17 +175,33 @@ struct Debris {
     uint8_t timer = 0;
 };
 
-/// A vertically moving platform (room-local pixel coordinates).
+/// Moving platform kinds (SMB1 athletic/overworld lifts).
+enum class PlatformKind : uint8_t {
+    Vertical = 0,    ///< climbs/descends, wraps at the ends
+    Horizontal = 1,  ///< moves left/right, wraps at the ends
+    Flimsy = 2,      ///< falls once the hero stands on it
+    Balance = 3,     ///< seesaw pair: weight on one side lowers it, raises the partner
+};
+
+/// A moving platform (room-local pixel coordinates).
 struct Platform {
     float x = 0.0f;
     float y = 0.0f;
     int w = 64;
     int h = 16;
-    float minY = 0.0f;
+    float minY = 0.0f;   ///< vertical travel range (min/max for Balance too)
     float maxY = 0.0f;
-    int8_t dir = 1;      ///< +1 down, -1 up
+    float minX = 0.0f;   ///< horizontal travel range (Horizontal kind)
+    float maxX = 0.0f;
+    int8_t dir = 1;      ///< +1 right/down, -1 left/up
     float speed = 0.5f;  ///< px / frame
     bool wrapped = false; ///< wrapped to the other end this tick (do not carry)
+    PlatformKind kind = PlatformKind::Vertical;
+    int8_t link = -1;    ///< Balance partner index, -1 = none
+    bool triggered = false; ///< Flimsy lift stepped on
+    float fallSpeed = 0.0f;
+    float moveX = 0.0f;  ///< displacement applied this tick (carry)
+    float moveY = 0.0f;
 };
 
 class World {
@@ -194,7 +214,7 @@ public:
     static constexpr int kMaxPopups = 32;
     static constexpr int kMaxDebris = 32;
     static constexpr int kMaxSfxEvents = 12;
-    static constexpr int kMaxPlatforms = 4;
+    static constexpr int kMaxPlatforms = 8;
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -392,6 +412,7 @@ private:
     void handleCeilingBump();
     void handleFlagpole();
     void handleWarps();
+    bool standingOnPlatform(const Platform& p) const;
     void stepPlatforms();
     void applyPlatformCarry();
 

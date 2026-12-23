@@ -124,6 +124,8 @@ enum EnemyFrame : uint8_t {
     kKoopaRedWalk0, kKoopaRedWalk1, kKoopaRedWalk2, kKoopaRedWalk3,
     kShellRed0, kShellRed1, kShellRed2, kShellRed3,
     kPiranhaClosed, kPiranhaOpen,
+    kKoopaParaWalk0, kKoopaParaWalk1, kKoopaParaWalk2, kKoopaParaWalk3,
+    kKoopaRedParaWalk0, kKoopaRedParaWalk1, kKoopaRedParaWalk2, kKoopaRedParaWalk3,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -153,6 +155,15 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     // Piranha Plant: 16x24 art bottom-aligned in the 16x32 cell.
     PR32_SPRITE(ENEMY_piranha0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_piranha1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    // Koopa Paratroopa (wings): green hops, red hovers; stomp removes wings.
+    PR32_SPRITE(ENEMY_koopa_para_walk0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_para_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_para_walk2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_para_walk3_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_para_walk0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_para_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_para_walk2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_koopa_red_para_walk3_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
 };
 
 enum ItemFrame : uint8_t {

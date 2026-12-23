@@ -465,8 +465,9 @@ void SuperPixelrootScene::syncPlatformActors() {
         actor->setPosition(Vector2(pr32::math::toScalar(p.x), pr32::math::toScalar(p.y)));
         // The engine carries a rider by the floor body's velocity; a wrap tick
         // must not carry (the platform teleports to the other end).
-        const float vy = p.wrapped ? 0.0f : p.dir * p.speed * rules::kTicksPerSecond;
-        actor->setVelocity(Vector2(pr32::math::toScalar(0.0f), pr32::math::toScalar(vy)));
+        const float vx = p.moveX * rules::kTicksPerSecond;
+        const float vy = p.moveY * rules::kTicksPerSecond;
+        actor->setVelocity(Vector2(pr32::math::toScalar(vx), pr32::math::toScalar(vy)));
     }
 }
 
@@ -649,7 +650,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     }
 
     const int camX = rnd(world.cameraX);
-    const bool overworldTheme = world.roomTheme() == rules::RoomTheme::Overworld;
+    const bool overworldTheme = world.roomTheme() != rules::RoomTheme::Underground;
 
     renderer.setDisplayOffset(0, 0);
     if (overworldTheme) {
@@ -752,7 +753,7 @@ void SuperPixelrootScene::drawPlatforms(pr32::graphics::Renderer& renderer) {
 
 void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) {
     using namespace assets;
-    const bool overworldTheme = world.roomTheme() == rules::RoomTheme::Overworld;
+    const bool overworldTheme = world.roomTheme() != rules::RoomTheme::Underground;
     auto eraseTile = [&](int x, int y) {
         if (overworldTheme) {
             renderer.drawFilledRectangleW(x, y, 16, 16, kColSkyBlue);
@@ -814,7 +815,9 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
             if (e.state == rules::EnemyState::Walk) {
                 // Koopa art is 16x24 (NES size) bottom-aligned in its 16x32
                 // cell, so the 24 px hitbox lines up with the feet and cap.
-                const uint8_t base = red ? kKoopaRedWalk0 : kKoopaWalk0;
+                uint8_t base = red ? kKoopaRedWalk0 : kKoopaWalk0;
+                if (e.type == rules::EnemyType::ParatroopaGreen) base = kKoopaParaWalk0;
+                if (e.type == rules::EnemyType::ParatroopaRed) base = kKoopaRedParaWalk0;
                 const Sprite4bpp* spr =
                     &kEnemies[base + (e.animTicks / 8) % kKoopaWalkFrames];
                 renderer.drawSprite(*spr, rnd(e.x - 1.0f),

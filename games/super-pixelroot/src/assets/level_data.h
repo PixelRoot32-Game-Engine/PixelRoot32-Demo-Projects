@@ -17,7 +17,8 @@ struct EnemyDef { uint8_t room; uint8_t x; uint8_t y; uint8_t type; uint8_t grou
 struct CoinDef { uint8_t room; uint8_t x; uint8_t y; };
 struct PlatformDef { uint8_t room; uint8_t x; uint8_t widthTiles;
                      uint8_t startRow; uint8_t minRow; uint8_t maxRow;
-                     int8_t dir; uint8_t speed16; };
+                     int8_t dir; uint8_t speed16; uint8_t kind;
+                     uint8_t minCol; uint8_t maxCol; uint8_t link; };
 struct TextDef { uint8_t room; uint8_t x; uint8_t y; const char* text; };
 
 namespace level_1_1 {
@@ -575,10 +576,10 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 34;
 inline constexpr PlatformDef kPlatforms[] = {
-    {1, 139, 4, 7, 1, 13, 1, 8},
-    {1, 139, 4, 13, 1, 13, 1, 8},
-    {1, 154, 4, 1, 1, 13, -1, 8},
-    {1, 154, 4, 9, 1, 13, -1, 8},
+    {1, 139, 4, 7, 1, 13, 1, 8, 0, 0, 0, 255},
+    {1, 139, 4, 13, 1, 13, 1, 8, 0, 0, 0, 255},
+    {1, 154, 4, 1, 1, 13, -1, 8, 0, 0, 0, 255},
+    {1, 154, 4, 9, 1, 13, -1, 8, 0, 0, 0, 255},
 };
 inline constexpr int kPlatformCount = 4;
 inline constexpr TextDef kTexts[] = {

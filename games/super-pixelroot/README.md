@@ -47,6 +47,23 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   (same room, small hero); before it, the room restarts at its start. Dying in
   a 1-2 room keeps that room (underground/end) instead of replaying the intro.
 
+## General SMB1 systems (in progress, single-player)
+
+- Platform kinds (`rules::PlatformKind`): `Vertical` (existing lifts, wrap at
+  the ends), `Horizontal` (left/right, wrap), `Flimsy` (stays put until the
+  hero stands on it, then accelerates downward carrying the rider) and
+  `Balance` (seesaw pair linked by index: weight on one side lowers it and
+  raises the partner, clamped to the travel range). Reader carries the rider
+  on both axes; the scene feeds the engine platform actors the per-tick
+  displacement. `RoomTheme::Athletic` exists (same sky palette).
+- Koopa Paratroopas: green hops continuously along the ground; red hovers
+  32 px up/down in place. Stomping either removes the wings and turns it into
+  a green Koopa Troopa (next stomp shells it); fireballs would kill them as
+  normal walkers.
+- No level uses the new kinds/enemies yet; they are covered by host tests
+  (`test_athletic_platform_kinds`,
+  `test_paratroopas_hop_hover_and_lose_wings`).
+
 ## Build, run, test
 
 Requirements: PlatformIO Core, the `native` platform (SDL2; on Windows the
@@ -342,7 +359,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 51/51 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 53/53 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -355,7 +372,8 @@ Verified:
   pipe A mouth with no input, slide/hide, control returned underground; and
   the single-player flow: title, WORLD card, Game Over -> title, A+Start
   continue/new game reset and the halfway checkpoint respawn on 1-1 col 80
-  and 1-2 col 96).
+  and 1-2 col 96; athletic platform kinds horizontal/flimsy/balance with
+  rider carry; Paratroopa green hop, red hover, wing loss -> green Koopa).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`

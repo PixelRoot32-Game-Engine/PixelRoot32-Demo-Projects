@@ -171,6 +171,62 @@
       "gw": 1,
       "gh": 2,
       "name": "piranha1"
+    },
+    {
+      "gx": 7,
+      "gy": 4,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_para_walk0"
+    },
+    {
+      "gx": 0,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_para_walk1"
+    },
+    {
+      "gx": 1,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_para_walk2"
+    },
+    {
+      "gx": 2,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_para_walk3"
+    },
+    {
+      "gx": 3,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_para_walk0"
+    },
+    {
+      "gx": 4,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_para_walk1"
+    },
+    {
+      "gx": 5,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_para_walk2"
+    },
+    {
+      "gx": 6,
+      "gy": 6,
+      "gw": 1,
+      "gh": 2,
+      "name": "koopa_red_para_walk3"
     }
   ],
   "image": {

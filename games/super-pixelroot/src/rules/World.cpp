@@ -102,6 +102,8 @@ void World::buildEnemies(uint8_t roomIndex) {
             case 1: e.type = EnemyType::Koopa; break;
             case 2: e.type = EnemyType::RedKoopa; break;
             case 3: e.type = EnemyType::PiranhaPlant; break;
+            case 4: e.type = EnemyType::ParatroopaGreen; break;
+            case 5: e.type = EnemyType::ParatroopaRed; break;
             default: e.type = EnemyType::Goomba; break;
         }
         e.state = EnemyState::Inactive;
@@ -123,6 +125,7 @@ void World::buildEnemies(uint8_t roomIndex) {
             e.h = (e.type == EnemyType::Goomba) ? kGoombaH : kKoopaH;
             e.x = static_cast<float>(ed.x) * 16.0f + 1.0f;
             e.y = static_cast<float>(ed.y) * 16.0f - static_cast<float>(e.h);
+            e.baseY = e.y;
         }
         enemies[enemyCount++] = e;
     }
@@ -157,9 +160,17 @@ void World::initPlatforms() {
         p.h = 16;
         p.minY = static_cast<float>(pd.minRow) * 16.0f;
         p.maxY = static_cast<float>(pd.maxRow) * 16.0f;
+        p.minX = static_cast<float>(pd.minCol) * 16.0f;
+        p.maxX = static_cast<float>(pd.maxCol) * 16.0f;
         p.dir = pd.dir;
         p.speed = static_cast<float>(pd.speed16) / 16.0f;
         p.wrapped = false;
+        p.kind = static_cast<PlatformKind>(pd.kind);
+        p.link = (pd.link == 0xFF) ? -1 : static_cast<int8_t>(pd.link);
+        p.triggered = false;
+        p.fallSpeed = 0.0f;
+        p.moveX = 0.0f;
+        p.moveY = 0.0f;
         platforms[platformCount++] = p;
     }
 }
@@ -221,7 +232,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     phase = Phase::Playing;
     phaseTimer = 0;
     ++levelRevision;
-    musicCue = (r.theme == RoomTheme::Overworld) ? MusicCue::Overworld : MusicCue::Underground;
+    musicCue = (r.theme != RoomTheme::Underground) ? MusicCue::Overworld : MusicCue::Underground;
 }
 
 void World::enterTitle() {
@@ -365,7 +376,7 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     ceilingHit_ = false;
     pendingWarp_ = 0xFF;
     ++levelRevision;
-    const bool overworld = (target.theme == RoomTheme::Overworld);
+    const bool overworld = (target.theme != RoomTheme::Underground);
     musicCue = player.starTicks > 0 ? MusicCue::Star
               : (overworld ? MusicCue::Overworld : MusicCue::Underground);
 }
@@ -921,6 +932,7 @@ void World::stepEnemies() {
                     : cameraX + static_cast<float>(kScreenW) +
                           24.0f * static_cast<float>(e.spawnGroup - 1);
                 e.y = static_cast<float>(e.spawnFeetRow) * 16.0f - static_cast<float>(e.h);
+                e.baseY = e.y;
                 e.vx = 0.0f;
                 e.vy = 0.0f;
             } else {
@@ -929,6 +941,16 @@ void World::stepEnemies() {
         }
         if (e.type == EnemyType::PiranhaPlant) {
             if (e.state == EnemyState::Piranha) stepPiranha(e);
+            continue;
+        }
+        // Red Koopa Paratroopa hovers up and down in place (32 px patrol).
+        if (e.type == EnemyType::ParatroopaRed && e.state == EnemyState::Walk) {
+            const int phase = static_cast<int>(e.animTicks % 128);
+            const float off = (phase < 64)
+                ? static_cast<float>(phase) * 0.5f
+                : static_cast<float>(128 - phase) * 0.5f;
+            e.y = e.baseY + off;
+            ++e.animTicks;
             continue;
         }
         if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) continue;
@@ -940,7 +962,7 @@ void World::stepEnemies() {
 
         float speed = 0.0f;
         if (e.state == EnemyState::Walk) {
-            speed = (e.type == EnemyType::Koopa) ? kKoopaSpeed : kGoombaSpeed;
+            speed = (e.type == EnemyType::Goomba) ? kGoombaSpeed : kKoopaSpeed;
         } else if (e.state == EnemyState::ShellMoving) {
             speed = kShellSpeed;
         }
@@ -956,6 +978,11 @@ void World::stepEnemies() {
             e.dir = static_cast<int8_t>(-e.dir);
         }
         if (floor) e.vy = 0.0f;
+        // Green Koopa Paratroopa hops continuously across the ground.
+        if (floor && e.state == EnemyState::Walk &&
+            e.type == EnemyType::ParatroopaGreen) {
+            e.vy = -3.0f;
+        }
         ++e.animTicks;
 
         // Red Koopa Troopas turn around at ledges instead of walking off.
@@ -1296,6 +1323,15 @@ void World::stepPlayerEnemyInteractions() {
                     e.state = EnemyState::Squashed;
                     e.timer = 0;
                     e.vx = 0.0f;
+                } else if (e.type == EnemyType::ParatroopaGreen ||
+                           e.type == EnemyType::ParatroopaRed) {
+                    // Stomping a Paratroopa removes its wings; it becomes a
+                    // green Koopa Troopa (red ones fall and walk like green).
+                    e.type = EnemyType::Koopa;
+                    e.dir = -1;
+                    e.baseY = e.y;
+                    e.vx = 0.0f;
+                    e.vy = 0.0f;
                 } else {
                     const int oldH = e.h;
                     e.h = kShellH;
@@ -1361,7 +1397,7 @@ void World::stepTimers() {
         --player.starTicks;
         if (player.starTicks == 0 && phase == Phase::Playing) {
             // Starman wore off: back to the room theme.
-            musicCue = (roomDef().theme == RoomTheme::Overworld)
+            musicCue = (roomDef().theme != RoomTheme::Underground)
                 ? MusicCue::Overworld : MusicCue::Underground;
         }
     }
@@ -1512,32 +1548,95 @@ void World::handleWarps() {
     }
 }
 
+bool World::standingOnPlatform(const Platform& p) const {
+    if (!player.onGround) return false;
+    const float feet = player.y + static_cast<float>(player.height);
+    if (std::fabs(feet - p.y) > 2.0f) return false;
+    const float cx = player.x + static_cast<float>(player.width) * 0.5f;
+    return cx >= p.x && cx <= p.x + static_cast<float>(p.w);
+}
+
 void World::stepPlatforms() {
     for (int i = 0; i < platformCount; ++i) {
+        platforms[i].wrapped = false;
+        platforms[i].moveX = 0.0f;
+        platforms[i].moveY = 0.0f;
+    }
+    for (int i = 0; i < platformCount; ++i) {
         Platform& p = platforms[i];
-        p.wrapped = false;
-        float ny = p.y + p.speed * static_cast<float>(p.dir);
-        if (p.dir > 0 && ny > p.maxY) {
-            ny = p.minY;
-            p.wrapped = true;
-        } else if (p.dir < 0 && ny < p.minY) {
-            ny = p.maxY;
-            p.wrapped = true;
+        switch (p.kind) {
+            case PlatformKind::Vertical: {
+                float ny = p.y + p.speed * static_cast<float>(p.dir);
+                if (p.dir > 0 && ny > p.maxY) {
+                    ny = p.minY;
+                    p.wrapped = true;
+                } else if (p.dir < 0 && ny < p.minY) {
+                    ny = p.maxY;
+                    p.wrapped = true;
+                }
+                if (!p.wrapped) p.moveY = ny - p.y;
+                p.y = ny;
+                break;
+            }
+            case PlatformKind::Horizontal: {
+                float nx = p.x + p.speed * static_cast<float>(p.dir);
+                if (p.dir > 0 && nx > p.maxX) {
+                    nx = p.minX;
+                    p.wrapped = true;
+                } else if (p.dir < 0 && nx < p.minX) {
+                    nx = p.maxX;
+                    p.wrapped = true;
+                }
+                if (!p.wrapped) p.moveX = nx - p.x;
+                p.x = nx;
+                break;
+            }
+            case PlatformKind::Flimsy: {
+                if (!p.triggered && standingOnPlatform(p)) {
+                    p.triggered = true;
+                    p.fallSpeed = 0.0f;
+                }
+                if (p.triggered) {
+                    p.fallSpeed += 0.2f;
+                    if (p.fallSpeed > 4.0f) p.fallSpeed = 4.0f;
+                    p.y += p.fallSpeed;
+                    p.moveY = p.fallSpeed;
+                }
+                break;
+            }
+            case PlatformKind::Balance: {
+                // Handled once per pair, on the lower index.
+                const int partner = p.link;
+                if (partner < 0 || partner >= platformCount || i > partner) break;
+                Platform& a = platforms[i];
+                Platform& b = platforms[partner];
+                const bool onA = standingOnPlatform(a);
+                const bool onB = standingOnPlatform(b);
+                float d = 0.0f;
+                if (onA && !onB) d = a.speed;
+                else if (onB && !onA) d = -a.speed;
+                if (d != 0.0f &&
+                    a.y + d >= a.minY && a.y + d <= a.maxY &&
+                    b.y - d >= b.minY && b.y - d <= b.maxY) {
+                    a.moveY = d;
+                    a.y += d;
+                    b.moveY = -d;
+                    b.y -= d;
+                }
+                break;
+            }
         }
-        p.y = ny;
     }
 }
 
 void World::applyPlatformCarry() {
     if (!player.onGround) return;
-    const float feet = player.y + static_cast<float>(player.height);
     for (int i = 0; i < platformCount; ++i) {
         const Platform& p = platforms[i];
         if (p.wrapped) continue;
-        if (std::fabs(feet - p.y) > 2.0f) continue;
-        const float cx = player.x + static_cast<float>(player.width) * 0.5f;
-        if (cx < p.x || cx > p.x + static_cast<float>(p.w)) continue;
-        player.y += p.speed * static_cast<float>(p.dir);
+        if (!standingOnPlatform(p)) continue;
+        player.x += p.moveX;
+        player.y += p.moveY;
         return;
     }
 }
