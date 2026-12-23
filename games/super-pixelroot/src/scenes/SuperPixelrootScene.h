@@ -62,6 +62,11 @@ public:
     /// Tool hook: place a jumping board (trampoline) at tile column tx, top
     /// row ty of the current room and build its 16x32 body.
     void debugAddTrampoline(int tx, int ty);
+    /// Tool hooks: place castle hazards of the current room (bench captures).
+    void debugAddLava(int tx, int ty, int wTiles, int hTiles);
+    void debugAddFireBar(int tx, int ty, int length, int speed, int dir);
+    void debugAddPodoboo(int tx, int ty);
+    void debugSpawnFlame(float x, float y, int targetY);
     /// Selects the level started by the next `init()` (native `--level 2`).
     void setStartLevel(rules::LevelId id) { startLevelOverride_ = id; }
 
@@ -161,6 +166,10 @@ private:
     void drawLevelTexts(pr32::graphics::Renderer& renderer);
     void drawBlocksOverlay(pr32::graphics::Renderer& renderer);
     void drawTrampolines(pr32::graphics::Renderer& renderer);
+    void drawLava(pr32::graphics::Renderer& renderer);
+    void drawFireBars(pr32::graphics::Renderer& renderer);
+    void drawPodoboos(pr32::graphics::Renderer& renderer);
+    void drawFlames(pr32::graphics::Renderer& renderer);
     void drawEnemies(pr32::graphics::Renderer& renderer);
     void drawItems(pr32::graphics::Renderer& renderer);
     void drawFireworks(pr32::graphics::Renderer& renderer);

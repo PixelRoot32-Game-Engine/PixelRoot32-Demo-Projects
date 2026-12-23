@@ -1781,6 +1781,242 @@ void test_trampoline_bounce_and_high_bounce(void) {
     }
 }
 
+void test_castle_lava_kills_like_a_pit(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.lavaCount = 1;
+    w.lava[0] = Lava{};
+    w.lava[0].tx = 10;
+    w.lava[0].ty = 11;
+    w.lava[0].w = 4;
+    w.lava[0].h = 3;
+    // Feet above the surface (row 10 = 160 < 176): safe.
+    w.teleportPlayerFeet(10.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    // Feet level with the surface but beside the pool: safe.
+    w.teleportPlayerFeet(9.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    // Feet reach the lava surface inside the pool: dies like a pit.
+    w.teleportPlayerFeet(11.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::Dying);
+}
+
+void test_firebar_spins_and_hurts(void) {
+    // Short bar = 6 fireballs, long = 12; slow spin = SMB1 0x28 per tick on
+    // the 8.8 state (32 angle steps per turn), clockwise adds / ccw subtracts.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.fireBarCount = 1;
+    FireBar& b = w.fireBars[0];
+    b = FireBar{};
+    b.tx = 20;
+    b.ty = 11;
+    b.length = 0;
+    b.speed = World::kFireBarSpeedSlow;
+    b.dir = 1;
+    TEST_ASSERT_EQUAL_INT(6, World::fireBarBallCount(0));
+    TEST_ASSERT_EQUAL_INT(12, World::fireBarBallCount(1));
+    w.teleportPlayerFeet(30.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    stepN(w, 64);   // 64 * 0x28 = 0x0A00 (angle step 10)
+    TEST_ASSERT_EQUAL_UINT16(0x0A00, static_cast<uint16_t>(b.spin & 0x1FFF));
+    b.dir = -1;
+    stepN(w, 10);   // subtract 10 * 0x28
+    TEST_ASSERT_EQUAL_UINT16(
+        static_cast<uint16_t>((0x0A00 - 10 * World::kFireBarSpeedSlow) & 0x1FFF),
+        b.spin);
+
+    // Contact: a ball box is 8x8 at the ball centre (pivot = tile centre).
+    // Angle 0 puts the balls straight up from the pivot.
+    const float px = 20.0f * 16.0f + 8.0f;   // pivot x = 328
+    const float py = 11.0f * 16.0f + 8.0f;   // pivot y = 184
+    {
+        // Long bar (12 balls): ball part 10 sits 80 px above the pivot at
+        // angle 0; the hero standing there is hurt.
+        World wl;
+        wl.newGame();
+        wl.enemyCount = 0;
+        wl.fireBarCount = 1;
+        wl.fireBars[0] = FireBar{};
+        FireBar& bar = wl.fireBars[0];
+        bar.tx = 20;
+        bar.ty = 11;
+        bar.length = 1;
+        bar.speed = World::kFireBarSpeedSlow;
+        bar.dir = 1;
+        float bx = 0.0f, by = 0.0f;
+        wl.fireBarBall(bar, 10, bx, by);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, px, bx);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, py - 80.0f, by);
+        wl.teleportPlayerFeet(bx - 6.0f, by + 4.0f);
+        wl.player.onGround = false;
+        wl.debugStep(InputState{});
+        TEST_ASSERT_TRUE(wl.phase == Phase::Dying);
+    }
+    {
+        // Short bar (6 balls): no ball at part 10 (radius 40 max), so the
+        // same hero spot is safe; the outer short-ball radius (part 5) hurts.
+        World ws;
+        ws.newGame();
+        ws.enemyCount = 0;
+        ws.fireBarCount = 1;
+        ws.fireBars[0] = FireBar{};
+        FireBar& bar = ws.fireBars[0];
+        bar.tx = 20;
+        bar.ty = 11;
+        bar.length = 0;
+        bar.speed = World::kFireBarSpeedSlow;
+        bar.dir = 1;
+        ws.teleportPlayerFeet(px - 6.0f, py - 80.0f + 4.0f);
+        ws.player.onGround = false;
+        ws.debugStep(InputState{});
+        TEST_ASSERT_TRUE(ws.phase == Phase::Playing);
+        ws.teleportPlayerFeet(px - 6.0f, py - 40.0f + 4.0f);  // part 5 at angle 0
+        ws.player.onGround = false;
+        ws.debugStep(InputState{});
+        TEST_ASSERT_TRUE(ws.phase == Phase::Dying);
+        // Starman ignores the fire bar.
+        World wstar;
+        wstar.newGame();
+        wstar.enemyCount = 0;
+        wstar.fireBarCount = 1;
+        wstar.fireBars[0] = FireBar{};
+        FireBar& sb = wstar.fireBars[0];
+        sb.tx = 20;
+        sb.ty = 11;
+        sb.length = 0;
+        sb.speed = World::kFireBarSpeedSlow;
+        sb.dir = 1;
+        wstar.teleportPlayerFeet(px - 6.0f, py - 40.0f + 4.0f);
+        wstar.player.onGround = false;
+        wstar.player.starTicks = 10;
+        wstar.debugStep(InputState{});
+        TEST_ASSERT_TRUE(wstar.phase == Phase::Playing);
+    }
+}
+
+void test_podoboo_leaps_from_lava_and_hurts(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.podobooCount = 1;
+    Podoboo& p = w.podoboos[0];
+    p = Podoboo{};
+    p.tx = 20;
+    p.ty = 11;                      // lava surface row 11 (y = 176)
+    p.y = 11.0f * 16.0f;
+    w.teleportPlayerFeet(30.0f * 16.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});      // hidden, wait 0: relaunch at -7 px/tick
+    TEST_ASSERT_TRUE(p.active);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -7.0f, p.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f, p.y);
+    const float surface = 11.0f * 16.0f;
+    float minY = p.y;
+    int air = 0;
+    for (int i = 0; i < 260 && p.active; ++i) {
+        w.debugStep(InputState{});
+        if (p.active) {
+            if (p.y < minY) minY = p.y;
+            ++air;
+        }
+    }
+    TEST_ASSERT_FALSE(p.active);                     // fell back into the lava
+    TEST_ASSERT_TRUE(surface - minY > 200.0f);       // SMB1 leap apex (~224 px)
+    TEST_ASSERT_TRUE(air > 100);
+    TEST_ASSERT_EQUAL_UINT8(World::kPodobooHideTicks, p.wait);
+    stepN(w, World::kPodobooHideTicks);              // hidden wait elapses
+    TEST_ASSERT_FALSE(p.active);
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(p.active);                      // leaps again
+
+    // Contact with the 8x8 bubble hurts; Starman ignores it.
+    {
+        World wc;
+        wc.newGame();
+        wc.enemyCount = 0;
+        wc.podobooCount = 1;
+        Podoboo& q = wc.podoboos[0];
+        q = Podoboo{};
+        q.tx = 20;
+        q.ty = 11;
+        q.y = 100.0f;
+        q.vy = 0.0f;
+        q.active = true;
+        wc.teleportPlayerFeet(322.0f, 104.0f);   // bubble centre (328, 100)
+        wc.player.onGround = false;
+        wc.debugStep(InputState{});
+        TEST_ASSERT_TRUE(wc.phase == Phase::Dying);
+        World wstar;
+        wstar.newGame();
+        wstar.enemyCount = 0;
+        wstar.podobooCount = 1;
+        Podoboo& q2 = wstar.podoboos[0];
+        q2 = Podoboo{};
+        q2.tx = 20;
+        q2.ty = 11;
+        q2.y = 100.0f;
+        q2.vy = 0.0f;
+        q2.active = true;
+        wstar.teleportPlayerFeet(322.0f, 104.0f);
+        wstar.player.onGround = false;
+        wstar.player.starTicks = 10;
+        wstar.debugStep(InputState{});
+        TEST_ASSERT_TRUE(wstar.phase == Phase::Playing);
+    }
+}
+
+void test_bowser_flame_travels_left_and_hurts(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    w.spawnFlame(200.0f, 150.0f, 128);
+    Flame& f = w.flames[0];
+    TEST_ASSERT_TRUE(f.active);
+    TEST_ASSERT_EQUAL_INT8(-1, f.yDir);          // 150 -> 128: drifts up
+    stepN(w, 10);                                // 2,1,1,1 per 4 ticks: 13 px
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 187.0f, f.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 140.0f, f.y);
+    stepN(w, 30);                                // reaches the target row, stops
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 150.0f, f.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 128.0f, f.y);
+    TEST_ASSERT_EQUAL_INT8(0, f.yDir);
+    f.x = -30.0f;                                // left the screen: gone
+    w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(f.active);
+
+    // Contact with the 24x8 flame hurts; Starman ignores it.
+    {
+        World wc;
+        wc.newGame();
+        wc.enemyCount = 0;
+        wc.spawnFlame(100.0f, 100.0f, 128);
+        wc.teleportPlayerFeet(102.0f, 108.0f);
+        wc.player.onGround = false;
+        wc.debugStep(InputState{});
+        TEST_ASSERT_TRUE(wc.phase == Phase::Dying);
+        World wstar;
+        wstar.newGame();
+        wstar.enemyCount = 0;
+        wstar.spawnFlame(100.0f, 100.0f, 128);
+        wstar.teleportPlayerFeet(102.0f, 108.0f);
+        wstar.player.onGround = false;
+        wstar.player.starTicks = 10;
+        wstar.debugStep(InputState{});
+        TEST_ASSERT_TRUE(wstar.phase == Phase::Playing);
+    }
+}
+
 void test_level_spawns_are_clear(void) {
     // Regression guard (World 1-2 spawned inside the castle doorway at col 2,
     // walled in on both sides): every level's start spawn must have a free
@@ -1893,6 +2129,10 @@ int main(int, char**) {
     RUN_TEST(test_athletic_platform_kinds);
     RUN_TEST(test_paratroopas_hop_hover_and_lose_wings);
     RUN_TEST(test_trampoline_bounce_and_high_bounce);
+    RUN_TEST(test_castle_lava_kills_like_a_pit);
+    RUN_TEST(test_firebar_spins_and_hurts);
+    RUN_TEST(test_podoboo_leaps_from_lava_and_hurts);
+    RUN_TEST(test_bowser_flame_travels_left_and_hurts);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

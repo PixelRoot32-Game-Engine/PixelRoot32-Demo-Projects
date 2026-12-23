@@ -178,7 +178,70 @@ void World::initPlatforms() {
 void World::loadRoomObjects(uint8_t roomIndex) {
     buildBlocks(roomIndex);
     buildEnemies(roomIndex);
+    buildRoomHazards(roomIndex);
+}
+
+void World::buildRoomHazards(uint8_t roomIndex) {
     buildTrampolines(roomIndex);
+    buildLava(roomIndex);
+    buildFireBars(roomIndex);
+    buildPodoboos(roomIndex);
+}
+
+void World::buildLava(uint8_t roomIndex) {
+    lavaCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.lavaCount && lavaCount < kMaxLava; ++i) {
+        const level_data::LavaDef& ld = d.lava[i];
+        if (ld.room != roomIndex) continue;
+        Lava l;
+        l.tx = ld.x;
+        l.ty = ld.y;
+        l.w = ld.widthTiles;
+        l.h = ld.heightTiles;
+        lava[lavaCount++] = l;
+    }
+    for (int i = lavaCount; i < kMaxLava; ++i) lava[i] = Lava{};
+}
+
+void World::buildFireBars(uint8_t roomIndex) {
+    fireBarCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.fireBarCount && fireBarCount < kMaxFireBars; ++i) {
+        const level_data::FireBarDef& fd = d.fireBars[i];
+        if (fd.room != roomIndex) continue;
+        FireBar b;
+        b.tx = fd.x;
+        b.ty = fd.y;
+        b.length = fd.length;
+        b.speed = fd.speed ? kFireBarSpeedFast : kFireBarSpeedSlow;
+        b.dir = fd.dir ? -1 : 1;
+        fireBars[fireBarCount++] = b;
+    }
+    for (int i = fireBarCount; i < kMaxFireBars; ++i) fireBars[i] = FireBar{};
+}
+
+void World::buildPodoboos(uint8_t roomIndex) {
+    podobooCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.podobooCount && podobooCount < kMaxPodoboos; ++i) {
+        const level_data::PodobooDef& pd = d.podoboos[i];
+        if (pd.room != roomIndex) continue;
+        Podoboo p;
+        p.tx = pd.x;
+        p.ty = pd.y;
+        p.y = static_cast<float>(pd.y) * 16.0f;  // starts at the lava surface
+        podoboos[podobooCount++] = p;
+    }
+    for (int i = podobooCount; i < kMaxPodoboos; ++i) podoboos[i] = Podoboo{};
+}
+
+MusicCue World::roomMusic() const {
+    switch (roomDef().theme) {
+        case RoomTheme::Underground: return MusicCue::Underground;
+        case RoomTheme::Castle: return MusicCue::Castle;
+        default: return MusicCue::Overworld;
+    }
 }
 
 void World::buildTrampolines(uint8_t roomIndex) {
@@ -216,6 +279,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     for (auto& p : popups) p = Popup{};
     for (auto& x : debris) x = Debris{};
     for (auto& fw : fireworks) fw = Firework{};
+    for (auto& fl : flames) fl = Flame{};
     fireworksDue_ = 0;
     fireworksLeft_ = 0;
     fireworkTimer_ = 0;
@@ -250,7 +314,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     phase = Phase::Playing;
     phaseTimer = 0;
     ++levelRevision;
-    musicCue = (r.theme != RoomTheme::Underground) ? MusicCue::Overworld : MusicCue::Underground;
+    musicCue = roomMusic();
 }
 
 void World::enterTitle() {
@@ -357,8 +421,8 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     if (!fromSub) {
         loadRoomObjects(room);
     } else {
-        // The main room's jumping boards are static and come back idle.
-        buildTrampolines(room);
+        // The main room's static hazards come back in their idle state.
+        buildRoomHazards(room);
     }
     initPlatforms();
 
@@ -367,6 +431,7 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     for (auto& p : popups) p = Popup{};
     for (auto& x : debris) x = Debris{};
     for (auto& fw : fireworks) fw = Firework{};
+    for (auto& fl : flames) fl = Flame{};
     fireworksDue_ = 0;
     fireworksLeft_ = 0;
     fireworkTimer_ = 0;
@@ -399,9 +464,7 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     ceilingHit_ = false;
     pendingWarp_ = 0xFF;
     ++levelRevision;
-    const bool overworld = (target.theme != RoomTheme::Underground);
-    musicCue = player.starTicks > 0 ? MusicCue::Star
-              : (overworld ? MusicCue::Overworld : MusicCue::Underground);
+    musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
 }
 
 void World::applyWarp(const WarpDef& warp) {
@@ -1434,8 +1497,7 @@ void World::stepTimers() {
         --player.starTicks;
         if (player.starTicks == 0 && phase == Phase::Playing) {
             // Starman wore off: back to the room theme.
-            musicCue = (roomDef().theme != RoomTheme::Underground)
-                ? MusicCue::Overworld : MusicCue::Underground;
+            musicCue = roomMusic();
         }
     }
 
@@ -1745,6 +1807,129 @@ void World::stepTrampolines() {
     }
 }
 
+void World::fireBarBall(const FireBar& bar, int part, float& bx, float& by) const {
+    const float cx = static_cast<float>(bar.tx) * 16.0f + 8.0f;
+    const float cy = static_cast<float>(bar.ty) * 16.0f + 8.0f;
+    // SMB1 FirebarSpinState: 32 angle steps per turn, ball `part` at 8 px
+    // steps along the ray. State increasing sweeps up -> right -> down -> left
+    // (clockwise on screen, matching SMB1 FirebarSpinDirection 0).
+    const int angle = static_cast<int>((bar.spin >> 8) & 0x1F);
+    const float th = static_cast<float>(angle) * (6.2831853f / 32.0f);
+    const float r = static_cast<float>(part) * kFireBarStepPx;
+    bx = cx + r * std::sin(th);
+    by = cy - r * std::cos(th);
+}
+
+void World::spawnFlame(float x, float y, int targetY) {
+    for (auto& f : flames) {
+        if (f.active) continue;
+        f = Flame{};
+        f.active = true;
+        f.x = x;
+        f.y = y;
+        f.targetY = targetY;
+        f.yDir = (y < static_cast<float>(targetY)) ? 1
+               : (y > static_cast<float>(targetY) ? -1 : 0);
+        return;
+    }
+}
+
+void World::stepFireBars() {
+    for (int i = 0; i < fireBarCount; ++i) {
+        FireBar& bar = fireBars[i];
+        // SMB1 FirebarSpin: add/subtract the speed byte into the 8.8 spin
+        // state; the high byte is masked to 5 bits (32 angle steps per turn).
+        const int delta = static_cast<int>(bar.dir) * static_cast<int>(bar.speed);
+        bar.spin = static_cast<uint16_t>(
+            (static_cast<int>(bar.spin) + delta) & 0x1FFF);
+        const int balls = fireBarBallCount(bar.length);
+        for (int part = 0; part < balls; ++part) {
+            float bx = 0.0f, by = 0.0f;
+            fireBarBall(bar, part, bx, by);
+            if (!overlapPlayer(bx - 4.0f, by - 4.0f, 8, 8)) continue;
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
+        }
+    }
+}
+
+void World::stepPodoboos() {
+    for (int i = 0; i < podobooCount; ++i) {
+        Podoboo& p = podoboos[i];
+        const float surface = static_cast<float>(p.ty) * 16.0f;
+        const float cx = static_cast<float>(p.tx) * 16.0f + 8.0f;
+        if (!p.active) {
+            if (p.wait > 0) {
+                --p.wait;
+                continue;
+            }
+            // SMB1 MovePodoboo relaunch: upward speed $F9 (-7 px/tick).
+            p.active = true;
+            p.y = surface;
+            p.vy = -kPodobooJumpSpeed;
+        } else {
+            // SMB1 MoveJ_EnemyVertically: gravity 0x1C/256, fall cap 3.
+            p.vy += kPodobooGravity;
+            if (p.vy > kPodobooMaxFall) p.vy = kPodobooMaxFall;
+            p.y += p.vy;
+            if (p.vy > 0.0f && p.y >= surface) {
+                // Back in the lava: hide, then leap again.
+                p.active = false;
+                p.wait = kPodobooHideTicks;
+                continue;
+            }
+        }
+        if (overlapPlayer(cx - 4.0f, p.y - 4.0f, 8, 8)) {
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
+        }
+    }
+}
+
+void World::stepFlames() {
+    for (auto& f : flames) {
+        if (!f.active) continue;
+        // SMB1 ProcBowserFlame: X_MoveForce -= 0x40 each tick; the flame moves
+        // left 1 px plus a borrow (2, 1, 1, 1 ... -> 1.25 px/tick) and drifts
+        // 1 px/tick toward its FlameYPosData row.
+        const bool borrow = f.moveForce < 0x40;
+        f.moveForce = static_cast<uint8_t>(f.moveForce - 0x40);
+        f.x -= borrow ? 2.0f : 1.0f;
+        if (f.yDir != 0) {
+            const float target = static_cast<float>(f.targetY);
+            if (f.y != target) {
+                const float ny = f.y + static_cast<float>(f.yDir);
+                f.y = (f.yDir > 0) ? (ny > target ? target : ny)
+                                   : (ny < target ? target : ny);
+                if (f.y == target) f.yDir = 0;
+            }
+        }
+        if (f.x + static_cast<float>(kFlameWidth) < cameraX) {
+            f.active = false;  // left the screen (SMB1 OffscreenBoundsCheck)
+            continue;
+        }
+        if (overlapPlayer(f.x, f.y, 16, kFlameHeight)) {
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
+        }
+    }
+}
+
+bool World::touchesLava() const {
+    const float feet = player.y + static_cast<float>(player.height);
+    const float left = player.x;
+    const float right = player.x + static_cast<float>(player.width);
+    for (int i = 0; i < lavaCount; ++i) {
+        const Lava& l = lava[i];
+        const float lx = static_cast<float>(l.tx) * 16.0f;
+        const float ly = static_cast<float>(l.ty) * 16.0f;
+        const float lw = static_cast<float>(l.w) * 16.0f;
+        if (right <= lx || left >= lx + lw) continue;
+        if (feet >= ly) return true;
+    }
+    return false;
+}
+
 void World::respawnAfterDeath() {
     if (lives > 0) --lives;
     if (lives == 0) {
@@ -1977,6 +2162,12 @@ void World::endTick() {
     if (phase != Phase::Playing) return;
 
     stepTrampolines();
+    stepFireBars();
+    if (phase != Phase::Playing) return;
+    stepPodoboos();
+    if (phase != Phase::Playing) return;
+    stepFlames();
+    if (phase != Phase::Playing) return;
     stepEnemies();
     if (phase != Phase::Playing) return;
     stepFireballs();
@@ -2002,7 +2193,7 @@ void World::endTick() {
 
     if (!engineMovedPlayer_) applyPlatformCarry();
 
-    if (player.y > 256.0f) {
+    if (player.y > 256.0f || touchesLava()) {
         die();
     }
 }

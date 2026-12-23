@@ -70,11 +70,34 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   12 px/tick. Data: `level_data::TrampolineDef {room, x, y}`
   (x = column, y = top row); the scene draws the flat spring (white plate,
   orange coil, charcoal base) and builds its 16×32 body.
-- No level uses the new kinds/enemies/trampolines yet; they are covered by
-  host tests (`test_athletic_platform_kinds`,
+- Castle systems (S5/S10): `RoomTheme::Castle` (black backdrop, SMB1 castle
+  palette) and the `MusicCue::Castle` castle theme (`smb_castle`, 140 BPM
+  C-minor loop, `Nes` profile; the room-theme music selection now lives in
+  `World::roomMusic()`, and a Starman still overrides it and returns to it).
+  Lava pools (`LavaDef {room, x, y, widthTiles, heightTiles}`): top row is the
+  killing surface (pit-equivalent), cells stay non-solid; the scene clears the
+  region and paints the flat pool (red body, orange surface band, drifting
+  yellow crests). Fire-Bar (`FireBarDef {room, x, y, length, speed, dir}`):
+  rotates around a solid pivot tile with the SMB1 8.8 spin state (32 angle
+  steps per turn, speed byte 0x28 slow / 0x38 fast, dir clockwise adds /
+  counter-clockwise subtracts); 6 balls short / 12 long every 8 px along the
+  ray; an 8×8 ball hurts on contact (Starman ignores it). Podoboo
+  (`PodobooDef {room, x, y}` on a lava surface row): leaps at -7 px/tick with
+  SMB1 gravity 0x1C/256 (max fall 3, ~224 px apex), falls back into the lava,
+  hides `kPodobooHideTicks` (32) ticks and leaps again; 8×8 contact hurts.
+  Bowser's flame: spawned by `World::spawnFlame(x, y, targetY)` (T7's boss
+  will use it), 24×8 three-block flame; SMB1 `X_MoveForce -= 0x40` travel
+  left (2,1,1,1 px per 4 ticks = 1.25 px/tick average), drifts 1 px/tick to
+  `targetY` and stops, hurts on contact (16×8 box), disappears off-screen
+  left.
+- No level uses the new kinds/enemies/trampolines/castle hazards yet; they
+  are covered by host tests (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
-  `test_trampoline_bounce_and_high_bounce`) and the `trampoline` bench
-  scenario.
+  `test_trampoline_bounce_and_high_bounce`,
+  `test_castle_lava_kills_like_a_pit`, `test_firebar_spins_and_hurts`,
+  `test_podoboo_leaps_from_lava_and_hurts`,
+  `test_bowser_flame_travels_left_and_hurts`) and the `trampoline` / `castle`
+  bench scenarios.
 
 ## Build, run, test
 
@@ -99,19 +122,20 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (54 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (58 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
-platform kinds and Paratroopas, and the jumping-board bounce/high-bounce
-cycle) and `test_smoke` (fixed-step and level data).
+platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
+and the castle hazards: lava kill, fire-bar spin/contact, Podoboo leap cycle,
+Bowser flame travel) and `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -237,7 +261,8 @@ Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
 `src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
 grid, sub-room flag, blocks, hidden blocks, enemies, coins, moving platforms,
-jumping boards, warps, decorative texts, flagpole/castle, next level) and the
+jumping boards, lava pools, fire bars, podoboos, warps, decorative texts,
+flagpole/castle, next level) and the
 generated data in
 `src/assets/level_data.h`; `src/scenes/` adapts it to the engine (physics
 actors, moving-platform actors, renderer, HUD, music/SFX playback). Adding a
@@ -255,7 +280,7 @@ ToolSuite export, never a script output.
 |---|---|---|
 | Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
-| Music Editor | `assets_src/music/*.pr32music` (overworld, underground, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
+| Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
 
 Export settings used in the app:
@@ -373,7 +398,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 54/54 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 58/58 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -391,10 +416,15 @@ Verified:
   jumping-board landing cycle (16-tick compress/rebound, sunk 16 px with the
   plate, horizontal speed frozen, launch -7 px/tick, fresh A press on stages
   2-4 -> -12 px/tick, A held from before the landing does not boost, two-tile
-  solidity and the 16 px landing window).
+  solidity and the 16 px landing window); castle hazards: lava surface kill
+  (also beside/above the pool safe), fire-bar 0x28 spin state clockwise /
+  counter-clockwise, 6/12 ball counts and long-vs-short outer contact,
+  Podoboo -7 leap with ~224 px apex and hide/re-leap, Bowser flame 1.25 px/tick
+  left travel + row drift/stop + off-screen deactivation, Starman ignoring
+  fire bars, Podoboos and flames).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

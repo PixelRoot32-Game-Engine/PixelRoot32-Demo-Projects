@@ -224,6 +224,46 @@ constexpr float trampolineTopOffset(uint8_t anim) {
     return (anim == 1 || anim == 3) ? 8.0f : (anim == 2 ? 16.0f : 0.0f);
 }
 
+/// Lava pool region (room-local tiles). The top row is the surface: touching
+/// it kills the hero like a pit (SMB1 water/lava metatiles, pit-equivalent).
+struct Lava {
+    uint8_t tx = 0, ty = 0;
+    uint8_t w = 0, h = 0;
+};
+
+/// SMB1 fire bar (Firebar): rotating ray of fireballs around a block centre.
+/// `length` 0 = short (6 fireballs incl. the pivot), 1 = long (12); the balls
+/// sit every 8 px along the ray. `spin` is the SMB1 8.8 spin state: low byte
+/// fraction, high byte & 31 = angle step (32 steps per turn). `speed` is the
+/// SMB1 FirebarSpinSpeed byte (0x28 slow, 0x38 fast); `dir` +1 = clockwise
+/// (state increases), -1 = counter-clockwise.
+struct FireBar {
+    uint8_t tx = 0, ty = 0;   ///< pivot tile (ball at its centre)
+    uint8_t length = 0;
+    uint16_t spin = 0;
+    uint8_t speed = 0x28;
+    int8_t dir = 1;
+};
+
+/// SMB1 Podoboo: an 8x8 lava bubble that leaps out of a lava pool.
+struct Podoboo {
+    uint8_t tx = 0, ty = 0;  ///< column and lava surface tile row
+    float y = 0.0f;          ///< bubble centre y (px)
+    float vy = 0.0f;
+    uint8_t wait = 0;        ///< hidden ticks left before the next leap
+    bool active = false;     ///< currently leaping (visible)
+};
+
+/// SMB1 Bowser flame: 24x8 three-block flame breath that travels left and
+/// drifts one px/tick toward its target row (FlameYPosData 112/128/144).
+struct Flame {
+    bool active = false;
+    float x = 0.0f, y = 0.0f;
+    int targetY = 0;
+    int8_t yDir = 0;       ///< +1 down, -1 up, 0 at the target row
+    uint8_t moveForce = 0; ///< SMB1 X_MoveForce accumulator (0x40 / tick)
+};
+
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
@@ -236,6 +276,10 @@ public:
     static constexpr int kMaxSfxEvents = 12;
     static constexpr int kMaxPlatforms = 8;
     static constexpr int kMaxTrampolines = 4;
+    static constexpr int kMaxLava = 8;
+    static constexpr int kMaxFireBars = 8;
+    static constexpr int kMaxPodoboos = 8;
+    static constexpr int kMaxFlames = 4;
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -267,6 +311,20 @@ public:
     static constexpr float kTrampolineStep = 2.0f;
     static constexpr float kTrampolineForce = 7.0f;
     static constexpr float kTrampolineForceHigh = 12.0f;
+    /// SMB1 castle hazards (Firebar, Podoboo, Bowser flame).
+    static constexpr uint8_t kFireBarSpeedSlow = 0x28;  ///< SMB1 spin speed byte
+    static constexpr uint8_t kFireBarSpeedFast = 0x38;
+    static constexpr float kFireBarStepPx = 8.0f;       ///< ball spacing along the ray
+    static constexpr int kFireBarShortBalls = 6;        ///< pivot + 5 (SMB1 short)
+    static constexpr int kFireBarLongBalls = 12;        ///< pivot + 11 (SMB1 long)
+    static constexpr float kPodobooGravity = 0x1C / 256.0f;  ///< SMB1 MoveJ gravity
+    static constexpr float kPodobooJumpSpeed = 7.0f;         ///< SMB1 $F9
+    static constexpr float kPodobooMaxFall = 3.0f;
+    /// Hidden ticks in the lava between Podoboo leaps (project timing; SMB1
+    /// cycles it from the LFSR).
+    static constexpr uint8_t kPodobooHideTicks = 32;
+    static constexpr int kFlameWidth = 24;
+    static constexpr int kFlameHeight = 8;
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -294,6 +352,14 @@ public:
 
     Trampoline trampolines[kMaxTrampolines];
     int trampolineCount = 0;
+
+    Lava lava[kMaxLava];
+    int lavaCount = 0;
+    FireBar fireBars[kMaxFireBars];
+    int fireBarCount = 0;
+    Podoboo podoboos[kMaxPodoboos];
+    int podobooCount = 0;
+    Flame flames[kMaxFlames];
 
     Firework fireworks[kMaxFireworks];
 
@@ -370,6 +436,15 @@ public:
     /// Interactive block hit from below (also used by host tests).
     void bumpBlockAt(int tx, int ty);
 
+    /// SMB1 fire bar ball count (6 short / 12 long) and ball centre for
+    /// `part` (0 = pivot, 1..count-1 along the ray).
+    static int fireBarBallCount(uint8_t length) {
+        return length ? kFireBarLongBalls : kFireBarShortBalls;
+    }
+    void fireBarBall(const FireBar& bar, int part, float& bx, float& by) const;
+    /// Spawns a Bowser flame at (x, y) drifting toward target row targetY.
+    void spawnFlame(float x, float y, int targetY);
+
     // --- Host-test / tool helpers -----------------------------------------
     void teleportPlayerFeet(float x, float feetY);
     /// Resets the game and starts directly in the bonus room (tools/tests).
@@ -430,9 +505,14 @@ private:
     void buildBlocks(uint8_t roomIndex);
     void buildEnemies(uint8_t roomIndex);
     void loadRoomObjects(uint8_t roomIndex);
+    void buildRoomHazards(uint8_t roomIndex);
     void buildTrampolines(uint8_t roomIndex);
+    void buildLava(uint8_t roomIndex);
+    void buildFireBars(uint8_t roomIndex);
+    void buildPodoboos(uint8_t roomIndex);
     void initCoins();
     void initPlatforms();
+    MusicCue roomMusic() const;
 
     // --- Tick pieces ------------------------------------------------------
     void emitSfx(Sfx s);
@@ -452,6 +532,10 @@ private:
     void stepPlatforms();
     void applyPlatformCarry();
     void stepTrampolines();
+    void stepFireBars();
+    void stepPodoboos();
+    void stepFlames();
+    bool touchesLava() const;
 
     void stepEnemies();
     void stepPiranha(Enemy& e);

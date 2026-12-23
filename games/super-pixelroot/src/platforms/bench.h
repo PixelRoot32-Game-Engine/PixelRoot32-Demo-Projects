@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -47,6 +47,8 @@
 //             through the WORLD 1-1 card and plays level 1-1
 //   trampoline  starts on a jumping board placed at 1-1 (10,11) and presses A
 //             during the compression, exercising the SMB1 high-bounce cycle
+//   castle    starts in the 1-2 underground (black backdrop) with a lava pool,
+//             a rotating fire bar, a Podoboo and a Bowser flame placed in view
 
 #ifdef PLATFORM_BENCH
 
@@ -121,6 +123,9 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         // the high bounce; release after the plate starts rebounding.
         in.jump = (frame >= 5 && frame < 9);
         return;
+    }
+    if (scenario == "castle") {
+        return;  // hazards animate on their own
     }
     if (scenario == "idle") {
         return;
@@ -198,6 +203,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "fireworks") return 900;
     if (scenario == "title") return 300;
     if (scenario == "trampoline") return 90;
+    if (scenario == "castle") return 90;
     return 900;
 }
 
@@ -406,6 +412,14 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugAddTrampoline(10, 11);
         superPixelrootScene.debugTeleportPlayer(10.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+    } else if (scenario == "castle") {
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        superPixelrootScene.debugAddLava(8, 10, 6, 5);
+        superPixelrootScene.debugAddFireBar(11, 6, 1, 1, 0);
+        superPixelrootScene.debugAddPodoboo(10, 10);
+        superPixelrootScene.debugSpawnFlame(220.0f, 200.0f, 128);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12

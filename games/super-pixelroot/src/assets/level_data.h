@@ -20,6 +20,11 @@ struct PlatformDef { uint8_t room; uint8_t x; uint8_t widthTiles;
                      int8_t dir; uint8_t speed16; uint8_t kind;
                      uint8_t minCol; uint8_t maxCol; uint8_t link; };
 struct TrampolineDef { uint8_t room; uint8_t x; uint8_t y; };
+struct LavaDef { uint8_t room; uint8_t x; uint8_t y;
+                 uint8_t widthTiles; uint8_t heightTiles; };
+struct FireBarDef { uint8_t room; uint8_t x; uint8_t y;
+                    uint8_t length; uint8_t speed; uint8_t dir; };
+struct PodobooDef { uint8_t room; uint8_t x; uint8_t y; };
 struct TextDef { uint8_t room; uint8_t x; uint8_t y; const char* text; };
 
 namespace level_1_1 {
@@ -199,6 +204,18 @@ inline constexpr TrampolineDef kTrampolines[] = {
     {0, 0, 0},
 };
 inline constexpr int kTrampolineCount = 0;
+inline constexpr LavaDef kLava[] = {
+    {0, 0, 0, 0, 0},
+};
+inline constexpr int kLavaCount = 0;
+inline constexpr FireBarDef kFireBars[] = {
+    {0, 0, 0, 0, 0, 0},
+};
+inline constexpr int kFireBarCount = 0;
+inline constexpr PodobooDef kPodoboos[] = {
+    {0, 0, 0},
+};
+inline constexpr int kPodobooCount = 0;
 inline constexpr TextDef kTexts[] = {
     {0, 0, 0, ""},
 };
@@ -591,6 +608,18 @@ inline constexpr TrampolineDef kTrampolines[] = {
     {0, 0, 0},
 };
 inline constexpr int kTrampolineCount = 0;
+inline constexpr LavaDef kLava[] = {
+    {0, 0, 0, 0, 0},
+};
+inline constexpr int kLavaCount = 0;
+inline constexpr FireBarDef kFireBars[] = {
+    {0, 0, 0, 0, 0, 0},
+};
+inline constexpr int kFireBarCount = 0;
+inline constexpr PodobooDef kPodoboos[] = {
+    {0, 0, 0},
+};
+inline constexpr int kPodobooCount = 0;
 inline constexpr TextDef kTexts[] = {
     {1, 178, 6, "WELCOME TO WARP ZONE!"},
     {1, 178, 8, "4"},

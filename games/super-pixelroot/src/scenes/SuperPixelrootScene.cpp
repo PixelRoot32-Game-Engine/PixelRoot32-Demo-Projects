@@ -22,6 +22,7 @@
 #include "generated/audio/smb_overworld.h"
 #include "generated/audio/smb_underground.h"
 #include "generated/audio/smb_star.h"
+#include "generated/audio/smb_castle.h"
 #include "generated/audio/smb_clear.h"
 #include "generated/audio/smb_death.h"
 #include "generated/audio/smb_gameover.h"
@@ -126,6 +127,13 @@ inline uint8_t jumpFrameFor(float vy) {
 
 inline bool maskBit(const uint8_t* mask, int index) {
     return (mask[index >> 3] & static_cast<uint8_t>(1u << (index & 7))) != 0;
+}
+
+// Overworld and athletic rooms show the sky backdrop; underground and castle
+// rooms keep the black backdrop (SMB1 castle palette).
+inline bool isSkyTheme(rules::RoomTheme theme) {
+    return theme == rules::RoomTheme::Overworld ||
+           theme == rules::RoomTheme::Athletic;
 }
 
 inline void setMaskBit(uint8_t* mask, int index) {
@@ -474,6 +482,40 @@ void SuperPixelrootScene::debugAddTrampoline(int tx, int ty) {
     buildTrampolineBodies();
 }
 
+void SuperPixelrootScene::debugAddLava(int tx, int ty, int wTiles, int hTiles) {
+    if (world.lavaCount >= rules::World::kMaxLava) return;
+    rules::Lava l;
+    l.tx = static_cast<uint8_t>(tx);
+    l.ty = static_cast<uint8_t>(ty);
+    l.w = static_cast<uint8_t>(wTiles);
+    l.h = static_cast<uint8_t>(hTiles);
+    world.lava[world.lavaCount++] = l;
+}
+
+void SuperPixelrootScene::debugAddFireBar(int tx, int ty, int length, int speed, int dir) {
+    if (world.fireBarCount >= rules::World::kMaxFireBars) return;
+    rules::FireBar b;
+    b.tx = static_cast<uint8_t>(tx);
+    b.ty = static_cast<uint8_t>(ty);
+    b.length = static_cast<uint8_t>(length);
+    b.speed = speed ? rules::World::kFireBarSpeedFast : rules::World::kFireBarSpeedSlow;
+    b.dir = dir ? -1 : 1;
+    world.fireBars[world.fireBarCount++] = b;
+}
+
+void SuperPixelrootScene::debugAddPodoboo(int tx, int ty) {
+    if (world.podobooCount >= rules::World::kMaxPodoboos) return;
+    rules::Podoboo p;
+    p.tx = static_cast<uint8_t>(tx);
+    p.ty = static_cast<uint8_t>(ty);
+    p.y = static_cast<float>(ty) * 16.0f;
+    world.podoboos[world.podobooCount++] = p;
+}
+
+void SuperPixelrootScene::debugSpawnFlame(float x, float y, int targetY) {
+    world.spawnFlame(x, y, targetY);
+}
+
 void SuperPixelrootScene::syncActorFromRules() {
     const int h = world.player.height;
     if (playerActor.width != world.player.width || playerActor.height != h) {
@@ -632,6 +674,11 @@ void SuperPixelrootScene::applyMusicCue(rules::MusicCue cue) {
             mp.setBPM(pr32::generated::music_SMB_Star::kBpm);
             mp.play(pr32::generated::music_SMB_Star::kTrack);
             break;
+        case rules::MusicCue::Castle:
+            mp.stop();
+            mp.setBPM(pr32::generated::music_SMB_Castle::kBpm);
+            mp.play(pr32::generated::music_SMB_Castle::kTrack);
+            break;
         case rules::MusicCue::Clear:
             mp.stop();
             mp.setBPM(pr32::generated::music_SMB_Clear::kBpm);
@@ -683,8 +730,10 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
         return;
     }
 
+    // 240x240 canvas note: castle rooms use the black backdrop like the
+    // underground; only overworld/athletic rooms fill the sky behind the map.
     const int camX = rnd(world.cameraX);
-    const bool overworldTheme = world.roomTheme() != rules::RoomTheme::Underground;
+    const bool overworldTheme = isSkyTheme(world.roomTheme());
 
     renderer.setDisplayOffset(0, 0);
     if (overworldTheme) {
@@ -715,10 +764,14 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     profile.tilemapUs += profileMicros() - profMark;
     profMark = profileMicros();
 #endif
+    drawLava(renderer);
     drawLevelTexts(renderer);
     drawPlatforms(renderer);
     drawBlocksOverlay(renderer);
     drawTrampolines(renderer);
+    drawFireBars(renderer);
+    drawPodoboos(renderer);
+    drawFlames(renderer);
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.blocksUs += profileMicros() - profMark;
     profMark = profileMicros();
@@ -788,7 +841,7 @@ void SuperPixelrootScene::drawPlatforms(pr32::graphics::Renderer& renderer) {
 
 void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) {
     using namespace assets;
-    const bool overworldTheme = world.roomTheme() != rules::RoomTheme::Underground;
+    const bool overworldTheme = isSkyTheme(world.roomTheme());
     auto eraseTile = [&](int x, int y) {
         if (overworldTheme) {
             renderer.drawFilledRectangleW(x, y, 16, 16, kColSkyBlue);
@@ -822,7 +875,7 @@ void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) 
 }
 
 void SuperPixelrootScene::drawTrampolines(pr32::graphics::Renderer& renderer) {
-    const bool overworldTheme = world.roomTheme() != rules::RoomTheme::Underground;
+    const bool overworldTheme = isSkyTheme(world.roomTheme());
     for (int i = 0; i < world.trampolineCount; ++i) {
         const rules::Trampoline& t = world.trampolines[i];
         const int x = static_cast<int>(t.tx) * 16;
@@ -850,6 +903,79 @@ void SuperPixelrootScene::drawTrampolines(pr32::graphics::Renderer& renderer) {
             }
         }
         renderer.drawFilledRectangle(x, bottom - 4, 16, 4, kColCharcoal);
+    }
+}
+
+void SuperPixelrootScene::drawLava(pr32::graphics::Renderer& renderer) {
+    const bool sky = isSkyTheme(world.roomTheme());
+    const int wobble = static_cast<int>((animCounter / 8) % 16);
+    for (int i = 0; i < world.lavaCount; ++i) {
+        const rules::Lava& l = world.lava[i];
+        const int x = static_cast<int>(l.tx) * 16;
+        const int y = static_cast<int>(l.ty) * 16;
+        const int w = static_cast<int>(l.w) * 16;
+        const int h = static_cast<int>(l.h) * 16;
+        // The pool cells are not painted in the tilemap: clear to the room
+        // backdrop first, then draw the flat lava (red body, orange surface
+        // band, yellow crests drifting along the top).
+        if (sky) {
+            renderer.drawFilledRectangleW(x, y, w, h, kColSkyBlue);
+        } else {
+            renderer.drawFilledRectangle(x, y, w, h, kColBlack);
+        }
+        renderer.drawFilledRectangle(x, y + 4, w, h - 4, kColRed);
+        renderer.drawFilledRectangle(x, y, w, 4, kColOrange);
+        for (int bx = 0; bx < w; bx += 16) {
+            const int dx = (wobble + (bx / 16) * 5) % 16;
+            if (bx + dx + 6 > w) continue;
+            renderer.drawFilledRectangle(x + bx + dx, y, 6, 2, kColYellow);
+        }
+    }
+}
+
+void SuperPixelrootScene::drawFireBars(pr32::graphics::Renderer& renderer) {
+    using namespace assets;
+    const uint8_t frame = static_cast<uint8_t>((animCounter / 4) % 4);
+    const Sprite4bpp* spr = &kItems[kItemFireball0 + frame];
+    for (int i = 0; i < world.fireBarCount; ++i) {
+        const rules::FireBar& bar = world.fireBars[i];
+        const int balls = rules::World::fireBarBallCount(bar.length);
+        for (int part = 0; part < balls; ++part) {
+            float bx = 0.0f, by = 0.0f;
+            world.fireBarBall(bar, part, bx, by);
+            // The fireball art is an 8x8 blob at cell +4..+11; drawing the
+            // cell at (centre - 8) puts the blob on the ball centre.
+            renderer.drawSprite(*spr, rnd(bx - 8.0f), rnd(by - 8.0f), 0, false);
+        }
+    }
+}
+
+void SuperPixelrootScene::drawPodoboos(pr32::graphics::Renderer& renderer) {
+    for (int i = 0; i < world.podobooCount; ++i) {
+        const rules::Podoboo& p = world.podoboos[i];
+        if (!p.active) continue;
+        const int x = static_cast<int>(p.tx) * 16 + 4;  // 8 px centred on the column
+        const int y = rnd(p.y) - 4;
+        renderer.drawFilledRectangle(x, y, 8, 8, kColOrange);
+        renderer.drawFilledRectangle(x + 2, y + 2, 4, 4, kColYellow);
+        renderer.drawFilledRectangle(x + 2, y + 2, 2, 2, kColWhite);
+    }
+}
+
+void SuperPixelrootScene::drawFlames(pr32::graphics::Renderer& renderer) {
+    const bool flip = ((animCounter / 4) % 2) != 0;
+    for (const rules::Flame& f : world.flames) {
+        if (!f.active) continue;
+        const int x = rnd(f.x);
+        const int y = rnd(f.y);
+        // Three 8x8 blocks: hot head on the leading (left) edge, cooler tail.
+        for (int i = 0; i < 3; ++i) {
+            const bool hot = ((i + (flip ? 1 : 0)) % 2) == 0;
+            const Color col = (i == 0) ? (hot ? kColWhite : kColYellow)
+                            : (i == 1) ? (hot ? kColYellow : kColOrange)
+                                       : (hot ? kColOrange : kColRed);
+            renderer.drawFilledRectangle(x + i * 8, y, 8, 8, col);
+        }
     }
 }
 
