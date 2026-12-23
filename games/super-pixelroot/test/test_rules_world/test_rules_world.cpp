@@ -3377,6 +3377,233 @@ void test_hammer_bro_pair_stomp_and_hard_mode(void) {
     TEST_ASSERT_TRUE(fb.state == EnemyState::Dead);
 }
 
+static Enemy& addLakituSpawn(World& w, int col) {
+    Enemy& e = w.enemies[w.enemyCount++];
+    e = Enemy{};
+    e.type = EnemyType::Lakitu;
+    e.state = EnemyState::Inactive;
+    e.spawned = false;
+    e.spawnX = static_cast<uint8_t>(col);
+    e.spawnFeetRow = 4;
+    e.spawnRoom = w.room;
+    e.w = 14;
+    e.h = 24;
+    return e;
+}
+
+static Enemy& addSpinyAt(World& w, float x, float topY, bool egg = false) {
+    Enemy& e = w.enemies[w.enemyCount++];
+    e = Enemy{};
+    e.type = EnemyType::Spiny;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.spinyEgg = egg;
+    e.w = 14;
+    e.h = 14;
+    e.baseY = topY;
+    e.x = x;
+    e.y = topY;
+    e.dir = -1;
+    return e;
+}
+
+void test_lakitu_follows_drops_eggs_and_respawns(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    Enemy& l = addLakituSpawn(w, 5);
+    w.debugStep(InputState{});
+    // Spawns 32 px past the right screen edge at Y = $20 (PutAtRightExtent).
+    TEST_ASSERT_TRUE(l.spawned);
+    TEST_ASSERT_TRUE(l.state == EnemyState::Walk);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 240.0f + 32.0f, l.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kLakituTopY, l.y);
+    TEST_ASSERT_EQUAL_UINT8(World::kLakituEggTicks, l.lakituEggTimer);
+
+    // Idle hero: slow adjuster $15; far away the cloud drifts at
+    // ($15 - 16) / 16 px/tick toward the hero (left).
+    const float x0 = l.x;
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(0, static_cast<int>(l.lakituDir));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        -(World::kLakituAdjSlow - 16) / 16.0f, l.vx);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, x0 + l.vx, l.x);
+    TEST_ASSERT_TRUE(l.vx < 0.0f);
+
+    // Walking hero: adjuster $30; far away the speed is ($30 - 16)/16 = 2.0.
+    InputState right;
+    right.right = true;
+    for (int i = 0; i < 40; ++i) w.debugStep(right);
+    TEST_ASSERT_TRUE(w.player.vx > 1.0f && w.player.vx <= 1.5f);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f,
+        (World::kLakituAdjWalk - 16) / 16.0f, std::fabs(l.vx));
+
+    // CreateSpiny skips the egg while the hero is above Y = $2C.
+    w.player.y = 20.0f;
+    w.player.vy = 0.0f;
+    l.lakituEggTimer = 1;
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, w.enemyCount);
+    TEST_ASSERT_EQUAL_UINT8(World::kLakituEggTicks, l.lakituEggTimer);
+    w.player.y = 13.0f * 16.0f - static_cast<float>(w.player.height);
+    w.player.vy = 0.0f;
+    w.player.onGround = true;
+
+    // Egg drop: a Spiny egg appears at the cloud, 8 px above it, launched up
+    // at $FD with horizontal speed toward the hero; the timer reloads to $80.
+    // The new slot is processed in the same stepEnemies pass (gravity and the
+    // first move apply on this tick too).
+    const float lxBefore = l.x;
+    const float lyBefore = l.y;
+    l.lakituEggTimer = 1;
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(2, w.enemyCount);
+    TEST_ASSERT_EQUAL_UINT8(World::kLakituEggTicks, l.lakituEggTimer);
+    Enemy& egg = w.enemies[1];
+    TEST_ASSERT_TRUE(egg.type == EnemyType::Spiny);
+    TEST_ASSERT_TRUE(egg.spinyEgg);
+    TEST_ASSERT_TRUE(egg.state == EnemyState::Walk);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f,
+        -World::kSpinyEggSpeedUp + World::kSpinyEggGravity, egg.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, lxBefore + egg.vx, egg.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.06f, lyBefore - 8.0f + egg.vy, egg.y);
+    TEST_ASSERT_TRUE(egg.vx < 0.0f);  // hero on the left
+
+    // Move the hero to a safe spot to the right so the falling egg/Spiny does
+    // not interrupt the defeat/respawn and flagpole checks below.
+    w.player.x = 560.0f;
+    w.player.y = 13.0f * 16.0f - static_cast<float>(w.player.height);
+    w.player.vx = 0.0f;
+    w.player.vy = 0.0f;
+    w.player.onGround = true;
+
+    // Defeated Lakitu tumbles down, stays Inactive through the respawn
+    // countdown, then reappears at the right extent with a fresh egg timer.
+    l.state = EnemyState::Squashed;
+    l.vx = 0.0f;
+    l.vy = 0.0f;
+    l.x = 150.0f;
+    l.y = 40.0f;
+    int guard = 0;
+    while (l.state == EnemyState::Squashed && guard++ < 200) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(l.state == EnemyState::Inactive);
+    TEST_ASSERT_TRUE(l.lakituRespawnTimer > 0);
+    guard = 0;
+    while (l.state == EnemyState::Inactive && guard++ < 300) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(l.state == EnemyState::Walk);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        w.cameraX + 240.0f + World::kLakituEdgeOffset, l.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kLakituTopY, l.y);
+    TEST_ASSERT_EQUAL_UINT8(World::kLakituEggTicks, l.lakituEggTimer);
+
+    // Flagpole: once the hero grabs the pole the Playing tick stops, so the
+    // Lakitu stops moving and stops counting down its egg timer.
+    World fw;
+    fw.newGame();
+    fw.enemyCount = 0;
+    fw.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    Enemy& fl = addLakituSpawn(fw, 5);
+    fw.debugStep(InputState{});
+    fw.player.x = 3164.0f;
+    fw.player.y = 150.0f;
+    fw.player.onGround = false;
+    fw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(fw.phase == Phase::FlagSlide);
+    const float lx = fl.x;
+    const uint8_t le = fl.lakituEggTimer;
+    for (int i = 0; i < 20; ++i) fw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(fw.phase == Phase::FlagSlide);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, lx, fl.x);
+    TEST_ASSERT_EQUAL_UINT8(le, fl.lakituEggTimer);
+}
+
+void test_spiny_egg_hatches_and_spiny_rules(void) {
+    // Egg -> Spiny: the egg arcs up and falls with gravity $20/256, max fall
+    // 3, then hatches on the 1-1 floor and walks toward the hero at 0.5.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    Enemy& l = addLakituSpawn(w, 5);
+    w.debugStep(InputState{});
+    l.lakituEggTimer = 1;
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(2, w.enemyCount);
+    Enemy& egg = w.enemies[1];
+    TEST_ASSERT_TRUE(egg.spinyEgg);
+    const float startY = egg.y;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(egg.y < startY);  // rising at $FD
+    int guard = 0;
+    while (egg.spinyEgg && guard++ < 300) w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(egg.spinyEgg);
+    TEST_ASSERT_TRUE(egg.type == EnemyType::Spiny);
+    TEST_ASSERT_TRUE(egg.state == EnemyState::Walk);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f - 14.0f, egg.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kSpinySpeed, std::fabs(egg.vx));
+    TEST_ASSERT_TRUE(egg.vx < 0.0f);  // hero on the left
+
+    // Stomping a Spiny hurts the hero: the Spiny survives in Walk.
+    World sw;
+    sw.newGame();
+    sw.enemyCount = 0;
+    sw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    Enemy& s = addSpinyAt(sw, 100.0f, 13.0f * 16.0f - 14.0f);
+    sw.player.x = s.x;
+    sw.player.y = s.y - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.vy = 1.0f;
+    sw.player.onGround = false;
+    sw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(sw.phase == Phase::Dying);
+    TEST_ASSERT_TRUE(s.state == EnemyState::Walk);
+
+    // Fireballs kill a Spiny.
+    World fw;
+    fw.newGame();
+    fw.enemyCount = 0;
+    fw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    Enemy& fs = addSpinyAt(fw, 100.0f, 13.0f * 16.0f - 14.0f);
+    fw.fireballs[0] = Fireball{};
+    fw.fireballs[0].active = true;
+    fw.fireballs[0].w = 8;
+    fw.fireballs[0].h = 8;
+    fw.fireballs[0].x = fs.x + 2.0f;
+    fw.fireballs[0].y = fs.y + 2.0f;
+    fw.fireballs[0].vx = 2.0f;
+    fw.fireballs[0].vy = 0.0f;
+    fw.debugStep(InputState{});
+    TEST_ASSERT_FALSE(fw.fireballs[0].active);
+    TEST_ASSERT_TRUE(fs.state == EnemyState::Dead);
+
+    // A bumped block kills a Goomba standing on it but not a Spiny (the 1-1
+    // power-up block at col 21, row 9 has its top at y = 144).
+    World bw;
+    bw.newGame();
+    bw.enemyCount = 0;
+    bw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    Enemy& bs = addSpinyAt(bw, 337.0f, 9.0f * 16.0f - 14.0f);
+    Enemy& bg = bw.enemies[bw.enemyCount++];
+    bg = Enemy{};
+    bg.type = EnemyType::Goomba;
+    bg.state = EnemyState::Walk;
+    bg.spawned = true;
+    bg.w = 14;
+    bg.h = 14;
+    bg.x = 339.0f;
+    bg.y = 9.0f * 16.0f - 14.0f;
+    bg.dir = -1;
+    bw.bumpBlockAt(21, 9);
+    TEST_ASSERT_TRUE(bs.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(bg.state == EnemyState::Dead);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -3438,6 +3665,8 @@ int main(int, char**) {
     RUN_TEST(test_hard_mode_goombas_speed_and_narrow_lifts);
     RUN_TEST(test_hammer_bro_hop_throw_and_hammer_rules);
     RUN_TEST(test_hammer_bro_pair_stomp_and_hard_mode);
+    RUN_TEST(test_lakitu_follows_drops_eggs_and_respawns);
+    RUN_TEST(test_spiny_egg_hatches_and_spiny_rules);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -66,6 +66,8 @@
 //             col 154 and two Buzzy Beetles the hero hops over (stomps one)
 //   hammerbro 1-1 start: a Hammer Bro pair at cols 11 and 13 hops and throws
 //             hammers left toward the idle hero at col 5
+//   lakitu    1-1 start: the hero walks right while a Lakitu flies in from
+//             the right and drops Spiny Eggs that hatch into Spinies
 
 #ifdef PLATFORM_BENCH
 
@@ -184,6 +186,10 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "hammerbro") {
         return;  // the Hammer Bro pair hops and throws on its own
     }
+    if (scenario == "lakitu") {
+        in.right = true;  // walk right so the cloud follows and drops eggs
+        return;
+    }
     if (scenario == "water") {
         // Swimming foes (gray/red Cheep-cheeps, Blooper) move on their own;
         // the hero paddles every 70 frames and backs off left for the first
@@ -277,6 +283,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "buzzy") return 200;
     if (scenario == "hardmode") return 120;
     if (scenario == "hammerbro") return 100;
+    if (scenario == "lakitu") return 280;
     return 900;
 }
 
@@ -555,6 +562,13 @@ int main(int argc, char* argv[]) {
             superpixelroot::rules::EnemyType::HammerBro, 11, 13);
         superPixelrootScene.debugAddEnemy(
             superpixelroot::rules::EnemyType::HammerBro, 13, 13);
+    } else if (scenario == "lakitu") {
+        // 1-1 start: a Lakitu spawns at the right edge and follows the walking
+        // hero, dropping Spiny Eggs that hatch into Spinies.
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::Lakitu, 5, 4);
     } else if (scenario == "water") {
         // 1-2 underground room with swim mode on: gray and red swimming
         // Cheep-cheeps plus a Blooper in the open water around the hero.

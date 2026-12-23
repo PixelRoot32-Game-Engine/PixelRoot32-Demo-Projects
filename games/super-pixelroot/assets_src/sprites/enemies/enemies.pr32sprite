@@ -325,6 +325,48 @@
       "gw": 1,
       "gh": 2,
       "name": "hammer_bro3"
+    },
+    {
+      "gx": 5,
+      "gy": 9,
+      "gw": 1,
+      "gh": 1,
+      "name": "spiny_walk0"
+    },
+    {
+      "gx": 6,
+      "gy": 9,
+      "gw": 1,
+      "gh": 1,
+      "name": "spiny_walk1"
+    },
+    {
+      "gx": 7,
+      "gy": 9,
+      "gw": 1,
+      "gh": 1,
+      "name": "spiny_egg0"
+    },
+    {
+      "gx": 0,
+      "gy": 11,
+      "gw": 1,
+      "gh": 1,
+      "name": "spiny_egg1"
+    },
+    {
+      "gx": 1,
+      "gy": 11,
+      "gw": 1,
+      "gh": 2,
+      "name": "lakitu0"
+    },
+    {
+      "gx": 2,
+      "gy": 11,
+      "gw": 1,
+      "gh": 2,
+      "name": "lakitu1"
     }
   ],
   "image": {

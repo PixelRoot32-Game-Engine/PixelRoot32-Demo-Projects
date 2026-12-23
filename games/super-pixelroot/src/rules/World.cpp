@@ -114,6 +114,8 @@ void World::buildEnemies(uint8_t roomIndex) {
             case 8: e.type = EnemyType::Blooper; break;
             case 9: e.type = EnemyType::Buzzy; break;
             case 10: e.type = EnemyType::HammerBro; break;
+            case 11: e.type = EnemyType::Lakitu; break;
+            case 12: e.type = EnemyType::Spiny; break;
             default: e.type = EnemyType::Goomba; break;
         }
         // SMB1 Hard Mode: Little Goombas (single and group entries) become
@@ -141,7 +143,8 @@ void World::buildEnemies(uint8_t roomIndex) {
                                    e.type == EnemyType::CheepRed ||
                                    e.type == EnemyType::CheepGray ||
                                    e.type == EnemyType::Blooper ||
-                                   e.type == EnemyType::Buzzy);
+                                   e.type == EnemyType::Buzzy ||
+                                   e.type == EnemyType::Spiny);
             e.h = smallFoe ? kGoombaH : kKoopaH;
             e.x = static_cast<float>(ed.x) * 16.0f + 1.0f;
             e.y = static_cast<float>(ed.y) * 16.0f - static_cast<float>(e.h);
@@ -849,6 +852,7 @@ void World::bumpEnemiesOnBlock(int tx, int ty) {
     for (int i = 0; i < enemyCount; ++i) {
         Enemy& e = enemies[i];
         if (e.state != EnemyState::Walk && e.state != EnemyState::ShellIdle) continue;
+        if (e.type == EnemyType::Spiny) continue;  // SMB1 block bump cannot kill Spinies
         const float feet = e.y + static_cast<float>(e.h);
         if (std::fabs(feet - top) <= 3.0f && e.x + static_cast<float>(e.w) > left && e.x < right) {
             e.state = EnemyState::Dead;
@@ -1257,6 +1261,13 @@ void World::stepEnemies() {
             // groups appear at the screen's right edge, 24 px apart.
             const float trigger = cameraX + static_cast<float>(kScreenW) + 48.0f;
             if (static_cast<float>(e.spawnX) * 16.0f <= trigger) {
+                if (e.type == EnemyType::Lakitu) {
+                    // SMB1 Lakitu frenzy: the cloud always appears 32 px past
+                    // the right screen edge at Y = $20 (PutAtRightExtent).
+                    e.spawned = true;
+                    activateLakitu(e);
+                    continue;
+                }
                 if (e.type == EnemyType::CheepRed && !underwater()) {
                     // Red leaping Cheep-cheep (SMB1 FlyingCheepCheep): starts
                     // below the screen; at most kFlyingCheepMax in the air.
@@ -1310,7 +1321,8 @@ void World::stepEnemies() {
                                        e.type == EnemyType::CheepRed ||
                                        e.type == EnemyType::CheepGray ||
                                        e.type == EnemyType::Blooper ||
-                                       e.type == EnemyType::Buzzy);
+                                       e.type == EnemyType::Buzzy ||
+                                       e.type == EnemyType::Spiny);
                 e.h = smallFoe ? kGoombaH : kKoopaH;
                 e.x = (e.spawnGroup == 0)
                     ? static_cast<float>(e.spawnX) * 16.0f + 1.0f
@@ -1349,6 +1361,15 @@ void World::stepEnemies() {
                 continue;
             }
         }
+        // A defeated Lakitu (Squashed -> Inactive) reappears at the right
+        // extent once its respawn countdown expires (SMB1 Lakitu frenzy).
+        if (e.type == EnemyType::Lakitu && e.state == EnemyState::Inactive &&
+            e.spawned) {
+            if (e.lakituRespawnTimer > 0 && --e.lakituRespawnTimer == 0) {
+                activateLakitu(e);
+            }
+            continue;
+        }
         if (e.type == EnemyType::PiranhaPlant) {
             if (e.state == EnemyState::Piranha) stepPiranha(e);
             continue;
@@ -1365,15 +1386,24 @@ void World::stepEnemies() {
         }
         if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) continue;
         if (e.state == EnemyState::Squashed) {
-            if (e.type == EnemyType::HammerBro) {
+            if (e.type == EnemyType::HammerBro ||
+                e.type == EnemyType::Lakitu) {
                 // SMB1 EnemyStomped -> SetStun + d5 defeated state: the Hammer
-                // Bro tumbles straight down (MoveDefeatedEnemy: gravity $3D/256,
-                // max 3, no horizontal speed) and leaves the screen.
+                // Bro / Lakitu tumbles straight down (MoveDefeatedEnemy:
+                // gravity $3D/256, max 3, no horizontal speed) and leaves the
+                // screen. A Lakitu then waits to respawn at the right extent.
                 e.vy += kHammerBroGravity;
                 if (e.vy > kHammerBroMaxFall) e.vy = kHammerBroMaxFall;
                 e.y += e.vy;
                 ++e.animTicks;
-                if (e.y > 260.0f) e.state = EnemyState::Dead;
+                if (e.y > 260.0f) {
+                    if (e.type == EnemyType::Lakitu) {
+                        e.state = EnemyState::Inactive;
+                        e.lakituRespawnTimer = kLakituRespawnTicks;
+                    } else {
+                        e.state = EnemyState::Dead;
+                    }
+                }
                 continue;
             }
             ++e.timer;
@@ -1419,6 +1449,14 @@ void World::stepEnemies() {
         }
         if (e.type == EnemyType::HammerBro && e.state == EnemyState::Walk) {
             stepHammerBro(e, i);
+            continue;
+        }
+        if (e.type == EnemyType::Lakitu && e.state == EnemyState::Walk) {
+            stepLakitu(e);
+            continue;
+        }
+        if (e.type == EnemyType::Spiny && e.spinyEgg) {
+            stepSpinyEgg(e);
             continue;
         }
 
@@ -1485,6 +1523,7 @@ void World::stepEnemies() {
                 if (j == i) continue;
                 Enemy& o = enemies[j];
                 if (o.state != EnemyState::Walk && o.state != EnemyState::ShellIdle) continue;
+                if (o.type == EnemyType::Lakitu) continue;  // SMB1 EnemiesCollision skips Lakitu
                 if (aabb(e.x, e.y, e.w, e.h, o.x, o.y, o.w, o.h)) {
                     o.state = EnemyState::Dead;
                     addScorePopup(200, o.x + 7.0f, o.y);
@@ -1696,6 +1735,144 @@ bool World::hasFloorUnder(const Enemy& e) const {
     return isCellSolid(col, row);
 }
 
+void World::activateLakitu(Enemy& e) {
+    // SMB1 PutAtRightExtent: 32 px beyond the right screen edge, Y = $20.
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.w = kGoombaW;
+    e.h = kKoopaH;
+    e.x = cameraX + static_cast<float>(kScreenW) + kLakituEdgeOffset;
+    e.y = kLakituTopY;
+    e.baseY = e.y;
+    e.vx = 0.0f;
+    e.vy = 0.0f;
+    e.dir = -1;
+    e.animTicks = 0;
+    e.lakituEggTimer = kLakituEggTicks;
+    e.lakituRespawnTimer = 0;
+    e.lakituDir = 0;  // moving left off the right edge
+    e.lakituSpeed = 0.0f;
+    e.spinyEgg = false;
+    e.hammerJumpTimer = 0;
+    e.hammerThrowTimer = 0;
+    e.hammerAirTimer = 0;
+    e.hammerWalkTimer = 0;
+    e.hammerJumping = false;
+}
+
+void World::stepLakitu(Enemy& e) {
+    ++e.animTicks;
+    // SMB1 FrenzyEnemyTimer: one Spiny Egg every $80 frames; the last $10
+    // frames draw the raised-arm throw frame (EnemyGfxHandler alt frame).
+    if (e.lakituEggTimer > 0) --e.lakituEggTimer;
+    if (e.lakituEggTimer == 0) {
+        e.lakituEggTimer = kLakituEggTicks;
+        // SMB1 CreateSpiny: skip the drop while the hero is above $2C.
+        if (player.y >= kLakituMinPlayerY) spawnSpinyEgg(e);
+    }
+    // SMB1 MoveLakitu / PlayerLakituDiff: horizontal follow with the 60 px
+    // direction hysteresis and the distance-based speed (adjuster by hero
+    // motion minus (diff & $3C) >> 2 + 1, in 1/16 px/tick).
+    const float dx = e.x - player.x;
+    const float absDx = (dx >= 0.0f) ? dx : -dx;
+    const uint8_t sideDir = (dx >= 0.0f) ? 0 : 1;  // 0 = left, 1 = right
+    float diff = absDx;
+    bool holdSpeed = false;
+    if (diff >= kLakituMaxDiff) {
+        diff = kLakituMaxDiff;
+        if (sideDir != e.lakituDir) {
+            if (e.lakituDir == 0) {
+                e.lakituDir = sideDir;  // left -> right changes at once
+            } else {
+                // Moving right and far past the hero: decelerate 1/16 px/tick
+                // until stopped, then turn around.
+                e.lakituSpeed -= 1.0f / 16.0f;
+                if (e.lakituSpeed > 0.0f) {
+                    holdSpeed = true;
+                } else {
+                    e.lakituSpeed = 0.0f;
+                    e.lakituDir = sideDir;
+                }
+            }
+        }
+    }
+    if (!holdSpeed) {
+        const int steps = static_cast<int>(diff) / 4;  // 0..15
+        const float pvx = std::fabs(player.vx);
+        int adj = kLakituAdjSlow;
+        if (player.vx != 0.0f) {
+            adj = (pvx > kLakituRunSpeed) ? kLakituAdjRun : kLakituAdjWalk;
+        }
+        float raw = static_cast<float>(adj - (steps + 1));
+        if (raw < 1.0f) raw = 1.0f;
+        e.lakituSpeed = raw / 16.0f;
+    }
+    e.dir = (e.lakituDir == 1) ? 1 : -1;
+    e.vx = (e.lakituDir == 1) ? e.lakituSpeed : -e.lakituSpeed;
+    e.x += e.vx;
+}
+
+void World::spawnSpinyEgg(const Enemy& lakitu) {
+    // SMB1 CreateSpiny: a new Spiny in egg state (Enemy_State $05) takes a
+    // free enemy slot at the Lakitu's column, 8 px above it, launched upward
+    // at $FD with horizontal speed aimed toward the hero.
+    int slot = -1;
+    for (int i = 0; i < enemyCount; ++i) {
+        if (enemies[i].state == EnemyState::Dead) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (enemyCount >= kMaxEnemies) return;
+        slot = enemyCount++;
+    }
+    const float dx = lakitu.x - player.x;
+    const float absDx = (dx >= 0.0f) ? dx : -dx;
+    const float clamped = (absDx > kLakituMaxDiff) ? kLakituMaxDiff : absDx;
+    const int steps = static_cast<int>(clamped) / 4;
+    float raw = static_cast<float>(kSpinyEggAdj - (steps + 1));
+    if (raw < 4.0f) raw = 4.0f;
+    const int dir = (player.x < lakitu.x) ? -1 : 1;
+    Enemy& e = enemies[slot];
+    e = Enemy{};
+    e.type = EnemyType::Spiny;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.spinyEgg = true;
+    e.w = kGoombaW;
+    e.h = kGoombaH;
+    e.x = lakitu.x;
+    e.y = lakitu.y - 8.0f;  // SMB1 Enemy_Y_Position - 8
+    e.baseY = e.y;
+    e.dir = static_cast<int8_t>(dir);
+    e.vx = static_cast<float>(dir) * (raw / 16.0f);
+    e.vy = -kSpinyEggSpeedUp;
+    e.animTicks = 0;
+}
+
+void World::stepSpinyEgg(Enemy& e) {
+    // SMB1 Spiny Egg (state $05): gravity $20/256 with max fall 3; landing
+    // hatches it into a walking Spiny (LandEnemyProperly -> ProcEnemyDirection).
+    e.vy += kSpinyEggGravity;
+    if (e.vy > kSpinyEggMaxFall) e.vy = kSpinyEggMaxFall;
+    bool wall = false;
+    bool floor = false;
+    moveBox(e.x, e.y, e.w, e.h, e.vx, e.vy, wall, floor);
+    if (wall) e.vx = 0.0f;
+    ++e.animTicks;
+    if (e.y > 260.0f) {
+        e.state = EnemyState::Dead;
+        return;
+    }
+    if (floor) {
+        e.spinyEgg = false;
+        e.vy = 0.0f;
+        e.dir = (player.x < e.x) ? -1 : 1;
+        e.vx = static_cast<float>(e.dir) * kSpinySpeed;
+    }
+}
+
 void World::spawnFireball() {
     int activeCount = 0;
     for (const auto& f : fireballs) {
@@ -1756,7 +1933,14 @@ void World::stepFireballs() {
                     emitSfx(Sfx::Bump);
                     break;
                 }
-                e.state = EnemyState::Dead;
+                if (e.type == EnemyType::Lakitu) {
+                    // A defeated Lakitu falls off and respawns later.
+                    e.state = EnemyState::Squashed;
+                    e.vx = 0.0f;
+                    e.vy = 0.0f;
+                } else {
+                    e.state = EnemyState::Dead;
+                }
                 addScorePopup(100, e.x + 7.0f, e.y);
                 emitSfx(Sfx::Kick);
                 f.active = false;
@@ -1939,7 +2123,14 @@ void World::stepPlayerEnemyInteractions() {
 
         // Invincible (Starman): enemies die on contact, the hero takes no hit.
         if (player.starTicks > 0) {
-            e.state = EnemyState::Dead;
+            if (e.type == EnemyType::Lakitu) {
+                // Defeated Lakitu falls off and respawns later.
+                e.state = EnemyState::Squashed;
+                e.vx = 0.0f;
+                e.vy = 0.0f;
+            } else {
+                e.state = EnemyState::Dead;
+            }
             awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
             emitSfx(Sfx::Kick);
             continue;
@@ -1960,14 +2151,23 @@ void World::stepPlayerEnemyInteractions() {
             continue;
         }
 
+        // SMB1 EnemyStomped: Spinies (and their falling eggs) hurt on any
+        // contact, stomping included.
+        if (e.type == EnemyType::Spiny) {
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
+            continue;
+        }
+
         const bool stomp = player.vy > 0.05f &&
             ((player.y + static_cast<float>(player.height)) - e.y) <= 10.0f;
 
         if (e.state == EnemyState::Walk) {
             if (stomp) {
-                if (e.type == EnemyType::HammerBro) {
+                if (e.type == EnemyType::HammerBro ||
+                    e.type == EnemyType::Lakitu) {
                     // SMB1 EnemyStomped -> SetStun + defeated state d5: the
-                    // Hammer Bro tumbles down and leaves the screen.
+                    // Hammer Bro / Lakitu tumbles down and leaves the screen.
                     e.state = EnemyState::Squashed;
                     e.timer = 0;
                     e.vx = 0.0f;

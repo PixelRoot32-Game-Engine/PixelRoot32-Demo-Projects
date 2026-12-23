@@ -198,6 +198,29 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   defeats it (tumbles down off-screen); fireballs, moving shells, block bumps
   and Starman also kill it. Hammer Bros are placed in pairs in level data
   (two adjacent entries; SMB1 has no pair-spawning code).
+- Lakitu, Spiny and Spiny Egg (S7): data code 11 -> `EnemyType::Lakitu`
+  (14x24 hitbox; flat sprites `lakitu0..1`, 16x24 art bottom-aligned in a
+  16x32 cell) and data code 12 -> `EnemyType::Spiny` (14x14 hitbox; sprites
+  `spiny_walk0..1`, `spiny_egg0..1`). Lakitu spawns 32 px past the right
+  screen edge at Y `$20` (`PutAtRightExtent`), holds that height and follows
+  the hero horizontally: `PlayerLakituDiff` clamps the horizontal difference
+  to 60 px (`$3C`), subtracts the distance steps (1/16 px each) from
+  `LakituDiffAdj` (`$15` standing / `$30` walking / `$40` running) and only
+  re-evaluates the direction beyond 60 px (left-to-right turns at once;
+  right-to-left decelerates 1/16 px/tick first). Every `$80` frames
+  (`FrenzyEnemyTimer`) it drops a Spiny Egg unless the hero is above Y `$2C`,
+  drawing the raised-arm throw frame for the last `$10` ticks. The egg starts
+  at the cloud, 8 px above it, launched up at `$FD` (-3 px/tick) with
+  horizontal speed from `PRDiffAdjustData` (`$20` minus the distance steps)
+  toward the hero, gravity `$20/256` and max fall 3; landing hatches it into
+  a Spiny walking at 0.5 px/tick toward the hero. Spiny (and egg) contact
+  hurts instead of stomping, block bumps cannot kill them, and fireballs,
+  Starman and moving shells kill them. Stomping or fireballing a Lakitu
+  tumbles it off-screen; after `kLakituRespawnTicks` (128-frame deterministic
+  stand-in for `LakituReappearTimer >= 7`) it reappears at the right extent.
+  Once the hero grabs the flagpole the Playing tick stops, so the Lakitu
+  stops moving and stops counting its egg timer. Scene: `drawEnemies` draws
+  Lakitu normal/throw frames by the egg timer and Spiny egg/walk frames.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms yet; they are covered by host tests
   (`test_athletic_platform_kinds`,
@@ -218,9 +241,12 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_buzzy_beetle_shell_and_fire_immunity`,
   `test_hard_mode_goombas_speed_and_narrow_lifts`,
   `test_hammer_bro_hop_throw_and_hammer_rules`,
-  `test_hammer_bro_pair_stomp_and_hard_mode`)
+  `test_hammer_bro_pair_stomp_and_hard_mode`,
+  `test_lakitu_follows_drops_eggs_and_respawns`,
+  `test_spiny_egg_hatches_and_spiny_rules`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
-  `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` bench scenarios.
+  `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` bench
+  scenarios.
 
 ## Build, run, test
 
@@ -245,13 +271,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (74 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (76 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -270,7 +296,11 @@ immunity, Goomba-to-Buzzy conversion for singles and groups, 0.75 enemy walk
 speed, 32 px lifts, flying-Cheep cap 4, 16-tick Blooper steering), and Hammer
 Bro (hop launch/timers/air lock, hammer hold/launch/gravity/bounce/Starman,
 walk-timer charge and shimmy, pair + Hard Mode timers, stomp/fall and
-fireball)) and
+fireball), and Lakitu/Spiny (Lakitu right-edge spawn at Y `$20`, idle/walk
+speed adjusters, hero-height egg skip, egg spawn above the cloud with the
+throw-frame window, defeat/respawn and flagpole freeze; Spiny egg arc and
+hatch into a 0.5 px/tick Spiny, stomp hurts while the Spiny survives,
+fireball kills it, block bump kills a Goomba on top but not the Spiny)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -535,7 +565,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 74/74 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 76/76 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -594,10 +624,18 @@ Verified:
   ground, shimmy +-0.25 px/tick then -0.5 charge left after the 2688-frame
   walk timer, Hard Mode `$1C` throw timer / 1680-frame walk timer / `$37` air
   lock with spawn col/row bits and both members of a pair firing, stomp
-  tumbles it off-screen and fireballs kill it.
+  tumbles it off-screen and fireballs kill it; Lakitu/Spiny: spawn 32 px past
+  the right edge at `$20`, idle `(0x15-16)/16` drift, walking hero speed 2.0
+  px/tick, egg skipped while the hero is above `$2C`, egg spawn at the cloud
+  - 8 px with `$FD` launch / `$20/256` gravity / reloaded `$80` timer, squashed
+  Lakitu -> Inactive -> respawn at the right extent, flagpole phase freezes
+  position and egg timer; egg rises then falls and hatches on the 1-1 floor
+  into a 0.5 px/tick Spiny walking toward the hero, stomping hurts while the
+  Spiny stays in Walk, fireballs kill it, bumping the col-21 row-9 block kills
+  a Goomba on top and leaves the Spiny.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

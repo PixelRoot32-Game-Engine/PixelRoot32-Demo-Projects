@@ -123,7 +123,13 @@ enum class EnemyType : uint8_t {
     Buzzy,
     /// SMB1 Hammer Bro ($05): hops between rows, throws hammers, always
     /// placed in pairs.
-    HammerBro
+    HammerBro,
+    /// SMB1 Lakitu ($12 frenzy): cloud-riding Koopa that follows the hero,
+    /// drops Spiny Eggs and respawns after being defeated.
+    Lakitu,
+    /// SMB1 Spiny ($03) and its Spiny Egg (state $05): un-stompable and
+    /// block-bump-proof, killed by fireballs; the egg hatches on landing.
+    Spiny
 };
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
@@ -161,6 +167,15 @@ struct Enemy {
     uint8_t hammerAirTimer = 0;
     uint16_t hammerWalkTimer = 0;
     bool hammerJumping = false;
+    /// SMB1 Lakitu: FrenzyEnemyTimer egg countdown (also picks the throw
+    /// frame in its last 16 ticks), respawn countdown after being defeated,
+    /// LakituMoveDirection (0 left / 1 right) and LakituMoveSpeed magnitude.
+    uint8_t lakituEggTimer = 0;
+    uint8_t lakituRespawnTimer = 0;
+    uint8_t lakituDir = 0;
+    float lakituSpeed = 0.0f;
+    /// Spiny Egg (SMB1 Spiny in state $05): falls, then hatches into a Spiny.
+    bool spinyEgg = false;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
@@ -520,6 +535,36 @@ public:
     /// down to 2 (14 frames) before SetHSpd launches it (vy -2, vx +-1).
     static constexpr uint8_t kHammerHoldTicks = 14;
 
+    // --- SMB1 Lakitu, Spiny and Spiny Egg (T13) ----------------------------
+    /// FrenzyEnemyTimer cadence between Spiny Egg drops, and the window that
+    /// draws Lakitu's raised-arm alternate frame.
+    static constexpr uint8_t kLakituEggTicks = 0x80;
+    static constexpr uint8_t kLakituThrowPoseTicks = 0x10;
+    /// Deterministic stand-in for SMB1's LakituReappearTimer >= 7 checks.
+    static constexpr uint8_t kLakituRespawnTicks = 0x80;
+    /// PutAtRightExtent: 32 px beyond the right screen edge at Y = $20.
+    static constexpr float kLakituTopY = 0x20;
+    static constexpr float kLakituEdgeOffset = 0x20;
+    /// CreateSpiny skips the drop while the hero is above Y = $2C.
+    static constexpr float kLakituMinPlayerY = 0x2C;
+    /// LakituDiffAdj: $15 standing / $30 walking / $40 running (1/16 px).
+    static constexpr int kLakituAdjSlow = 0x15;
+    static constexpr int kLakituAdjWalk = 0x30;
+    static constexpr int kLakituAdjRun = 0x40;
+    /// PRDiffAdjustData middle row entry used for Spiny Egg horizontal speed.
+    static constexpr int kSpinyEggAdj = 0x20;
+    /// PlayerLakituDiff clamps the horizontal difference to $3C (60 px).
+    static constexpr float kLakituMaxDiff = 0x3C;
+    /// SMB1 run threshold for Player_X_Speed ($19 = 1.5625 px/tick).
+    static constexpr float kLakituRunSpeed = 0x19 / 16.0f;
+    /// Spiny walk speed Enemy_X_Speed $08 (0.5 px/tick).
+    static constexpr float kSpinySpeed = 0.5f;
+    /// Spiny Egg: MoveD_EnemyVertically state $05 uses gravity $20/256,
+    /// max fall 3; CreateSpiny launches it upward at $FD (-3 px/tick).
+    static constexpr float kSpinyEggGravity = 0x20 / 256.0f;
+    static constexpr float kSpinyEggMaxFall = 3.0f;
+    static constexpr float kSpinyEggSpeedUp = 3.0f;
+
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
     LevelId level = LevelId::World11;
@@ -817,6 +862,10 @@ private:
     void stepBlooper(Enemy& e);
     void stepHammerBro(Enemy& e, int enemyIndex);
     bool spawnHammerBroHammer(int enemyIndex);
+    void stepLakitu(Enemy& e);
+    void activateLakitu(Enemy& e);
+    void spawnSpinyEgg(const Enemy& lakitu);
+    void stepSpinyEgg(Enemy& e);
     bool hasFloorUnder(const Enemy& e) const;
     bool playerOverPipe(const Enemy& e) const;
     void stepItems();

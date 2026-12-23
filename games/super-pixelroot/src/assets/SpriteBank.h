@@ -130,6 +130,8 @@ enum EnemyFrame : uint8_t {
     kBlooper0, kBlooper1,
     kBuzzyWalk0, kBuzzyWalk1, kBuzzyShell0, kBuzzyShell1,
     kHammerBroWalk0, kHammerBroWalk1, kHammerBroThrow0, kHammerBroThrow1,
+    kSpinyWalk0, kSpinyWalk1, kSpinyEgg0, kSpinyEgg1,
+    kLakitu0, kLakitu1,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -186,6 +188,14 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_hammer_bro1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_hammer_bro2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_hammer_bro3_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    // Spiny walk 0-1 and Spiny Egg 0-1 (16x16), Lakitu normal/throw pose
+    // (16x24 art bottom-aligned in a 16x32 cell).
+    PR32_SPRITE(ENEMY_spiny_walk0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_spiny_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_spiny_egg0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_spiny_egg1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_lakitu0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    PR32_SPRITE(ENEMY_lakitu1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
 };
 
 enum ItemFrame : uint8_t {

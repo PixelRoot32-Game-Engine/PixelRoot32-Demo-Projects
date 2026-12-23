@@ -607,7 +607,8 @@ void SuperPixelrootScene::debugAddEnemy(rules::EnemyType type, int tx, int ty) {
                            type == rules::EnemyType::CheepRed ||
                            type == rules::EnemyType::CheepGray ||
                            type == rules::EnemyType::Blooper ||
-                           type == rules::EnemyType::Buzzy);
+                           type == rules::EnemyType::Buzzy ||
+                           type == rules::EnemyType::Spiny);
     e.h = smallFoe ? 14 : 24;
     e.x = static_cast<float>(tx) * 16.0f + 1.0f;
     e.y = static_cast<float>(ty) * 16.0f - static_cast<float>(e.h);
@@ -1363,6 +1364,20 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
             const uint8_t base = pose ? kHammerBroThrow0 : kHammerBroWalk0;
             const uint8_t frame = static_cast<uint8_t>((e.animTicks / 8) % 2);
             renderer.drawSprite(kEnemies[base + frame], rnd(e.x - 1.0f),
+                                rnd(e.y + static_cast<float>(e.h) - 32.0f), 0, flip);
+        } else if (e.type == rules::EnemyType::Spiny) {
+            // Egg frames while falling (spinyEgg), then the Spiny walk frames.
+            const uint8_t base = e.spinyEgg ? kSpinyEgg0 : kSpinyWalk0;
+            const uint8_t frame = static_cast<uint8_t>((e.animTicks / 8) % 2);
+            renderer.drawSprite(kEnemies[base + frame], rnd(e.x - 1.0f),
+                                rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
+        } else if (e.type == rules::EnemyType::Lakitu) {
+            // SMB1 EnemyGfxHandler: alternate raised-arm frame during the last
+            // $10 ticks of the FrenzyEnemyTimer. Art is 16x24 in a 16x32 cell.
+            const bool pose = e.lakituEggTimer > 0 &&
+                e.lakituEggTimer <= rules::World::kLakituThrowPoseTicks;
+            renderer.drawSprite(kEnemies[pose ? kLakitu1 : kLakitu0],
+                                rnd(e.x - 1.0f),
                                 rnd(e.y + static_cast<float>(e.h) - 32.0f), 0, flip);
         } else {
             const bool red = (e.type == rules::EnemyType::RedKoopa);
