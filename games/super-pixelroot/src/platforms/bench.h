@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -54,6 +54,8 @@
 //   ending    same boss room with world 8 (real Bowser): axe at frame 50, the
 //             Princess ending message, B to unlock the world select, then B
 //             on the title to cycle the selected world
+//   underwater  1-2 underground room with swim mode forced on: coral reef at
+//             (56,9), a current over cols 54..61, A pulsed every 70 frames
 
 #ifdef PLATFORM_BENCH
 
@@ -148,6 +150,12 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.run = (frame >= 360 && frame < 363) || (frame >= 400 && frame < 403);
         return;
     }
+    if (scenario == "underwater") {
+        // A pulse every 70 frames: one swim stroke, then the hero sinks; the
+        // current pulls him toward its centre every other tick.
+        in.jump = (frame % 70) < 4;
+        return;
+    }
     if (scenario == "idle") {
         return;
     }
@@ -227,6 +235,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "castle") return 90;
     if (scenario == "boss") return 320;
     if (scenario == "ending") return 420;
+    if (scenario == "underwater") return 200;
     return 900;
 }
 
@@ -455,6 +464,15 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 11.0f * 16.0f);
         superPixelrootScene.debugAddLava(56, 12, 10, 3);
         superPixelrootScene.debugAddBossRoom(8, 61, 11, 64, 10, 56, 11, 10);
+    } else if (scenario == "underwater") {
+        // 1-2 underground room with swim physics forced on: coral reef below
+        // the hero, a whirlpool current over columns 54..61 (centre 928).
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugSetUnderwater(true);
+        superPixelrootScene.debugAddCoral(56, 9, 2, 2);
+        superPixelrootScene.debugAddCurrent(54, 8);
+        superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 8.0f * 16.0f);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12

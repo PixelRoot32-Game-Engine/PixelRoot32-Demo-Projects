@@ -19,10 +19,13 @@ namespace superpixelroot::rules {
 
 enum class LevelId : uint8_t { World11 = 0, World12 = 1, Count = 2 };
 
-enum class RoomTheme : uint8_t { Overworld = 0, Underground = 1, Athletic = 2, Castle = 3 };
+enum class RoomTheme : uint8_t {
+    Overworld = 0, Underground = 1, Athletic = 2, Castle = 3, Underwater = 4
+};
 
 enum class MusicCue : uint8_t {
-    None, Stop, Overworld, Underground, Star, Clear, Death, GameOver, Castle
+    None, Stop, Overworld, Underground, Star, Clear, Death, GameOver, Castle,
+    Underwater
 };
 
 struct RoomDef {
@@ -79,6 +82,10 @@ struct LevelDef {
     int fireBarCount;
     const level_data::PodobooDef* podoboos;        ///< lava bubble leapers
     int podobooCount;
+    const level_data::CurrentDef* currents;        ///< SMB1 whirlpools (water)
+    int currentCount;
+    const level_data::CoralDef* corals;            ///< underwater coral reefs
+    int coralCount;
     const level_data::TextDef* texts;
     int textCount;
     const WarpDef* warps;

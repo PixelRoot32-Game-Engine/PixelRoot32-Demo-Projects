@@ -18,18 +18,23 @@ float approach(float value, float target, float maxDelta) {
 
 void stepMotion(MotionState& s, const MotionInput& in) {
     s.justJumped = false;
+    s.justSwam = false;
 
     // Crouch: big form only, grounded while Down is held.
-    bool wasCrouching = s.crouching;
-    (void)wasCrouching;
     s.crouching = in.big && in.down && s.onGround;
 
     if (in.moveDir != 0) {
         s.facingRight = in.moveDir > 0;
     }
 
+    // Horizontal limits: underwater swim caps at SMB1 MaxLeft/RightXSpdData
+    // index 1 (1.5 px/tick in the water, 1.0 standing on solid ground) with
+    // the walk acceleration regardless of B.
     const float dir = static_cast<float>(in.moveDir);
-    const float maxSpeed = in.run ? kMaxRunSpeed : kMaxWalkSpeed;
+    const float maxSpeed = in.underwater
+        ? (s.onGround ? kSwimGroundSpeed : kSwimMaxSpeed)
+        : (in.run ? kMaxRunSpeed : kMaxWalkSpeed);
+    const float accel = (in.underwater || !in.run) ? kWalkAccel : kRunAccel;
 
     if (s.crouching) {
         // Crouch-slide: keep momentum (a run coasts under a low gap) and let
@@ -59,14 +64,16 @@ void stepMotion(MotionState& s, const MotionInput& in) {
         } else {
             s.skidding = false;
             if (std::fabs(s.vx) > maxSpeed && s.vx * dir > 0.0f) {
-                // Above the current limit (run released): decay at the
-                // release rate instead of snapping down. In the air the
-                // momentum is kept, as in SMB.
-                if (s.onGround) {
+                // Above the current limit. Underwater SMB1 clamps the speed
+                // to the swim maximum at once; on the ground above a walk
+                // (run released) it decays at the release rate. In the air
+                // the momentum is kept, as in SMB.
+                if (in.underwater) {
+                    s.vx = dir * maxSpeed;
+                } else if (s.onGround) {
                     s.vx = approach(s.vx, dir * maxSpeed, kReleaseDecel);
                 }
             } else {
-                const float accel = in.run ? kRunAccel : kWalkAccel;
                 s.vx += dir * accel;
                 if (s.vx * dir > maxSpeed) {
                     s.vx = dir * maxSpeed;
@@ -78,6 +85,45 @@ void stepMotion(MotionState& s, const MotionInput& in) {
         if (s.onGround) {
             s.vx = approach(s.vx, 0.0f, kReleaseDecel);
         }
+    }
+
+    if (in.underwater) {
+        // SMB1 swimming (SwimmingFlag): a fresh A press starts a paddle stroke
+        // unless the stroke timer ran out while the hero is still rising.
+        if (s.swimTimer > 0) --s.swimTimer;
+        const bool rising = s.vy < 0.0f;
+        if (in.jumpPressed && (s.swimTimer > 0 || !rising)) {
+            s.swimTimer = kSwimTimerTicks;
+            s.vy = in.inCurrent ? -kSwimStrokeSpeedCurrent : -kSwimStrokeSpeed;
+            if (in.y < kSwimSurfaceY) s.vy = 0.0f;  // never swim above the surface
+            s.onGround = false;
+            s.crouching = false;
+            s.skidding = false;
+            s.justSwam = true;
+            return;
+        }
+        if (s.onGround) {
+            s.vy = 0.0f;
+            return;
+        }
+        // Rising with A held uses JumpMForce; releasing A (or sinking) dumps
+        // the fall force. A current swaps both and adds the whirlpool pull
+        // (ImposeGravity $10, vertical speed clamped to +-1).
+        const bool holdRise = s.vy < 0.0f && in.jumpHeld;
+        s.vy += holdRise
+            ? (in.inCurrent ? kCurrentGravityRise : kSwimGravityRise)
+            : (in.inCurrent ? kCurrentGravityFall : kSwimGravityFall);
+        if (in.inCurrent) {
+            s.vy += kCurrentGravity;
+            if (s.vy > kCurrentMaxSpeed) {
+                s.vy = kCurrentMaxSpeed;
+            } else if (s.vy < -kCurrentMaxSpeed) {
+                s.vy = -kCurrentMaxSpeed;
+            }
+        } else if (s.vy > kMaxFallSpeed) {
+            s.vy = kMaxFallSpeed;
+        }
+        return;
     }
 
     // Jump: only from the ground, with a small bonus from horizontal speed.

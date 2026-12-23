@@ -23,6 +23,7 @@
 #include "generated/audio/smb_underground.h"
 #include "generated/audio/smb_star.h"
 #include "generated/audio/smb_castle.h"
+#include "generated/audio/smb_underwater.h"
 #include "generated/audio/smb_clear.h"
 #include "generated/audio/smb_death.h"
 #include "generated/audio/smb_gameover.h"
@@ -133,11 +134,13 @@ inline bool maskBit(const uint8_t* mask, int index) {
     return (mask[index >> 3] & static_cast<uint8_t>(1u << (index & 7))) != 0;
 }
 
-// Overworld and athletic rooms show the sky backdrop; underground and castle
-// rooms keep the black backdrop (SMB1 castle palette).
+// Overworld, athletic and underwater rooms show the sky/water blue backdrop
+// (SMB1 water palette background); underground and castle rooms keep the
+// black backdrop.
 inline bool isSkyTheme(rules::RoomTheme theme) {
     return theme == rules::RoomTheme::Overworld ||
-           theme == rules::RoomTheme::Athletic;
+           theme == rules::RoomTheme::Athletic ||
+           theme == rules::RoomTheme::Underwater;
 }
 
 inline void setMaskBit(uint8_t* mask, int index) {
@@ -265,6 +268,13 @@ void SuperPixelrootScene::cleanupStaticBodies() {
         }
     }
     for (auto& b : bridgeBodies) {
+        if (b != nullptr) {
+            removeEntity(b);
+            delete b;
+            b = nullptr;
+        }
+    }
+    for (auto& b : coralBodies) {
         if (b != nullptr) {
             removeEntity(b);
             delete b;
@@ -410,6 +420,24 @@ void SuperPixelrootScene::buildBridgeBodies() {
     }
 }
 
+void SuperPixelrootScene::buildCoralBodies() {
+    // Coral reefs are drawn by the scene and not painted in the tilemap: one
+    // solid rectangle per reef (rules solidity comes from isCoralSolid).
+    for (auto& b : coralBodies) b = nullptr;
+    int n = 0;
+    for (int i = 0; i < world.coralCount && i < rules::World::kMaxCorals; ++i) {
+        const rules::Coral& c = world.corals[i];
+        auto* body = new pr32::physics::StaticActor(
+            pr32::math::toScalar(static_cast<float>(c.tx) * 16.0f),
+            pr32::math::toScalar(static_cast<float>(c.ty) * 16.0f),
+            static_cast<int>(c.w) * 16, static_cast<int>(c.h) * 16);
+        body->setCollisionLayer(kLayerTiles);
+        body->setCollisionMask(0);
+        addEntity(body);
+        coralBodies[n++] = body;
+    }
+}
+
 void SuperPixelrootScene::rebuildPlatforms() {
     cleanupPlatformActors();
     for (int i = 0; i < world.platformCount && i < rules::World::kMaxPlatforms; ++i) {
@@ -457,6 +485,7 @@ void SuperPixelrootScene::rebuildForLevel() {
     buildBlockBodies();
     buildTrampolineBodies();
     buildBridgeBodies();
+    buildCoralBodies();
     rebuildPlatforms();
     syncPlatformActors();
 }
@@ -472,6 +501,7 @@ void SuperPixelrootScene::rebuildTileBodiesOnly() {
     buildBlockBodies();
     buildTrampolineBodies();
     buildBridgeBodies();
+    buildCoralBodies();
 }
 
 void SuperPixelrootScene::debugStartInBonusRoom() {
@@ -547,6 +577,31 @@ void SuperPixelrootScene::debugAddPodoboo(int tx, int ty) {
 
 void SuperPixelrootScene::debugSpawnFlame(float x, float y, int targetY) {
     world.spawnFlame(x, y, targetY);
+}
+
+void SuperPixelrootScene::debugSetUnderwater(bool on) {
+    world.debugSetUnderwater(on);
+}
+
+void SuperPixelrootScene::debugAddCurrent(int tx, int widthTiles) {
+    if (world.currentCount >= rules::World::kMaxCurrents) return;
+    rules::Current c;
+    c.tx = static_cast<uint8_t>(tx);
+    c.widthTiles = static_cast<uint8_t>(widthTiles);
+    world.currents[world.currentCount++] = c;
+}
+
+void SuperPixelrootScene::debugAddCoral(int tx, int ty, int wTiles, int hTiles) {
+    if (world.coralCount >= rules::World::kMaxCorals) return;
+    rules::Coral c;
+    c.tx = static_cast<uint8_t>(tx);
+    c.ty = static_cast<uint8_t>(ty);
+    c.w = static_cast<uint8_t>(wTiles);
+    c.h = static_cast<uint8_t>(hTiles);
+    world.corals[world.coralCount++] = c;
+    // Coral is not in the exported behavior layer; rebuild the room bodies so
+    // the engine collides with the new reef.
+    rebuildTileBodiesOnly();
 }
 
 void SuperPixelrootScene::debugAddBossRoom(int worldNumber, int bossTx, int bossFeetTy,
@@ -724,6 +779,11 @@ void SuperPixelrootScene::applyMusicCue(rules::MusicCue cue) {
             mp.setBPM(pr32::generated::music_SMB_Castle::kBpm);
             mp.play(pr32::generated::music_SMB_Castle::kTrack);
             break;
+        case rules::MusicCue::Underwater:
+            mp.stop();
+            mp.setBPM(pr32::generated::music_SMB_Underwater::kBpm);
+            mp.play(pr32::generated::music_SMB_Underwater::kTrack);
+            break;
         case rules::MusicCue::Clear:
             mp.stop();
             mp.setBPM(pr32::generated::music_SMB_Clear::kBpm);
@@ -802,7 +862,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     // 240x240 canvas note: castle rooms use the black backdrop like the
     // underground; only overworld/athletic rooms fill the sky behind the map.
     const int camX = rnd(world.cameraX);
-    const bool overworldTheme = isSkyTheme(world.roomTheme());
+    const bool overworldTheme = isSkyTheme(world.roomTheme()) || world.underwater();
 
     renderer.setDisplayOffset(0, 0);
     if (overworldTheme) {
@@ -833,7 +893,9 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     profile.tilemapUs += profileMicros() - profMark;
     profMark = profileMicros();
 #endif
+    drawCurrents(renderer);
     drawLava(renderer);
+    drawCoral(renderer);
     drawLevelTexts(renderer);
     drawPlatforms(renderer);
     drawBlocksOverlay(renderer);
@@ -914,7 +976,7 @@ void SuperPixelrootScene::drawPlatforms(pr32::graphics::Renderer& renderer) {
 
 void SuperPixelrootScene::drawBlocksOverlay(pr32::graphics::Renderer& renderer) {
     using namespace assets;
-    const bool overworldTheme = isSkyTheme(world.roomTheme());
+    const bool overworldTheme = isSkyTheme(world.roomTheme()) || world.underwater();
     auto eraseTile = [&](int x, int y) {
         if (overworldTheme) {
             renderer.drawFilledRectangleW(x, y, 16, 16, kColSkyBlue);
@@ -1092,6 +1154,43 @@ void SuperPixelrootScene::drawFlames(pr32::graphics::Renderer& renderer) {
                                        : (hot ? kColOrange : kColRed);
             renderer.drawFilledRectangle(x + i * 8, y, 8, 8, col);
         }
+    }
+}
+
+void SuperPixelrootScene::drawCoral(pr32::graphics::Renderer& renderer) {
+    // Flat coral reef blocks: dark green body, bright green top band and two
+    // highlight spots (SMB1 water-level green rock).
+    for (int i = 0; i < world.coralCount; ++i) {
+        const rules::Coral& c = world.corals[i];
+        for (int ty = 0; ty < c.h; ++ty) {
+            for (int tx = 0; tx < c.w; ++tx) {
+                const int x = (c.tx + tx) * 16;
+                const int y = (c.ty + ty) * 16;
+                renderer.drawFilledRectangle(x, y, 16, 16, kColGreenDark);
+                renderer.drawFilledRectangle(x, y, 16, 4, kColGreen);
+                renderer.drawFilledRectangle(x + 3, y + 9, 4, 3, kColGreen);
+                renderer.drawFilledRectangle(x + 10, y + 6, 3, 3, kColGreen);
+            }
+        }
+    }
+}
+
+void SuperPixelrootScene::drawCurrents(pr32::graphics::Renderer& renderer) {
+    // SMB1 whirlpools have no tile art: mark the current extent with inward
+    // arrows near the top and a dashed centre line.
+    for (int i = 0; i < world.currentCount; ++i) {
+        const rules::Current& c = world.currents[i];
+        const int l = static_cast<int>(c.left());
+        const int r = static_cast<int>(c.right());
+        const int cx = static_cast<int>(c.center());
+        for (int y = 48; y < CANVAS_HEIGHT - 24; y += 24) {
+            renderer.drawFilledRectangle(cx - 1, y, 2, 10, kColWhite);
+        }
+        const int ay = 36;
+        renderer.drawFilledRectangle(l + 6, ay, 12, 2, kColWhite);
+        renderer.drawFilledRectangle(l + 16, ay - 3, 2, 8, kColWhite);
+        renderer.drawFilledRectangle(r - 18, ay, 12, 2, kColWhite);
+        renderer.drawFilledRectangle(r - 18, ay - 3, 2, 8, kColWhite);
     }
 }
 

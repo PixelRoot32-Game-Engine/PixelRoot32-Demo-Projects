@@ -83,6 +83,8 @@ struct PlayerState {
     uint32_t animTicks = 0;
     /// Starman invincibility remaining (ticks); 0 = off.
     uint16_t starTicks = 0;
+    /// SMB1 JumpSwimTimer: ticks until a new stroke can start while rising.
+    uint8_t swimTimer = 0;
 };
 
 enum class BlockKind : uint8_t {
@@ -310,6 +312,22 @@ struct Axe {
     bool collected = false;
 };
 
+/// SMB1 whirlpool current in a water room: a horizontal extent around whose
+/// centre the hero is pulled.
+struct Current {
+    uint8_t tx = 0;           ///< left extent tile column
+    uint8_t widthTiles = 0;   ///< extent width in tiles
+    float left() const { return static_cast<float>(tx) * 16.0f; }
+    float right() const { return static_cast<float>(tx + widthTiles) * 16.0f; }
+    float center() const { return (left() + right()) * 0.5f; }
+};
+
+/// Underwater coral reef rectangle (solid green rock, SMB1 water metatiles).
+struct Coral {
+    uint8_t tx = 0, ty = 0;
+    uint8_t w = 0, h = 0;
+};
+
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
@@ -327,6 +345,8 @@ public:
     static constexpr int kMaxPodoboos = 8;
     static constexpr int kMaxFlames = 4;
     static constexpr int kMaxHammers = 4;
+    static constexpr int kMaxCurrents = 5;  ///< SMB1 whirlpool slots
+    static constexpr int kMaxCorals = 8;
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -433,6 +453,10 @@ public:
     Bridge bridge;
     Axe axe;
     Hammer hammers[kMaxHammers];
+    Current currents[kMaxCurrents];
+    int currentCount = 0;
+    Coral corals[kMaxCorals];
+    int coralCount = 0;
 
     Firework fireworks[kMaxFireworks];
 
@@ -549,7 +573,20 @@ public:
     /// Tool/test hook: grabs the axe now (same as touching its tile).
     void triggerAxeForTest() { triggerAxe(); }
 
-    // --- Host-test / tool helpers -----------------------------------------
+    // --- Underwater (SMB1 SwimmingFlag, whirlpools, coral, T9) -------------
+    /// True in a water room (`RoomTheme::Underwater`) or while the test/tool
+    /// override is set: swim physics, no stomp, underwater music and backdrop.
+    bool underwater() const {
+        return underwaterOverride_ || roomDef().theme == RoomTheme::Underwater;
+    }
+    /// Host-test / tool hook: forces (or clears) swim mode in the active room.
+    void debugSetUnderwater(bool on);
+    /// True when the hero's tick started inside a current (Whirlpool_Flag).
+    bool inCurrent() const { return inCurrent_; }
+    /// True when a coral reef rectangle covers tile (tx, ty).
+    bool isCoralSolid(int tx, int ty) const;
+
+    /// Host-test / tool helpers -----------------------------------------
     void teleportPlayerFeet(float x, float feetY);
     /// Resets the game and starts directly in the bonus room (tools/tests).
     void debugStartInBonusRoom() { debugStartInRoom(LevelId::World11, 1); }
@@ -581,6 +618,9 @@ private:
     uint8_t bossTick_ = 0;            ///< boss movement cadence counter
     uint8_t collapseTimer_ = 0;       ///< ticks until the next bridge tile drops
     bool collapseNeeded_ = false;     ///< living boss: the bridge collapses
+    bool underwaterOverride_ = false; ///< test/tool forced swim mode (no theme)
+    bool inCurrent_ = false;          ///< inside a current this tick
+    uint32_t frameCounter_ = 0;       ///< ticks since start (current pull parity)
     bool hardModeUnlocked_ = false;   ///< world 8 ending seen: world select on
     bool hardMode_ = false;           ///< current game runs in Hard Mode
     uint8_t worldSelect_ = 1;         ///< title world selection (1..8)
@@ -623,6 +663,8 @@ private:
     void buildLava(uint8_t roomIndex);
     void buildFireBars(uint8_t roomIndex);
     void buildPodoboos(uint8_t roomIndex);
+    void buildCurrents(uint8_t roomIndex);
+    void buildCorals(uint8_t roomIndex);
     void buildBossRoom(uint8_t roomIndex);
     void armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
                      int bridgeTx, int bridgeTy, int bridgeWidth);
@@ -645,6 +687,7 @@ private:
     void handleFlagpole();
     void handleWarps();
     bool standingOnPlatform(const Platform& p) const;
+    bool canShiftPlayerX(float dx) const;
     void stepPlatforms();
     void applyPlatformCarry();
     void stepTrampolines();

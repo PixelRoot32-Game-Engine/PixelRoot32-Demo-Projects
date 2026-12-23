@@ -25,6 +25,9 @@ struct LavaDef { uint8_t room; uint8_t x; uint8_t y;
 struct FireBarDef { uint8_t room; uint8_t x; uint8_t y;
                     uint8_t length; uint8_t speed; uint8_t dir; };
 struct PodobooDef { uint8_t room; uint8_t x; uint8_t y; };
+struct CurrentDef { uint8_t room; uint8_t x; uint8_t widthTiles; };
+struct CoralDef { uint8_t room; uint8_t x; uint8_t y;
+                 uint8_t widthTiles; uint8_t heightTiles; };
 struct TextDef { uint8_t room; uint8_t x; uint8_t y; const char* text; };
 
 namespace level_1_1 {
@@ -216,6 +219,14 @@ inline constexpr PodobooDef kPodoboos[] = {
     {0, 0, 0},
 };
 inline constexpr int kPodobooCount = 0;
+inline constexpr CurrentDef kCurrents[] = {
+    {0, 0, 0},
+};
+inline constexpr int kCurrentCount = 0;
+inline constexpr CoralDef kCorals[] = {
+    {0, 0, 0, 0, 0},
+};
+inline constexpr int kCoralCount = 0;
 inline constexpr TextDef kTexts[] = {
     {0, 0, 0, ""},
 };
@@ -620,6 +631,14 @@ inline constexpr PodobooDef kPodoboos[] = {
     {0, 0, 0},
 };
 inline constexpr int kPodobooCount = 0;
+inline constexpr CurrentDef kCurrents[] = {
+    {0, 0, 0},
+};
+inline constexpr int kCurrentCount = 0;
+inline constexpr CoralDef kCorals[] = {
+    {0, 0, 0, 0, 0},
+};
+inline constexpr int kCoralCount = 0;
 inline constexpr TextDef kTexts[] = {
     {1, 178, 6, "WELCOME TO WARP ZONE!"},
     {1, 178, 8, "4"},

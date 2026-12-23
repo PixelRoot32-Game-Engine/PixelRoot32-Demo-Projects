@@ -123,8 +123,30 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   far, so starting on worlds 2-8 falls back to 1-1, and Hard Mode has no
   gameplay rule yet (T10/T11). Scene: `drawCastleMessage` (Retainer or
   Princess, line reveal).
+- Underwater (S6/S10): `RoomTheme::Underwater` (blue water backdrop like the
+  sky) and `MusicCue::Underwater` (new `smb_underwater` loop, 100 BPM; also
+  selected when the tool/test override `debugSetUnderwater(true)` forces
+  swim mode). Swim physics: a fresh A press starts a paddle stroke at -2
+  px/tick (SMB1 `$FE`), reloads `kSwimTimerTicks` (0x20, 32 ticks) and emits
+  the stomp-bank tick; a fresh press can re-stroke while the timer is loaded
+  or the hero is not rising. Rising while A is held uses `0x0D/256` gravity,
+  releasing/dumping uses `0x0A/256` (slow sink); horizontal cap 1.5 px/tick
+  with the walk acceleration regardless of B (1.0 standing on solid ground);
+  a stroke at or above the water surface (`kSwimSurfaceY` 20, SMB1 `$14`) is
+  zeroed and the engine move clamps the hero below it. No stomp: in a water
+  room every enemy contact hurts (Starman still kills). Water currents
+  (`level_data::CurrentDef {room, x, widthTiles}` -> `Current`; SMB1
+  whirlpools): inside the extent the hero is pulled 1 px toward the centre
+  every other tick (never into a solid tile), the stroke weakens to -1
+  px/tick with `0x04`/`0x09` swim forces, and a `0x10/256` downward pull
+  clamps vertical speed to +-1. Coral reefs (`level_data::CoralDef {room, x,
+  y, widthTiles, heightTiles}` -> `Coral`): solid rectangles through
+  `isCellSolid`, drawn flat green with a scene body per reef. Scene:
+  `drawCorals`, `drawCurrents` (inward arrows + dashed centre line),
+  debug hooks `debugSetUnderwater`/`debugAddCurrent`/`debugAddCoral`.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
-  yet; they are covered by host tests (`test_athletic_platform_kinds`,
+  /underwater rooms yet; they are covered by host tests
+  (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
   `test_trampoline_bounce_and_high_bounce`,
   `test_castle_lava_kills_like_a_pit`, `test_firebar_spins_and_hurts`,
@@ -135,8 +157,11 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_axe_bridge_collapse_and_boss_defeat`,
   `test_boss_hammers_and_world_rules`,
   `test_castle_clear_message_then_next_level`,
-  `test_princess_ending_unlocks_hard_mode_world_select`) and the
-  `trampoline` / `castle` / `boss` / `ending` bench scenarios.
+  `test_princess_ending_unlocks_hard_mode_world_select`,
+  `test_underwater_swim_stroke_and_buoyancy`, `test_underwater_no_stomp`,
+  `test_water_current_weakens_swim_and_pulls`, `test_coral_reef_is_solid`)
+  and the `trampoline` / `castle` / `boss` / `ending` / `underwater` bench
+  scenarios.
 
 ## Build, run, test
 
@@ -161,13 +186,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (64 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (68 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -177,7 +202,9 @@ the castle hazards (lava kill, fire-bar spin/contact, Podoboo leap cycle,
 Bowser flame travel), the boss room (patrol/jump/breath, 5-fireball defeat
 and fake identity, axe/bridge collapse, hammers and world rules), and the
 castle clear / ending (Retainer message lines -> next level, Princess ending
--> B unlocks Hard Mode and the title world selector 1..8)) and
+-> B unlocks Hard Mode and the title world selector 1..8), and underwater
+(swim stroke/buoyancy/surface clamp/speed cap, no stomp in water, current
+pull + weakened swim, coral solidity)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -304,8 +331,9 @@ Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
 `src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
 grid, sub-room flag, blocks, hidden blocks, enemies, coins, moving platforms,
-jumping boards, lava pools, fire bars, podoboos, warps, decorative texts,
-boss room (world, Bowser/axe/bridge), flagpole/castle, next level) and the
+jumping boards, lava pools, fire bars, podoboos, water currents, coral reefs,
+warps, decorative texts, boss room (world, Bowser/axe/bridge), flagpole/castle,
+next level) and the
 generated data in
 `src/assets/level_data.h`; `src/scenes/` adapts it to the engine (physics
 actors, moving-platform actors, renderer, HUD, music/SFX playback). Adding a
@@ -323,7 +351,7 @@ ToolSuite export, never a script output.
 |---|---|---|
 | Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
-| Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
+| Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, underwater, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
 
 Export settings used in the app:
@@ -441,7 +469,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 64/64 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 68/68 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -474,10 +502,16 @@ Verified:
   with 48-tick line timing -> next level card, world-8 Princess five-line
   ending waiting on the last line, B unlock of Hard Mode + title B world
   selector 1..8 (wrap), Start with world select + Hard Mode flag, locked
-  title ignoring B.
+  title ignoring B; underwater: stroke -2 with 0x20 timer and 0x0D/0x0A
+  rising/falling forces, timer-expired-while-rising blocks a new stroke,
+  surface stroke zeroed at y < 20, 1.5 px/tick swim cap with walk accel,
+  Goomba stomp hurts underwater / still squashes on dry land / Starman kills,
+  current 1 px pull every other tick toward the centre (oscillates there, none
+  outside the extent), current stroke -1 with 0x04/0x09 forces + 0x10 pull
+  and +-1 clamp, coral rectangle solid inside and open outside.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

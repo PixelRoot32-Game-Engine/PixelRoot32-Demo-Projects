@@ -2465,6 +2465,247 @@ void test_big_crouch_slide_under_low_ceiling(void) {
                              w.player.y + static_cast<float>(w.player.height));
 }
 
+void test_underwater_swim_stroke_and_buoyancy(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    TEST_ASSERT_FALSE(w.underwater());
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
+    w.debugSetUnderwater(true);
+    TEST_ASSERT_TRUE(w.underwater());
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Underwater);
+
+    // Mid-water, not grounded: no input sinks with the swim fall force (SMB1
+    // FallMForceData[5] = 0x0A/256).
+    w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+    w.player.onGround = false;
+    w.player.vy = 0.0f;
+    w.player.swimTimer = 0;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.0005f, kSwimGravityFall, w.player.vy);
+
+    // Fresh A press: a stroke starts at -2 px/tick (SMB1 $FE), reloads the
+    // 0x20 stroke timer and plays the stomp-bank swim tick.
+    InputState a;
+    a.jump = true;
+    w.debugStep(a);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -kSwimStrokeSpeed, w.player.vy);
+    TEST_ASSERT_EQUAL_UINT8(kSwimTimerTicks, w.player.swimTimer);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Stomp));
+
+    // Holding A keeps the lighter rising force (JumpMForceData[5] = 0x0D/256)
+    // while the stroke timer counts down; releasing A dumps the fall force.
+    w.debugStep(a);
+    TEST_ASSERT_EQUAL_UINT8(kSwimTimerTicks - 1, w.player.swimTimer);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -kSwimStrokeSpeed + kSwimGravityRise, w.player.vy);
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(kSwimTimerTicks - 2, w.player.swimTimer);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        -kSwimStrokeSpeed + kSwimGravityRise + kSwimGravityFall, w.player.vy);
+
+    // A fresh press while the timer is still loaded restarts the stroke.
+    w.debugStep(a);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -kSwimStrokeSpeed, w.player.vy);
+    TEST_ASSERT_EQUAL_UINT8(kSwimTimerTicks, w.player.swimTimer);
+
+    // Hold A for the rest of the timer: still rising when it expires, so the
+    // next fresh press cannot stroke (SMB1 ProcJumping).
+    for (int i = 0; i < kSwimTimerTicks; ++i) w.debugStep(a);
+    TEST_ASSERT_EQUAL_UINT8(0, w.player.swimTimer);
+    TEST_ASSERT_TRUE(w.player.vy < 0.0f);
+    const float beforeRelease = w.player.vy;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, beforeRelease + kSwimGravityFall, w.player.vy);
+    const float beforePress = w.player.vy;
+    w.debugStep(a);
+    TEST_ASSERT_EQUAL_UINT8(0, w.player.swimTimer);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, beforePress + kSwimGravityRise, w.player.vy);
+
+    // Falling/neutral and a fresh press strokes again.
+    w.player.vy = 0.5f;
+    w.player.onGround = false;
+    w.player.swimTimer = 0;
+    w.debugStep(InputState{});
+    w.debugStep(a);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -kSwimStrokeSpeed, w.player.vy);
+
+    // A stroke at or above the water surface (top y < $14) is zeroed, though
+    // the timer still reloads (SMB1 ProcJumping).
+    w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, kSwimSurfaceY + 10.0f);  // y = 15 < 20
+    w.player.onGround = false;
+    w.player.vy = 0.0f;
+    w.player.swimTimer = 0;
+    w.debugStep(InputState{});
+    w.debugStep(a);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, w.player.vy);
+    TEST_ASSERT_EQUAL_UINT8(kSwimTimerTicks, w.player.swimTimer);
+
+    // Underwater horizontal cap: 1.5 px/tick (SMB1 MaxRightXSpdData[1]) with
+    // the walk acceleration even when B is held; a faster land speed is
+    // clamped to the swim cap at once.
+    w.teleportPlayerFeet(20.0f * 16.0f + 2.0f, 200.0f);
+    w.player.onGround = false;
+    w.player.vx = 0.0f;
+    w.player.vy = 0.0f;
+    w.player.swimTimer = 0;
+    InputState r;
+    r.right = true;
+    r.run = true;
+    for (int i = 0; i < 80; ++i) w.debugStep(r);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, kSwimMaxSpeed, w.player.vx);
+    w.player.vx = kMaxRunSpeed;
+    w.debugStep(r);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, kSwimMaxSpeed, w.player.vx);
+}
+
+void test_underwater_no_stomp(void) {
+    // SMB1 ChkForPlayerInjury: in a water area (AreaType 0) every enemy
+    // contact injures, even a falling hero on a Goomba's head.
+    auto setupGoomba = [](World& w) -> Enemy& {
+        w.enemyCount = 1;
+        Enemy& g = w.enemies[0];
+        g = Enemy{};
+        g.spawned = true;
+        g.state = EnemyState::Walk;
+        g.type = EnemyType::Goomba;
+        g.w = 14;
+        g.h = 14;
+        g.x = 100.0f;
+        g.y = 13.0f * 16.0f - 14.0f;
+        g.dir = -1;
+        g.vy = 0.0f;
+        return g;
+    };
+
+    World w;
+    w.newGame();
+    Enemy& g = setupGoomba(w);
+    w.debugSetUnderwater(true);
+    w.player.x = g.x;
+    w.player.y = g.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.vy = 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(g.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(w.phase == Phase::Dying);
+    TEST_ASSERT_EQUAL_UINT32(0, w.score);
+
+    // The same stomp on dry land still squashes the Goomba.
+    World dry;
+    dry.newGame();
+    Enemy& d = setupGoomba(dry);
+    dry.player.x = d.x;
+    dry.player.y = d.y - static_cast<float>(dry.player.height) + 3.0f;
+    dry.player.vy = 1.0f;
+    dry.player.onGround = false;
+    dry.debugStep(InputState{});
+    TEST_ASSERT_TRUE(d.state == EnemyState::Squashed);
+    TEST_ASSERT_TRUE(dry.phase == Phase::Playing);
+
+    // Starman still kills on contact underwater without hurting the hero.
+    World s;
+    s.newGame();
+    Enemy& se = setupGoomba(s);
+    s.debugSetUnderwater(true);
+    s.player.starTicks = 120;
+    s.player.x = se.x;
+    s.player.y = se.y - static_cast<float>(s.player.height) + 3.0f;
+    s.player.vy = 1.0f;
+    s.player.onGround = false;
+    s.debugStep(InputState{});
+    TEST_ASSERT_TRUE(se.state == EnemyState::Dead);
+    TEST_ASSERT_TRUE(s.phase == Phase::Playing);
+}
+
+void test_water_current_weakens_swim_and_pulls(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugSetUnderwater(true);
+    w.currentCount = 1;
+    w.currents[0] = Current{};
+    w.currents[0].tx = 20;
+    w.currents[0].widthTiles = 8;   // extent 320..448, centre 384
+
+    // Right of the centre: pulled 1 px left every other tick (SMB1
+    // WhirlpoolActivate runs when FrameCounter d0 is clear).
+    w.teleportPlayerFeet(400.0f, 200.0f);
+    w.player.onGround = false;
+    w.player.vx = 0.0f;
+    w.player.vy = 0.0f;
+    w.player.swimTimer = 0;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.inCurrent());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 399.0f, w.player.x);
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 399.0f, w.player.x);
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 398.0f, w.player.x);
+    // After enough pulls the hero hovers around the centre.
+    for (int i = 0; i < 40; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.player.x >= 382.0f && w.player.x <= 385.0f);
+
+    // Outside the extent there is no pull.
+    w.teleportPlayerFeet(460.0f, 200.0f);
+    w.player.onGround = false;
+    w.player.vx = 0.0f;
+    w.player.vy = 0.0f;
+    w.player.swimTimer = 0;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FALSE(w.inCurrent());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 460.0f, w.player.x);
+
+    // Inside the current the stroke is weakened to -1 px/tick (SMB1 index 6)
+    // and the rising/falling forces are 0x04 and 0x09 plus the 0x10/256
+    // downward pull; vertical speed is clamped to +-1.
+    w.teleportPlayerFeet(400.0f, 200.0f);
+    w.player.onGround = false;
+    w.player.vx = 0.0f;
+    w.player.vy = 0.0f;
+    w.player.swimTimer = 0;
+    w.debugStep(InputState{});
+    InputState a;
+    a.jump = true;
+    w.debugStep(a);
+    TEST_ASSERT_TRUE(w.inCurrent());
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -kSwimStrokeSpeedCurrent, w.player.vy);
+    TEST_ASSERT_EQUAL_UINT8(kSwimTimerTicks, w.player.swimTimer);
+    w.debugStep(a);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        -kSwimStrokeSpeedCurrent + kCurrentGravityRise + kCurrentGravity, w.player.vy);
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        -kSwimStrokeSpeedCurrent + kCurrentGravityRise + kCurrentGravity
+            + kCurrentGravityFall + kCurrentGravity,
+        w.player.vy);
+    for (int i = 0; i < 40; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, kCurrentMaxSpeed, w.player.vy);
+}
+
+void test_coral_reef_is_solid(void) {
+    World w;
+    w.newGame();
+    w.coralCount = 1;
+    w.corals[0] = Coral{};
+    w.corals[0].tx = 17;
+    w.corals[0].ty = 9;
+    w.corals[0].w = 3;
+    w.corals[0].h = 2;
+    for (int tx = 17; tx < 20; ++tx) {
+        for (int ty = 9; ty < 11; ++ty) {
+            TEST_ASSERT_TRUE(w.isCoralSolid(tx, ty));
+            TEST_ASSERT_TRUE(w.isCellSolid(tx, ty));
+        }
+    }
+    TEST_ASSERT_FALSE(w.isCoralSolid(16, 10));
+    TEST_ASSERT_FALSE(w.isCoralSolid(20, 10));
+    TEST_ASSERT_FALSE(w.isCoralSolid(18, 8));
+    TEST_ASSERT_FALSE(w.isCoralSolid(18, 11));
+    TEST_ASSERT_FALSE(w.isCellSolid(16, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(20, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(18, 11));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -2516,6 +2757,10 @@ int main(int, char**) {
     RUN_TEST(test_boss_hammers_and_world_rules);
     RUN_TEST(test_castle_clear_message_then_next_level);
     RUN_TEST(test_princess_ending_unlocks_hard_mode_world_select);
+    RUN_TEST(test_underwater_swim_stroke_and_buoyancy);
+    RUN_TEST(test_underwater_no_stomp);
+    RUN_TEST(test_water_current_weakens_swim_and_pulls);
+    RUN_TEST(test_coral_reef_is_solid);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

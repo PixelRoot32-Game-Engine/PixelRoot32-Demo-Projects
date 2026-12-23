@@ -67,6 +67,11 @@ public:
     void debugAddFireBar(int tx, int ty, int length, int speed, int dir);
     void debugAddPodoboo(int tx, int ty);
     void debugSpawnFlame(float x, float y, int targetY);
+    /// Tool hooks: force swim mode in the current room, add a water current
+    /// (whirlpool extent) or a coral reef (width/height in tiles).
+    void debugSetUnderwater(bool on);
+    void debugAddCurrent(int tx, int widthTiles);
+    void debugAddCoral(int tx, int ty, int wTiles, int hTiles);
     /// Tool hook: arm a boss-room encounter (world picks fake/real Bowser,
     /// flames and hammers) and build the bridge bodies.
     void debugAddBossRoom(int worldNumber, int bossTx, int bossFeetTy,
@@ -104,6 +109,7 @@ public:
 private:
     static constexpr int kMaxTileBodies = 128;
     static constexpr int kMaxBridgeTiles = 32;
+    static constexpr int kMaxCoralBodies = rules::World::kMaxCorals;
     static constexpr int kMaxMaskBytes = (192 * 45 + 7) / 8;   // largest level map
     static constexpr int kMaxBrokenBytes = (211 * 15 + 7) / 8; // largest room grid
     static constexpr int kLayerPlayer = 1;    // bit 0
@@ -118,6 +124,7 @@ private:
     pixelroot32::physics::StaticActor* blockBodies[rules::World::kMaxBlocks];
     pixelroot32::physics::StaticActor* trampolineBodies[rules::World::kMaxTrampolines]{};
     pixelroot32::physics::StaticActor* bridgeBodies[kMaxBridgeTiles]{};
+    pixelroot32::physics::StaticActor* coralBodies[kMaxCoralBodies]{};
     pixelroot32::physics::KinematicActor* platformActors[rules::World::kMaxPlatforms];
     int platformActorCount = 0;
     uint8_t builtRevision = 0xFF;
@@ -166,6 +173,7 @@ private:
     void buildBlockBodies();
     void buildTrampolineBodies();
     void buildBridgeBodies();
+    void buildCoralBodies();
     void applyMusicCue(rules::MusicCue cue);
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
@@ -181,6 +189,8 @@ private:
     void drawPodoboos(pr32::graphics::Renderer& renderer);
     void drawFlames(pr32::graphics::Renderer& renderer);
     void drawBridge(pr32::graphics::Renderer& renderer);
+    void drawCoral(pr32::graphics::Renderer& renderer);
+    void drawCurrents(pr32::graphics::Renderer& renderer);
     void drawAxe(pr32::graphics::Renderer& renderer);
     void drawBoss(pr32::graphics::Renderer& renderer);
     void drawHammers(pr32::graphics::Renderer& renderer);

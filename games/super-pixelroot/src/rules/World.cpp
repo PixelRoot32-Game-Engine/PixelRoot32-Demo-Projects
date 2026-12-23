@@ -186,6 +186,8 @@ void World::buildRoomHazards(uint8_t roomIndex) {
     buildLava(roomIndex);
     buildFireBars(roomIndex);
     buildPodoboos(roomIndex);
+    buildCurrents(roomIndex);
+    buildCorals(roomIndex);
     buildBossRoom(roomIndex);
 }
 
@@ -294,7 +296,61 @@ void World::buildPodoboos(uint8_t roomIndex) {
     for (int i = podobooCount; i < kMaxPodoboos; ++i) podoboos[i] = Podoboo{};
 }
 
+void World::buildCurrents(uint8_t roomIndex) {
+    // SMB1 whirlpools: full-height water columns around whose centre the hero
+    // is pulled. They live only in water rooms (the effect is gated on
+    // underwater()).
+    currentCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.currentCount && currentCount < kMaxCurrents; ++i) {
+        const level_data::CurrentDef& cd = d.currents[i];
+        if (cd.room != roomIndex) continue;
+        Current c;
+        c.tx = cd.x;
+        c.widthTiles = cd.widthTiles;
+        currents[currentCount++] = c;
+    }
+    for (int i = currentCount; i < kMaxCurrents; ++i) currents[i] = Current{};
+}
+
+void World::buildCorals(uint8_t roomIndex) {
+    // Coral reefs are drawn by the scene and are not painted in the tilemap;
+    // their rectangles are solid through isCellSolid()/isCoralSolid().
+    coralCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.coralCount && coralCount < kMaxCorals; ++i) {
+        const level_data::CoralDef& cd = d.corals[i];
+        if (cd.room != roomIndex) continue;
+        Coral c;
+        c.tx = cd.x;
+        c.ty = cd.y;
+        c.w = cd.widthTiles;
+        c.h = cd.heightTiles;
+        corals[coralCount++] = c;
+    }
+    for (int i = coralCount; i < kMaxCorals; ++i) corals[i] = Coral{};
+}
+
+bool World::isCoralSolid(int tx, int ty) const {
+    for (int i = 0; i < coralCount; ++i) {
+        const Coral& c = corals[i];
+        if (tx >= c.tx && tx < c.tx + c.w && ty >= c.ty && ty < c.ty + c.h) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void World::debugSetUnderwater(bool on) {
+    underwaterOverride_ = on;
+    inCurrent_ = false;
+    if (phase == Phase::Playing) {
+        musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
+    }
+}
+
 MusicCue World::roomMusic() const {
+    if (underwater()) return MusicCue::Underwater;
     switch (roomDef().theme) {
         case RoomTheme::Underground: return MusicCue::Underground;
         case RoomTheme::Castle: return MusicCue::Castle;
@@ -369,6 +425,8 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     timeTick_ = 0;
     timeLeft = kInitialTime;
     checkpointReached_ = false;
+    underwaterOverride_ = false;
+    inCurrent_ = false;
     phase = Phase::Playing;
     phaseTimer = 0;
     ++levelRevision;
@@ -552,11 +610,14 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     player.skidding = false;
     player.facingRight = true;
     player.visible = true;
+    player.swimTimer = 0;
     phase = Phase::Playing;
     phaseTimer = 0;
     flagGrabbed_ = false;
     ceilingHit_ = false;
     pendingWarp_ = 0xFF;
+    underwaterOverride_ = false;
+    inCurrent_ = false;
     ++levelRevision;
     musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
 }
@@ -600,7 +661,22 @@ bool World::isCellSolid(int tx, int ty) const {
         if (tx == t.tx && (ty == t.ty || ty == t.ty + 1)) return true;
     }
     if (isBridgeSolid(tx, ty)) return true;
+    if (isCoralSolid(tx, ty)) return true;
     return baseSolid_[ty * mapW_ + tx] != 0;
+}
+
+bool World::canShiftPlayerX(float dx) const {
+    // Keeps the current pull from pushing the hero into a solid tile.
+    const float nx = player.x + dx;
+    const int col = static_cast<int>(std::floor(
+        (dx > 0.0f ? nx + static_cast<float>(player.width) - 0.01f : nx + 0.01f) / 16.0f));
+    const int r0 = static_cast<int>(std::floor((player.y + 0.01f) / 16.0f));
+    const int r1 = static_cast<int>(std::floor(
+        (player.y + static_cast<float>(player.height) - 0.01f) / 16.0f));
+    for (int r = r0; r <= r1; ++r) {
+        if (isCellSolid(col, r)) return false;
+    }
+    return true;
 }
 
 int World::findBlock(int tx, int ty) const {
@@ -970,6 +1046,22 @@ void World::beginTick(const InputState& input) {
         return;
     }
 
+    const bool swim = underwater();
+    const Current* cur = nullptr;
+    inCurrent_ = false;
+    if (swim) {
+        // SMB1 ProcessWhirlpools: membership by the hero's hitbox left edge
+        // inside [left extent, right extent]; slots are scanned last to first.
+        for (int i = currentCount - 1; i >= 0; --i) {
+            const Current& c = currents[i];
+            if (player.x >= c.left() && player.x <= c.right()) {
+                cur = &c;
+                inCurrent_ = true;
+                break;
+            }
+        }
+    }
+
     MotionInput mi;
     mi.moveDir = (in.right ? 1 : 0) - (in.left ? 1 : 0);
     mi.run = in.run;
@@ -977,6 +1069,9 @@ void World::beginTick(const InputState& input) {
     mi.jumpPressed = jumpPressed;
     mi.down = in.down;
     mi.big = player.big;
+    mi.underwater = swim;
+    mi.inCurrent = inCurrent_;
+    mi.y = player.y;
 
     MotionState ms;
     ms.vx = player.vx;
@@ -985,6 +1080,7 @@ void World::beginTick(const InputState& input) {
     ms.crouching = player.crouching;
     ms.skidding = player.skidding;
     ms.facingRight = player.facingRight;
+    ms.swimTimer = player.swimTimer;
 
     stepMotion(ms, mi);
 
@@ -1009,9 +1105,21 @@ void World::beginTick(const InputState& input) {
     player.vx = ms.vx;
     player.vy = ms.vy;
     player.onGround = ms.onGround;
+    player.swimTimer = ms.swimTimer;
 
     if (ms.justJumped) {
         emitSfx(player.big ? Sfx::JumpBig : Sfx::JumpSmall);
+    }
+    if (ms.justSwam) {
+        // SMB1 queues Sfx_EnemyStomp for a swim stroke.
+        emitSfx(Sfx::Stomp);
+    }
+
+    if (cur != nullptr && (frameCounter_ & 1) == 0) {
+        // SMB1 WhirlpoolActivate: every other frame the hero is pulled 1 px
+        // toward the current centre (never into a solid tile).
+        const float dx = (player.x < cur->center()) ? 1.0f : -1.0f;
+        if (canShiftPlayerX(dx)) player.x += dx;
     }
 
     if (runPressed && player.fire) {
@@ -1034,6 +1142,11 @@ void World::handleCeilingBump() {
 void World::afterPlayerMove(float x, float y, bool onGround, bool onCeiling, bool onWall) {
     if (phase != Phase::Playing) return;
     engineMovedPlayer_ = true;
+    if (underwater() && y < kSwimSurfaceY) {
+        // SMB1 keeps the hero from swimming above the water surface ($14).
+        y = kSwimSurfaceY;
+        if (player.vy < 0.0f) player.vy = 0.0f;
+    }
     player.x = x;
     player.y = y;
     player.onGround = onGround;
@@ -1524,6 +1637,14 @@ void World::stepPlayerEnemyInteractions() {
             e.state = EnemyState::Dead;
             awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
             emitSfx(Sfx::Kick);
+            continue;
+        }
+
+        // SMB1 ChkForPlayerInjury: in a water area (AreaType 0) enemy contact
+        // always injures; there is no stomp (or shell kick) underwater.
+        if (underwater()) {
+            hurtPlayer();
+            if (phase != Phase::Playing) return;
             continue;
         }
 
@@ -2286,6 +2407,9 @@ void World::respawnAfterDeath() {
 // ---------------------------------------------------------------------------
 
 void World::endTick() {
+    // SMB1 FrameCounter: increments every frame (drives the every-other-tick
+    // current pull and the boss cadence).
+    ++frameCounter_;
     // Score popups and debris keep animating during non-playing phases
     // (flagpole slide/walk, clear countdown, fireworks, death).
     if (phase != Phase::Playing) stepEffects();

@@ -50,6 +50,21 @@ constexpr float kGravityRelease = 0x70 / 256.0f;  // 0.4375  (A released)
 constexpr float kMaxFallSpeed = 4.5f;
 constexpr float kStompBounceSpeed = 3.0f;
 
+// --- Underwater (SMB1 SwimmingFlag, JumpMForceData/FallMForceData index 5) --
+constexpr float kSwimStrokeSpeed = 2.0f;            ///< PlayerYSpdData[5] $FE
+constexpr float kSwimStrokeSpeedCurrent = 1.0f;     ///< index 6 $FF (current)
+constexpr float kSwimGravityRise = 0x0D / 256.0f;   ///< JumpMForceData[5]
+constexpr float kSwimGravityFall = 0x0A / 256.0f;   ///< FallMForceData[5]
+constexpr float kSwimMaxSpeed = 1.5f;               ///< MaxLeft/RightXSpdData[1]
+constexpr float kSwimGroundSpeed = 1.0f;            ///< index 2 (on ground)
+constexpr uint8_t kSwimTimerTicks = 0x20;           ///< JumpSwimTimer init
+constexpr float kSwimSurfaceY = 0x14;               ///< water surface limit ($14)
+// Whirlpool current (index 6 + ImposeGravity $10 / max 1).
+constexpr float kCurrentGravityRise = 0x04 / 256.0f;
+constexpr float kCurrentGravityFall = 0x09 / 256.0f;
+constexpr float kCurrentGravity = 0x10 / 256.0f;    ///< downward pull per tick
+constexpr float kCurrentMaxSpeed = 1.0f;            ///< vertical clamp +-1
+
 struct MotionInput {
     int moveDir = 0;         ///< -1 left, 0 none, +1 right
     bool run = false;        ///< B held
@@ -57,6 +72,9 @@ struct MotionInput {
     bool jumpPressed = false;///< A pressed this tick
     bool down = false;       ///< Down held
     bool big = false;        ///< Big form (can crouch)
+    bool underwater = false; ///< water room: swim stroke + buoyancy (SMB1 SwimmingFlag)
+    bool inCurrent = false;  ///< inside a water current (SMB1 Whirlpool_Flag)
+    float y = 0.0f;          ///< hero hitbox top at tick start (surface clamp)
 };
 
 struct MotionState {
@@ -67,6 +85,8 @@ struct MotionState {
     bool skidding = false;
     bool justJumped = false;
     bool facingRight = true;
+    bool justSwam = false;       ///< an underwater stroke started this tick
+    uint8_t swimTimer = 0;       ///< SMB1 JumpSwimTimer (0x20 after a stroke)
 };
 
 /// Moves `value` toward `target` by at most `maxDelta`.
