@@ -281,6 +281,13 @@ void SuperPixelrootScene::cleanupStaticBodies() {
             b = nullptr;
         }
     }
+    for (auto& b : cannonBodies) {
+        if (b != nullptr) {
+            removeEntity(b);
+            delete b;
+            b = nullptr;
+        }
+    }
 }
 
 void SuperPixelrootScene::cleanupPlatformActors() {
@@ -438,6 +445,24 @@ void SuperPixelrootScene::buildCoralBodies() {
     }
 }
 
+void SuperPixelrootScene::buildCannonBodies() {
+    // Turtle Cannons are drawn by the scene and not painted in the tilemap:
+    // one solid body per cannon stack (rules solidity comes from
+    // isCannonSolid).
+    for (auto& b : cannonBodies) b = nullptr;
+    for (int i = 0; i < world.cannonCount && i < rules::World::kMaxCannons; ++i) {
+        const rules::Cannon& c = world.cannons[i];
+        auto* body = new pr32::physics::StaticActor(
+            pr32::math::toScalar(static_cast<float>(c.tx) * 16.0f),
+            pr32::math::toScalar(static_cast<float>(c.ty) * 16.0f),
+            16, static_cast<int>(c.heightTiles) * 16);
+        body->setCollisionLayer(kLayerTiles);
+        body->setCollisionMask(0);
+        addEntity(body);
+        cannonBodies[i] = body;
+    }
+}
+
 void SuperPixelrootScene::rebuildPlatforms() {
     cleanupPlatformActors();
     for (int i = 0; i < world.platformCount && i < rules::World::kMaxPlatforms; ++i) {
@@ -486,6 +511,7 @@ void SuperPixelrootScene::rebuildForLevel() {
     buildTrampolineBodies();
     buildBridgeBodies();
     buildCoralBodies();
+    buildCannonBodies();
     rebuildPlatforms();
     syncPlatformActors();
 }
@@ -502,6 +528,7 @@ void SuperPixelrootScene::rebuildTileBodiesOnly() {
     buildTrampolineBodies();
     buildBridgeBodies();
     buildCoralBodies();
+    buildCannonBodies();
 }
 
 void SuperPixelrootScene::debugStartInBonusRoom() {
@@ -614,6 +641,17 @@ void SuperPixelrootScene::debugAddEnemy(rules::EnemyType type, int tx, int ty) {
     e.y = static_cast<float>(ty) * 16.0f - static_cast<float>(e.h);
     e.baseY = e.y;
     world.enemies[world.enemyCount++] = e;
+}
+
+void SuperPixelrootScene::debugAddCannon(int tx, int ty, int heightTiles) {
+    if (world.cannonCount >= rules::World::kMaxCannons) return;
+    rules::Cannon c;
+    c.tx = static_cast<uint8_t>(tx);
+    c.ty = static_cast<uint8_t>(ty);
+    c.heightTiles = static_cast<uint8_t>(heightTiles);
+    c.timer = 0;
+    world.cannons[world.cannonCount++] = c;
+    buildCannonBodies();
 }
 
 void SuperPixelrootScene::debugAddCoral(int tx, int ty, int wTiles, int hTiles) {
@@ -921,6 +959,7 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     drawCurrents(renderer);
     drawLava(renderer);
     drawCoral(renderer);
+    drawCannons(renderer);
     drawLevelTexts(renderer);
     drawPlatforms(renderer);
     drawBlocksOverlay(renderer);
@@ -1200,6 +1239,40 @@ void SuperPixelrootScene::drawCoral(pr32::graphics::Renderer& renderer) {
     }
 }
 
+void SuperPixelrootScene::drawCannons(pr32::graphics::Renderer& renderer) {
+    // SMB1 Turtle Cannon stacks drawn flat: charcoal barrel / support, gray
+    // rim highlights and a black muzzle slot. The top tile is the barrel;
+    // the remaining tiles are the narrower base.
+    const bool overworldTheme = isSkyTheme(world.roomTheme());
+    for (int i = 0; i < world.cannonCount; ++i) {
+        const rules::Cannon& c = world.cannons[i];
+        const int x = static_cast<int>(c.tx) * 16;
+        for (int r = 0; r < static_cast<int>(c.heightTiles); ++r) {
+            const int y = (static_cast<int>(c.ty) + r) * 16;
+            if (overworldTheme) {
+                renderer.drawFilledRectangleW(x, y, 16, 16, kColSkyBlue);
+            } else {
+                renderer.drawFilledRectangle(x, y, 16, 16, kColBlack);
+            }
+            if (r == 0) {
+                // Barrel: charcoal block with gray rims and a black muzzle
+                // band through the middle (where the Bullet Bill emerges).
+                renderer.drawFilledRectangle(x + 1, y + 2, 14, 12, kColCharcoal);
+                renderer.drawFilledRectangle(x + 3, y + 2, 10, 2, kColGray);
+                renderer.drawFilledRectangle(x + 1, y + 5, 14, 6, kColBlack);
+                renderer.drawFilledRectangle(x + 1, y + 5, 2, 6, kColGray);
+                renderer.drawFilledRectangle(x + 13, y + 5, 2, 6, kColGray);
+                renderer.drawFilledRectangle(x + 3, y + 12, 10, 2, kColBlack);
+            } else {
+                // Base tile: narrower charcoal column with a gray band.
+                renderer.drawFilledRectangle(x + 3, y, 10, 16, kColCharcoal);
+                renderer.drawFilledRectangle(x + 3, y + 2, 10, 2, kColGray);
+                renderer.drawFilledRectangle(x + 3, y + 12, 10, 2, kColBlack);
+            }
+        }
+    }
+}
+
 void SuperPixelrootScene::drawCurrents(pr32::graphics::Renderer& renderer) {
     // SMB1 whirlpools have no tile art: mark the current extent with inward
     // arrows near the top and a dashed centre line.
@@ -1379,6 +1452,9 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
             renderer.drawSprite(kEnemies[pose ? kLakitu1 : kLakitu0],
                                 rnd(e.x - 1.0f),
                                 rnd(e.y + static_cast<float>(e.h) - 32.0f), 0, flip);
+        } else if (e.type == rules::EnemyType::BulletBill) {
+            renderer.drawSprite(kEnemies[kBulletBill], rnd(e.x - 1.0f),
+                                rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
         } else {
             const bool red = (e.type == rules::EnemyType::RedKoopa);
             if (e.state == rules::EnemyState::Walk) {

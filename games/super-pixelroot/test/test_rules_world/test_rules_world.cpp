@@ -3604,6 +3604,213 @@ void test_spiny_egg_hatches_and_spiny_rules(void) {
     TEST_ASSERT_TRUE(bg.state == EnemyState::Dead);
 }
 
+static Cannon& addCannonAt(World& w, int tx, int ty, int heightTiles = 1) {
+    Cannon& c = w.cannons[w.cannonCount++];
+    c = Cannon{};
+    c.tx = static_cast<uint8_t>(tx);
+    c.ty = static_cast<uint8_t>(ty);
+    c.heightTiles = static_cast<uint8_t>(heightTiles);
+    c.timer = 0;
+    return c;
+}
+
+static Enemy& addBulletBillAt(World& w, float x, float y, int dir) {
+    Enemy& e = w.enemies[w.enemyCount++];
+    e = Enemy{};
+    e.type = EnemyType::BulletBill;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.w = World::kBulletBillW;
+    e.h = World::kBulletBillH;
+    e.x = x;
+    e.y = y;
+    e.baseY = y;
+    e.dir = static_cast<int8_t>(dir);
+    e.vx = static_cast<float>(dir) * World::kBulletBillSpeed;
+    return e;
+}
+
+void test_cannon_fires_bullet_bill_and_breaks_off_near_hero(void) {
+    // 1-1 start: the hero stands at col 2 (x = 34); a one-tile Turtle
+    // Cannon at col 14 (x = 224) fires on its first tick when the hero is
+    // far away.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    addCannonAt(w, 14, 12, 1);
+    TEST_ASSERT_TRUE(w.isCellSolid(14, 12));   // cannon stack is solid
+    TEST_ASSERT_FALSE(w.isCellSolid(14, 11));
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, w.enemyCount);
+    Enemy& b = w.enemies[0];
+    TEST_ASSERT_TRUE(b.type == EnemyType::BulletBill);
+    TEST_ASSERT_TRUE(b.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(b.spawned);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 224.0f, b.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        12.0f * 16.0f + World::kBulletBillBarrelCenterOffset, b.y);
+    TEST_ASSERT_EQUAL_INT(-1, static_cast<int>(b.dir));  // hero is to the left
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -World::kBulletBillSpeed, b.vx);
+    TEST_ASSERT_EQUAL_UINT8(World::kCannonFireTicks, w.cannons[0].timer);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Firework));
+
+    // Straight horizontal flight at 1.5 px/tick with no gravity; the bill
+    // passes over solid terrain (the cannon itself) untouched.
+    const float x0 = b.x;
+    const float y0 = b.y;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, x0 - 1.5f, b.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, y0, b.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, b.vy);
+    for (int i = 0; i < 10; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, x0 - 11.0f * 1.5f, b.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, y0, b.y);
+    TEST_ASSERT_EQUAL_INT(1, w.enemyCount);
+    TEST_ASSERT_FALSE(b.dir > 0);
+
+    // The 80-tick cadence launches a second bill while the first keeps its
+    // heading; the hero is still far from the first bill at tick 81.
+    for (int i = 0; i < 69; ++i) w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(2, w.enemyCount);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 224.0f - 80.0f * 1.5f, w.enemies[0].x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 224.0f, w.enemies[1].x);
+    TEST_ASSERT_EQUAL_UINT8(World::kCannonFireTicks, w.cannons[0].timer);
+
+    // Hard Mode doubles the fire rate (SecondaryHardMode mask).
+    World hw;
+    hw.newGame();
+    hw.enemyCount = 0;
+    hw.debugSetHardMode(true);
+    addCannonAt(hw, 14, 12, 1);
+    hw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, hw.enemyCount);
+    TEST_ASSERT_EQUAL_UINT8(World::kCannonFireTicksHard, hw.cannons[0].timer);
+
+    // Hero next to the cannon (within 40 px left .. 39 px right): the bill
+    // self-destructs on its first tick, so no bill appears and the timer is
+    // still reset.
+    World near;
+    near.newGame();
+    near.enemyCount = 0;
+    addCannonAt(near, 3, 12, 1);  // x = 48, hero x = 34 (14 px left)
+    near.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(0, near.enemyCount);
+    TEST_ASSERT_EQUAL_UINT8(World::kCannonFireTicks, near.cannons[0].timer);
+    TEST_ASSERT_FALSE(hasSfx(near, Sfx::Firework));
+
+    // Hero standing on top of the cannon (feet on row 12): same column, no
+    // shot; once he moves away far enough the next attempt fires right.
+    World top;
+    top.newGame();
+    top.enemyCount = 0;
+    addCannonAt(top, 3, 12, 1);
+    top.teleportPlayerFeet(48.0f, 12.0f * 16.0f);
+    top.player.onGround = true;
+    top.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(0, top.enemyCount);
+    top.teleportPlayerFeet(160.0f, 13.0f * 16.0f);
+    top.player.onGround = true;
+    top.cannons[0].timer = 1;
+    top.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, top.enemyCount);
+    Enemy& tb = top.enemies[0];
+    TEST_ASSERT_EQUAL_INT(1, static_cast<int>(tb.dir));  // hero is to the right
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 48.0f, tb.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kBulletBillSpeed, tb.vx);
+    TEST_ASSERT_TRUE(hasSfx(top, Sfx::Firework));
+}
+
+void test_bullet_bill_fireball_immunity_stomp_and_despawn(void) {
+    // Fireball collision: the fireball is spent with a Bump, the bill lives.
+    World fw;
+    fw.newGame();
+    fw.enemyCount = 0;
+    Enemy& fb = addBulletBillAt(fw, 100.0f, 193.0f, -1);
+    fw.fireballs[0] = Fireball{};
+    fw.fireballs[0].active = true;
+    fw.fireballs[0].w = 8;
+    fw.fireballs[0].h = 8;
+    fw.fireballs[0].x = 99.0f;
+    fw.fireballs[0].y = 198.0f;
+    fw.fireballs[0].vx = 2.0f;
+    fw.fireballs[0].vy = 0.0f;
+    fw.debugStep(InputState{});
+    TEST_ASSERT_FALSE(fw.fireballs[0].active);
+    TEST_ASSERT_TRUE(fb.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(hasSfx(fw, Sfx::Bump));
+
+    // Stomping a Bullet Bill defeats it: it tumbles straight down offscreen
+    // (gravity 0x3D/256, max 3) while the hero bounces and survives.
+    World sw;
+    sw.newGame();
+    sw.enemyCount = 0;
+    Enemy& sb = addBulletBillAt(sw, 100.0f, 193.0f, -1);
+    sw.player.x = 100.0f;
+    sw.player.y = 193.0f - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.vy = 1.0f;
+    sw.player.onGround = false;
+    sw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(sb.state == EnemyState::Squashed);
+    TEST_ASSERT_TRUE(sw.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(sw.player.vy < 0.0f);
+    TEST_ASSERT_TRUE(hasSfx(sw, Sfx::Stomp));
+    const float deadX = sb.x;
+    int guard = 0;
+    while (sb.state == EnemyState::Squashed && guard++ < 160) {
+        sw.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(sb.state == EnemyState::Dead);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, deadX, sb.x);  // no horizontal motion
+
+    // Starman kills it on contact without harming the hero.
+    World stw;
+    stw.newGame();
+    stw.enemyCount = 0;
+    Enemy& stb = addBulletBillAt(stw, 40.0f, 193.0f, -1);
+    stw.player.starTicks = 100;
+    stw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(stb.state == EnemyState::Dead);
+    TEST_ASSERT_TRUE(stw.phase == Phase::Playing);
+
+    // Off-screen Bills are erased (SMB1 OffscreenBoundsCheck).
+    World ow;
+    ow.newGame();
+    ow.enemyCount = 0;
+    Enemy& ob = addBulletBillAt(ow, 257.0f, 193.0f, 1);
+    ow.debugStep(InputState{});
+    TEST_ASSERT_TRUE(ob.state == EnemyState::Dead);
+
+    // Once the hero grabs the flagpole the Playing tick stops: cannons do not
+    // fire and bullets already in the air freeze.
+    World fpw;
+    fpw.newGame();
+    fpw.enemyCount = 0;
+    addCannonAt(fpw, 14, 12, 1);
+    fpw.player.x = 3164.0f;
+    fpw.player.y = 150.0f;
+    fpw.player.onGround = false;
+    fpw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(fpw.phase == Phase::FlagSlide);
+    TEST_ASSERT_EQUAL_INT(1, fpw.enemyCount);
+    const uint8_t ft = fpw.cannons[0].timer;
+    const float fx = fpw.enemies[0].x;
+    for (int i = 0; i < 20; ++i) fpw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(fpw.phase == Phase::FlagSlide);
+    TEST_ASSERT_EQUAL_INT(1, fpw.enemyCount);
+    TEST_ASSERT_EQUAL_UINT8(ft, fpw.cannons[0].timer);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, fx, fpw.enemies[0].x);
+
+    // Water areas do not process cannons at all (SMB1 ProcessCannons).
+    World uw;
+    uw.newGame();
+    uw.enemyCount = 0;
+    uw.debugSetUnderwater(true);
+    addCannonAt(uw, 14, 12, 1);
+    uw.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(0, uw.enemyCount);
+    TEST_ASSERT_EQUAL_UINT8(0, uw.cannons[0].timer);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -3667,6 +3874,8 @@ int main(int, char**) {
     RUN_TEST(test_hammer_bro_pair_stomp_and_hard_mode);
     RUN_TEST(test_lakitu_follows_drops_eggs_and_respawns);
     RUN_TEST(test_spiny_egg_hatches_and_spiny_rules);
+    RUN_TEST(test_cannon_fires_bullet_bill_and_breaks_off_near_hero);
+    RUN_TEST(test_bullet_bill_fireball_immunity_stomp_and_despawn);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

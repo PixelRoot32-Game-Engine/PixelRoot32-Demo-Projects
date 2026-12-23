@@ -86,6 +86,8 @@ struct LevelDef {
     int currentCount;
     const level_data::CoralDef* corals;            ///< underwater coral reefs
     int coralCount;
+    const level_data::CannonDef* cannons;         ///< Bullet Bill Turtle Cannons
+    int cannonCount;
     const level_data::TextDef* texts;
     int textCount;
     const WarpDef* warps;

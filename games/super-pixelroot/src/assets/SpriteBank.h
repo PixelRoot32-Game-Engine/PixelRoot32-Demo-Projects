@@ -132,6 +132,7 @@ enum EnemyFrame : uint8_t {
     kHammerBroWalk0, kHammerBroWalk1, kHammerBroThrow0, kHammerBroThrow1,
     kSpinyWalk0, kSpinyWalk1, kSpinyEgg0, kSpinyEgg1,
     kLakitu0, kLakitu1,
+    kBulletBill,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -196,6 +197,8 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_spiny_egg1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(ENEMY_lakitu0_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_lakitu1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    // Bullet Bill (16x16, faces left; fired by the Turtle Cannon).
+    PR32_SPRITE(ENEMY_bullet_bill_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
 };
 
 enum ItemFrame : uint8_t {

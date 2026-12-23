@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -68,6 +68,9 @@
 //             hammers left toward the idle hero at col 5
 //   lakitu    1-1 start: the hero walks right while a Lakitu flies in from
 //             the right and drops Spiny Eggs that hatch into Spinies
+//   bulletbill  1-1 start: an idle hero at col 2 while a Turtle Cannon at
+//             (14,12) fires Bullet Bills left at 1.5 px/tick (first one
+//             before it reaches him; a second launches 80 ticks later)
 
 #ifdef PLATFORM_BENCH
 
@@ -190,6 +193,9 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.right = true;  // walk right so the cloud follows and drops eggs
         return;
     }
+    if (scenario == "bulletbill") {
+        return;  // the cannon fires on its own while the hero stands nearby
+    }
     if (scenario == "water") {
         // Swimming foes (gray/red Cheep-cheeps, Blooper) move on their own;
         // the hero paddles every 70 frames and backs off left for the first
@@ -284,6 +290,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "hardmode") return 120;
     if (scenario == "hammerbro") return 100;
     if (scenario == "lakitu") return 280;
+    if (scenario == "bulletbill") return 110;
     return 900;
 }
 
@@ -569,6 +576,13 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugAddEnemy(
             superpixelroot::rules::EnemyType::Lakitu, 5, 4);
+    } else if (scenario == "bulletbill") {
+        // 1-1 start: a Turtle Cannon sits on the ground at col 14, row 12;
+        // the idle hero at col 2 is well outside the 40 px hold-fire window,
+        // so Bullet Bills launch left across the screen.
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugAddCannon(14, 12, 1);
     } else if (scenario == "water") {
         // 1-2 underground room with swim mode on: gray and red swimming
         // Cheep-cheeps plus a Blooper in the open water around the hero.

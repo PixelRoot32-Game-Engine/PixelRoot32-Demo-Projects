@@ -367,6 +367,13 @@
       "gw": 1,
       "gh": 2,
       "name": "lakitu1"
+    },
+    {
+      "gx": 3,
+      "gy": 11,
+      "gw": 1,
+      "gh": 1,
+      "name": "bullet_bill"
     }
   ],
   "image": {

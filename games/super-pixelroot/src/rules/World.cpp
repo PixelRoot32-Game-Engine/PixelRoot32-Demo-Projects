@@ -216,6 +216,7 @@ void World::buildRoomHazards(uint8_t roomIndex) {
     buildPodoboos(roomIndex);
     buildCurrents(roomIndex);
     buildCorals(roomIndex);
+    buildCannons(roomIndex);
     buildBossRoom(roomIndex);
 }
 
@@ -357,6 +358,32 @@ void World::buildCorals(uint8_t roomIndex) {
         corals[coralCount++] = c;
     }
     for (int i = coralCount; i < kMaxCorals; ++i) corals[i] = Coral{};
+}
+
+void World::buildCannons(uint8_t roomIndex) {
+    // Turtle Cannons: solid objects that fire Bullet Bills (SMB1
+    // BulletBillCannon / SetupCannon). Up to 6 per room (Cannon_Offset).
+    cannonCount = 0;
+    const LevelDef& d = def();
+    for (int i = 0; i < d.cannonCount && cannonCount < kMaxCannons; ++i) {
+        const level_data::CannonDef& cd = d.cannons[i];
+        if (cd.room != roomIndex) continue;
+        Cannon c;
+        c.tx = cd.x;
+        c.ty = cd.y;
+        c.heightTiles = cd.heightTiles;
+        c.timer = 0;  // Cannon_Timer starts clear: the first pick fires
+        cannons[cannonCount++] = c;
+    }
+    for (int i = cannonCount; i < kMaxCannons; ++i) cannons[i] = Cannon{};
+}
+
+bool World::isCannonSolid(int tx, int ty) const {
+    for (int i = 0; i < cannonCount; ++i) {
+        const Cannon& c = cannons[i];
+        if (tx == c.tx && ty >= c.ty && ty < c.ty + c.heightTiles) return true;
+    }
+    return false;
 }
 
 bool World::isCoralSolid(int tx, int ty) const {
@@ -690,6 +717,7 @@ bool World::isCellSolid(int tx, int ty) const {
     }
     if (isBridgeSolid(tx, ty)) return true;
     if (isCoralSolid(tx, ty)) return true;
+    if (isCannonSolid(tx, ty)) return true;
     return baseSolid_[ty * mapW_ + tx] != 0;
 }
 
@@ -1387,11 +1415,13 @@ void World::stepEnemies() {
         if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) continue;
         if (e.state == EnemyState::Squashed) {
             if (e.type == EnemyType::HammerBro ||
-                e.type == EnemyType::Lakitu) {
+                e.type == EnemyType::Lakitu ||
+                e.type == EnemyType::BulletBill) {
                 // SMB1 EnemyStomped -> SetStun + d5 defeated state: the Hammer
-                // Bro / Lakitu tumbles straight down (MoveDefeatedEnemy:
-                // gravity $3D/256, max 3, no horizontal speed) and leaves the
-                // screen. A Lakitu then waits to respawn at the right extent.
+                // Bro / Lakitu / Bullet Bill tumbles straight down
+                // (MoveDefeatedEnemy: gravity $3D/256, max 3, no horizontal
+                // speed) and leaves the screen. A Lakitu then waits to respawn
+                // at the right extent.
                 e.vy += kHammerBroGravity;
                 if (e.vy > kHammerBroMaxFall) e.vy = kHammerBroMaxFall;
                 e.y += e.vy;
@@ -1457,6 +1487,21 @@ void World::stepEnemies() {
         }
         if (e.type == EnemyType::Spiny && e.spinyEgg) {
             stepSpinyEgg(e);
+            continue;
+        }
+        if (e.type == EnemyType::BulletBill && e.state == EnemyState::Walk) {
+            // SMB1 BulletBillHandler: straight horizontal flight at
+            // BulletBillXSpdData $18/$E8 (1.5 px/tick), no gravity or terrain
+            // collision; erased past the off-screen bounds.
+            e.vx = static_cast<float>(e.dir) * kBulletBillSpeed;
+            e.x += e.vx;
+            ++e.animTicks;
+            if (e.x + static_cast<float>(e.w) <
+                    cameraX - kBulletBillOffscreen ||
+                e.x > cameraX + static_cast<float>(kScreenW) +
+                    kBulletBillOffscreen) {
+                e.state = EnemyState::Dead;
+            }
             continue;
         }
 
@@ -1532,6 +1577,9 @@ void World::stepEnemies() {
             }
         }
     }
+    // SMB1 ProcessCannons: Turtle Cannons fire Bullet Bills after the enemy
+    // pass; a fresh bill starts moving on the next tick.
+    stepCannons();
 }
 
 bool World::playerOverPipe(const Enemy& e) const {
@@ -1873,6 +1921,56 @@ void World::stepSpinyEgg(Enemy& e) {
     }
 }
 
+void World::stepCannons() {
+    // SMB1 ProcessCannons: cannons are inactive in water areas.
+    if (underwater()) return;
+    for (int i = 0; i < cannonCount; ++i) {
+        Cannon& c = cannons[i];
+        if (c.timer > 0) --c.timer;
+        if (c.timer != 0) continue;
+        c.timer = hardMode_ ? kCannonFireTicksHard : kCannonFireTicks;
+        spawnBulletBill(c);
+    }
+}
+
+void World::spawnBulletBill(const Cannon& cannon) {
+    const float spawnX = static_cast<float>(cannon.tx) * 16.0f;
+    const float dx = spawnX - player.x;
+    // SMB1 BulletBillHandler state 0: the bill checks the horizontal
+    // difference to the hero ($00 + $28 < $50) and self-destructs when the
+    // hero stands next to (or on top of) the cannon.
+    if (dx >= -kCannonCloseLeft && dx < kCannonCloseRight) return;
+    int slot = -1;
+    for (int i = 0; i < enemyCount; ++i) {
+        if (enemies[i].state == EnemyState::Dead) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (enemyCount >= kMaxEnemies) return;
+        slot = enemyCount++;
+    }
+    Enemy& e = enemies[slot];
+    e = Enemy{};
+    e.type = EnemyType::BulletBill;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.w = kBulletBillW;
+    e.h = kBulletBillH;
+    e.x = spawnX;  // Enemy_X_Position = Cannon_X_Position
+    // Barrel row centre: the port's 14 px hitbox replaces SMB1's 24 px enemy
+    // cell (Enemy_Y_Position = Cannon_Y - 8).
+    e.y = static_cast<float>(cannon.ty) * 16.0f + kBulletBillBarrelCenterOffset;
+    e.baseY = e.y;
+    // Default right, or left when the bill is not left of the hero
+    // (BulletBillHandler / PlayerEnemyDiff).
+    e.dir = (spawnX < player.x) ? 1 : -1;
+    e.vx = static_cast<float>(e.dir) * kBulletBillSpeed;
+    e.vy = 0.0f;
+    emitSfx(Sfx::Firework);
+}
+
 void World::spawnFireball() {
     int activeCount = 0;
     for (const auto& f : fireballs) {
@@ -1926,9 +2024,11 @@ void World::stepFireballs() {
             if (e.state != EnemyState::Walk && e.state != EnemyState::Piranha) continue;
             if (e.type == EnemyType::PiranhaPlant && e.emerge < 8) continue;
             if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
-                if (e.type == EnemyType::Buzzy) {
-                    // SMB1 HandleEnemyFBallCol: Buzzy Beetles are fireproof;
-                    // the fireball is spent on contact and the beetle lives.
+                if (e.type == EnemyType::Buzzy ||
+                    e.type == EnemyType::BulletBill) {
+                    // SMB1 HandleEnemyFBallCol: Buzzy Beetles and Bullet Bills
+                    // are fireproof; the fireball is spent on contact and the
+                    // enemy lives.
                     f.active = false;
                     emitSfx(Sfx::Bump);
                     break;
@@ -2165,9 +2265,11 @@ void World::stepPlayerEnemyInteractions() {
         if (e.state == EnemyState::Walk) {
             if (stomp) {
                 if (e.type == EnemyType::HammerBro ||
-                    e.type == EnemyType::Lakitu) {
+                    e.type == EnemyType::Lakitu ||
+                    e.type == EnemyType::BulletBill) {
                     // SMB1 EnemyStomped -> SetStun + defeated state d5: the
-                    // Hammer Bro / Lakitu tumbles down and leaves the screen.
+                    // Hammer Bro / Lakitu / Bullet Bill tumbles down and
+                    // leaves the screen.
                     e.state = EnemyState::Squashed;
                     e.timer = 0;
                     e.vx = 0.0f;

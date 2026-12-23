@@ -75,6 +75,9 @@ public:
     void debugSetHardMode(bool on) { world.debugSetHardMode(on); }
     void debugAddCurrent(int tx, int widthTiles);
     void debugAddCoral(int tx, int ty, int wTiles, int hTiles);
+    /// Tool hook: place a Turtle Cannon whose top (barrel) row is ty with a
+    /// stack `heightTiles` tall and build its solid body.
+    void debugAddCannon(int tx, int ty, int heightTiles);
     /// Tool hook: place an enemy entry at (tx, feet row ty) in the current
     /// room (e.g. a leaping Cheep-cheep column or a swimming foe).
     void debugAddEnemy(rules::EnemyType type, int tx, int ty);
@@ -131,6 +134,7 @@ private:
     pixelroot32::physics::StaticActor* trampolineBodies[rules::World::kMaxTrampolines]{};
     pixelroot32::physics::StaticActor* bridgeBodies[kMaxBridgeTiles]{};
     pixelroot32::physics::StaticActor* coralBodies[kMaxCoralBodies]{};
+    pixelroot32::physics::StaticActor* cannonBodies[rules::World::kMaxCannons]{};
     pixelroot32::physics::KinematicActor* platformActors[rules::World::kMaxPlatforms];
     int platformActorCount = 0;
     uint8_t builtRevision = 0xFF;
@@ -180,6 +184,7 @@ private:
     void buildTrampolineBodies();
     void buildBridgeBodies();
     void buildCoralBodies();
+    void buildCannonBodies();
     void applyMusicCue(rules::MusicCue cue);
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
@@ -196,6 +201,7 @@ private:
     void drawFlames(pr32::graphics::Renderer& renderer);
     void drawBridge(pr32::graphics::Renderer& renderer);
     void drawCoral(pr32::graphics::Renderer& renderer);
+    void drawCannons(pr32::graphics::Renderer& renderer);
     void drawCurrents(pr32::graphics::Renderer& renderer);
     void drawAxe(pr32::graphics::Renderer& renderer);
     void drawBoss(pr32::graphics::Renderer& renderer);

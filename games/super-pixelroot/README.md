@@ -221,8 +221,27 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   Once the hero grabs the flagpole the Playing tick stops, so the Lakitu
   stops moving and stops counting its egg timer. Scene: `drawEnemies` draws
   Lakitu normal/throw frames by the egg timer and Spiny egg/walk frames.
+- Bullet Bill and Turtle Cannon (S7): `EnemyType::BulletBill` (spawned by
+  cannons only, 14x14 hitbox; flat sprite `bullet_bill`, 16x16) and
+  `CannonDef { room, x, y, heightTiles }` -> `Cannon` (up to 6 per room,
+  `buildCannons`; the stack is solid through `isCannonSolid`). `stepCannons`
+  follows `ProcessCannons`: it skips water areas and fires one Bullet Bill
+  from each cannon every `kCannonFireTicks` (80 ticks; 40 in Hard Mode, the
+  deterministic stand-in for SMB1's `Cannon_Timer` + `SecondaryHardMode`
+  LFSR mask cadence). `BulletBillHandler`: the bill spawns at the cannon's
+  column, centred on the barrel row, flies straight horizontally at 1.5
+  px/tick (`BulletBillXSpdData` `$18`/`$E8`) with no gravity or terrain
+  collision toward the hero's side, and is discarded at once when the hero
+  is inside the SMB1 `$00+$28 < $50` window (40 px left .. 39 px right of
+  the barrel), so the cannon never fires point-blank or under the hero.
+  Bullet Bills are immune to fireballs (the fireball is spent with a Bump
+  and the bill lives), are stomped into a straight-down defeated tumble
+  (gravity `$3D/256`, max 3, no horizontal motion), die to Starman, moving
+  shells and block bumps, and are erased past the off-screen bounds. Scene:
+  `drawEnemies` draws `kBulletBill`; `drawCannons` draws the flat
+  charcoal/gray stack; `debugAddCannon` places one in bench/tools.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
-  /underwater rooms yet; they are covered by host tests
+  /underwater rooms/cannons yet; they are covered by host tests
   (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
   `test_trampoline_bounce_and_high_bounce`,
@@ -243,10 +262,12 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_hammer_bro_hop_throw_and_hammer_rules`,
   `test_hammer_bro_pair_stomp_and_hard_mode`,
   `test_lakitu_follows_drops_eggs_and_respawns`,
-  `test_spiny_egg_hatches_and_spiny_rules`)
+  `test_spiny_egg_hatches_and_spiny_rules`,
+  `test_cannon_fires_bullet_bill_and_breaks_off_near_hero`,
+  `test_bullet_bill_fireball_immunity_stomp_and_despawn`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
-  `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` bench
-  scenarios.
+  `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` /
+  `bulletbill` bench scenarios.
 
 ## Build, run, test
 
@@ -271,13 +292,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (76 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (78 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -300,7 +321,13 @@ fireball), and Lakitu/Spiny (Lakitu right-edge spawn at Y `$20`, idle/walk
 speed adjusters, hero-height egg skip, egg spawn above the cloud with the
 throw-frame window, defeat/respawn and flagpole freeze; Spiny egg arc and
 hatch into a 0.5 px/tick Spiny, stomp hurts while the Spiny survives,
-fireball kills it, block bump kills a Goomba on top but not the Spiny)) and
+fireball kills it, block bump kills a Goomba on top but not the Spiny), and
+Bullet Bill / Turtle Cannon (first-tick fire cadence 80 ticks / Hard Mode
+40, bill at the barrel column centred on the barrel row, straight 1.5
+px/tick flight without gravity, the hero next to or on top of the cannon
+suppressing the shot with the timer still resetting, opposite-side fire,
+fireball spent with Bump while the bill lives, stomp tumble, Starman kill,
+off-screen erase, flagpole freeze and water-area skip)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -565,7 +592,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 76/76 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 78/78 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -632,10 +659,19 @@ Verified:
   position and egg timer; egg rises then falls and hatches on the 1-1 floor
   into a 0.5 px/tick Spiny walking toward the hero, stomping hurts while the
   Spiny stays in Walk, fireballs kill it, bumping the col-21 row-9 block kills
-  a Goomba on top and leaves the Spiny.
+  a Goomba on top and leaves the Spiny; Bullet Bill / Turtle Cannon: cannon
+  solid at (14,12), first tick launches a bill at x=224 / y=193 facing the
+  hero at 1.5 px/tick with no vertical drift over the cannon, 80-tick second
+  shot at x=224 while the first sits at x=104 and a Hard Mode timer of 40, a
+  hero 14 px left of the barrel or standing on top suppresses the shot (no
+  bill, no sound) with the timer reset, moving away fires the other way;
+  fireball spent with Bump while the bill lives, stomp -> Squashed straight
+  down -> Dead without horizontal drift and the hero bounces, Starman kills,
+  off-screen bill erased, flagpole freezes the timer and bill position, and
+  underwater skips cannons).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

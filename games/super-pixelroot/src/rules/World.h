@@ -129,7 +129,10 @@ enum class EnemyType : uint8_t {
     Lakitu,
     /// SMB1 Spiny ($03) and its Spiny Egg (state $05): un-stompable and
     /// block-bump-proof, killed by fireballs; the egg hatches on landing.
-    Spiny
+    Spiny,
+    /// SMB1 Bullet Bill fired by a Turtle Cannon: straight flight, immune to
+    /// fireballs; the cannon holds fire while the hero is right next to it.
+    BulletBill
 };
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
@@ -375,6 +378,17 @@ struct Coral {
     uint8_t w = 0, h = 0;
 };
 
+/// SMB1 Bullet Bill cannon ("Turtle Cannon"): a solid vertical stack of
+/// tiles whose top (barrel) row is `ty`. It fires one Bullet Bill every
+/// kCannonFireTicks (kCannonFireTicksHard in Hard Mode) unless the hero is
+/// horizontally within the SMB1 40 px self-destruct window of the barrel.
+struct Cannon {
+    uint8_t tx = 0;
+    uint8_t ty = 0;             ///< top (barrel) tile row
+    uint8_t heightTiles = 1;    ///< stack height in tiles
+    uint8_t timer = 0;          ///< ticks until the next fire attempt (0 = now)
+};
+
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
@@ -394,6 +408,7 @@ public:
     static constexpr int kMaxHammers = 4;
     static constexpr int kMaxCurrents = 5;  ///< SMB1 whirlpool slots
     static constexpr int kMaxCorals = 8;
+    static constexpr int kMaxCannons = 6;   ///< SMB1 Cannon_Offset cycles 0..5
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
@@ -565,6 +580,30 @@ public:
     static constexpr float kSpinyEggMaxFall = 3.0f;
     static constexpr float kSpinyEggSpeedUp = 3.0f;
 
+    // --- SMB1 Bullet Bills and Turtle Cannons (T14) -------------------------
+    /// ProcessCannons cadence: SMB1's LFSR picks one of three slots per frame
+    /// (1/16 chance per cannon in $0e decrement ticks, 1/8 in Hard Mode), so
+    /// 15 picks average about 80 frames normally and 40 in Hard Mode. The
+    /// port uses that deterministic interval directly.
+    static constexpr uint8_t kCannonFireTicks = 80;
+    static constexpr uint8_t kCannonFireTicksHard = 40;
+    /// BulletBillXSpdData $18/$E8: 24/16 px per tick straight flight.
+    static constexpr float kBulletBillSpeed = 0x18 / 16.0f;
+    /// BulletBillHandler $00+$28 < $50 self-destruct window: the bill is
+    /// killed on its first tick when the hero is 40 px left .. 39 px right of
+    /// the cannon barrel, so the cannon never fires point-blank.
+    static constexpr float kCannonCloseLeft = 40.0f;
+    static constexpr float kCannonCloseRight = 39.0f;
+    /// Bullet Bill hitbox / sprite cell (16x16 art).
+    static constexpr int kBulletBillW = 14;
+    static constexpr int kBulletBillH = 14;
+    /// Vertical placement: Enemy_Y_Position = Cannon_Y - 8 in SMB1's 24 px
+    /// enemy cell; the 14 px hitbox is centred on the barrel tile instead.
+    static constexpr float kBulletBillBarrelCenterOffset =
+        (16.0f - static_cast<float>(kBulletBillH)) * 0.5f;
+    /// Off-screen erase margin beyond the camera edges (SMB1 OffscreenBoundsCheck).
+    static constexpr float kBulletBillOffscreen = 16.0f;
+
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
     LevelId level = LevelId::World11;
@@ -607,6 +646,9 @@ public:
     int currentCount = 0;
     Coral corals[kMaxCorals];
     int coralCount = 0;
+
+    Cannon cannons[kMaxCannons];
+    int cannonCount = 0;
 
     Firework fireworks[kMaxFireworks];
 
@@ -738,6 +780,8 @@ public:
     bool inCurrent() const { return inCurrent_; }
     /// True when a coral reef rectangle covers tile (tx, ty).
     bool isCoralSolid(int tx, int ty) const;
+    /// True when a Turtle Cannon stack covers tile (tx, ty).
+    bool isCannonSolid(int tx, int ty) const;
 
     /// Host-test / tool helpers -----------------------------------------
     void teleportPlayerFeet(float x, float feetY);
@@ -818,6 +862,7 @@ private:
     void buildPodoboos(uint8_t roomIndex);
     void buildCurrents(uint8_t roomIndex);
     void buildCorals(uint8_t roomIndex);
+    void buildCannons(uint8_t roomIndex);
     void buildBossRoom(uint8_t roomIndex);
     void armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
                      int bridgeTx, int bridgeTy, int bridgeWidth);
@@ -866,6 +911,8 @@ private:
     void activateLakitu(Enemy& e);
     void spawnSpinyEgg(const Enemy& lakitu);
     void stepSpinyEgg(Enemy& e);
+    void stepCannons();
+    void spawnBulletBill(const Cannon& cannon);
     bool hasFloorUnder(const Enemy& e) const;
     bool playerOverPipe(const Enemy& e) const;
     void stepItems();
