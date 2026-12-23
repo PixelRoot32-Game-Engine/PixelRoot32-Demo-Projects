@@ -265,6 +265,15 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `drawVines` draws the green stem/leaves, active `VineBrick` blocks draw
   flat maroon/crimson brick art, `drawPlayer` uses the climb frames while
   climbing; `debugAddVineBlock(tx, ty)` stages a block for bench.
+- Items (S9): only one active power-up item at a time — `spawnItem` reuses
+  the single item slot (SMB1 `PowerUpObject` in enemy slot 5), so releasing
+  a new Mushroom / Fire Flower / 1-Up / Starman removes the previous one;
+  coins are not items and are unaffected. The item still rises 1 px/tick
+  for `h` ticks (`emerge`); on the release tick a Mushroom, 1-Up or Starman
+  takes its horizontal speed `kItemSpeed` (0.5 px/tick) away from the hero
+  (hero centre right of the item -> moves left; left of or centred on it ->
+  moves right, the SMB1 default). Fire Flowers stay where they rose
+  (`vx = 0`, `moving = false`).
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms/cannons/vine blocks yet (the Coin Heaven sub-rooms and
   their `VineTop` warps exist in both levels, but no authored block triggers
@@ -293,7 +302,9 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_cannon_fires_bullet_bill_and_breaks_off_near_hero`,
   `test_bullet_bill_fireball_immunity_stomp_and_despawn`,
   `test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven`,
-  `test_vine_edge_cases_and_world12_coin_heaven`)
+  `test_vine_edge_cases_and_world12_coin_heaven`,
+  `test_single_active_item_replaces_previous`,
+  `test_item_release_direction_away_from_hero`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
   `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` /
   `bulletbill` / `vine` bench scenarios.
@@ -327,7 +338,7 @@ pio run -e bench
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (80 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (82 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -366,7 +377,11 @@ climb up/down, dismount at the base, A jumps off, feet <= 0 warps to the
 1-1 room 2 and 1-2 room 4 while base tables stay 19/34, coin overlap
 awards a coin and score, falling past y=256 returns to the main room on top
 of the used vine block with the vine restored, and normal-room pit death is
-unchanged)) and `test_smoke` (fixed-step and level data).
+unchanged), and items (a coin block leaves the active item in place,
+releasing a new power-up removes the previous one so one item stays active,
+Mushroom/1-Up/Starman move away from the hero on release — left of the block
+-> right, right of the block -> left, centred -> right — and the Fire Flower
+stays put with zero horizontal speed)) and `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -630,7 +645,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 80/80 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 82/82 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -718,7 +733,12 @@ Verified:
   (base top 176) with the vine restored; a zero-height vine cannot be
   grabbed, Down to the base dismounts onto the block, normal-room pit death
   still triggers, and 1-2 room 1 enters room 4 with 44 coins total and exits
-  back onto its vine block).
+  back onto its vine block; items: one active item at a time — a coin block
+  leaves the active item in place, bumping a second power-up block removes the
+  previous item (active count stays 1, the new type wins), and released
+  Mushroom/1-Up/Starman move away from the hero (left of the block -> right,
+  right of the block -> left, centred -> right) while the Fire Flower stays
+  stationary).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`

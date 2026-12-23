@@ -4041,6 +4041,134 @@ void test_vine_edge_cases_and_world12_coin_heaven(void) {
                              w12.vines[0].height);
 }
 
+void test_single_active_item_replaces_previous(void) {
+    World w;
+    w.newGame();
+
+    // A coin block does not disturb the item already on screen (coins are
+    // excluded from the single-item rule).
+    w.bumpBlockAt(21, 9);
+    TEST_ASSERT_EQUAL_INT(1, activeItems(w));
+    w.bumpBlockAt(16, 9);              // ? block holding a coin
+    TEST_ASSERT_EQUAL_UINT16(1, w.coinsCollected);
+    TEST_ASSERT_EQUAL_INT(1, activeItems(w));
+
+    // Releasing a new power-up removes the previous one: only one active.
+    w.bumpBlockAt(101, 9);             // star brick
+    TEST_ASSERT_EQUAL_INT(1, activeItems(w));
+    int active = 0;
+    for (const auto& it : w.items) {
+        if (!it.active) continue;
+        ++active;
+        TEST_ASSERT_TRUE(it.type == ItemType::Star);
+    }
+    TEST_ASSERT_EQUAL_INT(1, active);
+
+    // A third release replaces the Starman as well.
+    w.bumpBlockAt(64, 8);              // hidden 1-Up block
+    TEST_ASSERT_EQUAL_INT(1, activeItems(w));
+    active = 0;
+    for (const auto& it : w.items) {
+        if (!it.active) continue;
+        ++active;
+        TEST_ASSERT_TRUE(it.type == ItemType::OneUp);
+    }
+    TEST_ASSERT_EQUAL_INT(1, active);
+}
+
+void test_item_release_direction_away_from_hero(void) {
+    // Hero left of the block: the Mushroom leaves to the right.
+    World w;
+    w.newGame();
+    w.bumpBlockAt(21, 9);
+    Item* item = nullptr;
+    for (auto& it : w.items) {
+        if (it.active) item = &it;
+    }
+    TEST_ASSERT_TRUE(item != nullptr);
+    TEST_ASSERT_TRUE(item->type == ItemType::Mushroom);
+    const float leftX = item->x;
+    stepN(w, 14);
+    TEST_ASSERT_EQUAL_UINT8(0, item->emerge);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, item->vx);
+    stepN(w, 4);
+    TEST_ASSERT_TRUE(item->x > leftX);
+
+    // Hero right of the block: the Mushroom leaves to the left.
+    w.teleportPlayerFeet(79.0f * 16.0f, 13.0f * 16.0f);
+    w.bumpBlockAt(78, 9);
+    item = nullptr;
+    for (auto& it : w.items) {
+        if (it.active) item = &it;
+    }
+    TEST_ASSERT_TRUE(item != nullptr);
+    TEST_ASSERT_TRUE(item->type == ItemType::Mushroom);
+    const float rightX = item->x;
+    stepN(w, 14);
+    TEST_ASSERT_EQUAL_UINT8(0, item->emerge);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -0.5f, item->vx);
+    stepN(w, 4);
+    TEST_ASSERT_TRUE(item->x < rightX);
+
+    // Hero centred under the block: the default direction is right (1-Up).
+    // A fresh world keeps the non-scrolling camera from clamping the hero.
+    World wc;
+    wc.newGame();
+    wc.teleportPlayerFeet(64.0f * 16.0f + 8.0f -
+                              static_cast<float>(wc.player.width) * 0.5f,
+                          13.0f * 16.0f);
+    wc.bumpBlockAt(64, 8);
+    Item* oneUp = nullptr;
+    for (auto& it : wc.items) {
+        if (it.active) oneUp = &it;
+    }
+    TEST_ASSERT_TRUE(oneUp != nullptr);
+    TEST_ASSERT_TRUE(oneUp->type == ItemType::OneUp);
+    const float centerX = oneUp->x;
+    stepN(wc, 14);
+    TEST_ASSERT_EQUAL_UINT8(0, oneUp->emerge);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, oneUp->vx);
+    stepN(wc, 4);
+    TEST_ASSERT_TRUE(oneUp->x > centerX);
+
+    // A Fire Flower stays where it rose (no movement, no release velocity).
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.teleportPlayerFeet(108.0f * 16.0f, 13.0f * 16.0f);
+    w.bumpBlockAt(109, 5);
+    item = nullptr;
+    for (auto& it : w.items) {
+        if (it.active) item = &it;
+    }
+    TEST_ASSERT_TRUE(item != nullptr);
+    TEST_ASSERT_TRUE(item->type == ItemType::FireFlower);
+    const float flowerX = item->x;
+    stepN(w, 14);
+    TEST_ASSERT_EQUAL_UINT8(0, item->emerge);
+    TEST_ASSERT_FALSE(item->moving);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, item->vx);
+    stepN(w, 4);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, flowerX, item->x);
+
+    // The Starman also leaves away from the hero (hero to the right).
+    w.player.big = false;
+    w.player.height = kPlayerSmallHeight;
+    w.teleportPlayerFeet(103.0f * 16.0f, 13.0f * 16.0f);
+    w.bumpBlockAt(101, 9);
+    item = nullptr;
+    for (auto& it : w.items) {
+        if (it.active) item = &it;
+    }
+    TEST_ASSERT_TRUE(item != nullptr);
+    TEST_ASSERT_TRUE(item->type == ItemType::Star);
+    const float starX = item->x;
+    stepN(w, 14);
+    TEST_ASSERT_EQUAL_UINT8(0, item->emerge);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -0.5f, item->vx);
+    stepN(w, 4);
+    TEST_ASSERT_TRUE(item->x < starX);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -4108,6 +4236,8 @@ int main(int, char**) {
     RUN_TEST(test_bullet_bill_fireball_immunity_stomp_and_despawn);
     RUN_TEST(test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven);
     RUN_TEST(test_vine_edge_cases_and_world12_coin_heaven);
+    RUN_TEST(test_single_active_item_replaces_previous);
+    RUN_TEST(test_item_release_direction_away_from_hero);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

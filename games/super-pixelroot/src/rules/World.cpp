@@ -1050,21 +1050,22 @@ void World::bumpBlockAt(int tx, int ty) {
 }
 
 void World::spawnItem(ItemType type, int tx, int ty) {
-    for (auto& it : items) {
-        if (it.active) continue;
-        it.type = type;
-        it.w = 12;
-        it.h = 14;
-        it.x = static_cast<float>(tx) * 16.0f + 2.0f;
-        it.y = static_cast<float>(ty) * 16.0f;
-        it.vx = it.h > 0 ? kItemSpeed : 0.0f;
-        it.vx = kItemSpeed;
-        it.vy = 0.0f;
-        it.emerge = static_cast<uint8_t>(it.h);
-        it.active = true;
-        it.moving = (type != ItemType::FireFlower);
-        return;
-    }
+    // SMB1 has one power-up object slot (enemy slot 5): releasing a new item
+    // removes the previous one. Coins are not items and are unaffected.
+    for (auto& old : items) old.active = false;
+    Item& it = items[0];
+    it.type = type;
+    it.w = 12;
+    it.h = 14;
+    it.x = static_cast<float>(tx) * 16.0f + 2.0f;
+    it.y = static_cast<float>(ty) * 16.0f;
+    // The release direction is decided when the item finishes emerging
+    // (S9: Mushroom/1-Up/Star travel away from the hero).
+    it.vx = 0.0f;
+    it.vy = 0.0f;
+    it.emerge = static_cast<uint8_t>(it.h);
+    it.active = true;
+    it.moving = (type != ItemType::FireFlower);
 }
 
 // ---------------------------------------------------------------------------
@@ -2299,8 +2300,20 @@ void World::stepItems() {
         if (it.emerge > 0) {
             it.y -= 1.0f;
             --it.emerge;
-            if (it.emerge == 0 && it.type == ItemType::FireFlower) {
-                it.moving = false;
+            if (it.emerge == 0) {
+                if (it.type == ItemType::FireFlower) {
+                    // A Fire Flower stays where it rose.
+                    it.moving = false;
+                    it.vx = 0.0f;
+                } else {
+                    // S9: released Mushroom/1-Up/Starman move away from the
+                    // hero (centred under the block defaults to the right).
+                    const float heroCenter =
+                        player.x + static_cast<float>(player.width) * 0.5f;
+                    const float itemCenter =
+                        it.x + static_cast<float>(it.w) * 0.5f;
+                    it.vx = (heroCenter > itemCenter) ? -kItemSpeed : kItemSpeed;
+                }
             }
             continue;
         }
