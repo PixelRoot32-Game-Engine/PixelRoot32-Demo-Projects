@@ -2186,7 +2186,8 @@ void test_axe_bridge_collapse_and_boss_defeat(void) {
     for (int i = 0; i < 200 && w.phase == Phase::CastleVictory; ++i) {
         w.debugStep(InputState{});
     }
-    TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleMessage);
+    TEST_ASSERT_FALSE(w.castleEnding());
     TEST_ASSERT_FALSE(b.active);
 
     // A Bowser already downed by fireballs also enables the axe, but the
@@ -2204,7 +2205,7 @@ void test_axe_bridge_collapse_and_boss_defeat(void) {
     for (int i = 0; i < 300 && w2.phase == Phase::CastleVictory; ++i) {
         w2.debugStep(InputState{});
     }
-    TEST_ASSERT_TRUE(w2.phase == Phase::LevelComplete);
+    TEST_ASSERT_TRUE(w2.phase == Phase::CastleMessage);
     TEST_ASSERT_EQUAL_UINT8(0, w2.bridge.removed);
     TEST_ASSERT_TRUE(w2.isCellSolid(33, 11));
 }
@@ -2286,6 +2287,111 @@ void test_boss_hammers_and_world_rules(void) {
         for (const auto& h : w8.hammers) hspawned = hspawned || h.active;
     }
     TEST_ASSERT_TRUE(hspawned);
+}
+
+void test_castle_clear_message_then_next_level(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugStartBossRoom(1, 30, 11, 33, 10, 26, 11, 8);
+    w.triggerAxeForTest();
+    for (int i = 0; i < 300 && w.phase == Phase::CastleVictory; ++i) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleMessage);
+    TEST_ASSERT_FALSE(w.castleEnding());
+    TEST_ASSERT_EQUAL_UINT8(3, World::castleMessageCount(false));
+    TEST_ASSERT_EQUAL_UINT8(0, w.castleMessageStage());
+    TEST_ASSERT_EQUAL_STRING("THANK YOU MARIO!", World::castleMessageLine(false, 0));
+    TEST_ASSERT_EQUAL_STRING("BUT OUR PRINCESS IS IN", World::castleMessageLine(false, 1));
+    TEST_ASSERT_EQUAL_STRING("ANOTHER CASTLE!", World::castleMessageLine(false, 2));
+    TEST_ASSERT_EQUAL_STRING("", World::castleMessageLine(false, 3));
+    // Each line holds for kCastleMessageTicks before the next one appears.
+    stepN(w, World::kCastleMessageTicks - 1);
+    TEST_ASSERT_EQUAL_UINT8(0, w.castleMessageStage());
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(1, w.castleMessageStage());
+    stepN(w, World::kCastleMessageTicks);
+    TEST_ASSERT_EQUAL_UINT8(2, w.castleMessageStage());
+    // After the last line the levels advance like the flagpole clear:
+    // 1-1 -> the WORLD 1-2 card.
+    stepN(w, World::kCastleMessageTicks - 1);
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleMessage);
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World12);
+}
+
+void test_princess_ending_unlocks_hard_mode_world_select(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugStartBossRoom(8, 30, 11, 33, 10, 26, 11, 8);
+    w.triggerAxeForTest();
+    for (int i = 0; i < 400 && w.phase == Phase::CastleVictory; ++i) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleMessage);
+    TEST_ASSERT_TRUE(w.castleEnding());
+    TEST_ASSERT_EQUAL_UINT8(5, World::castleMessageCount(true));
+    TEST_ASSERT_EQUAL_STRING("THANK YOU MARIO!", World::castleMessageLine(true, 0));
+    TEST_ASSERT_EQUAL_STRING("YOUR QUEST IS OVER.", World::castleMessageLine(true, 1));
+    TEST_ASSERT_EQUAL_STRING("WE PRESENT YOU A NEW QUEST.", World::castleMessageLine(true, 2));
+    TEST_ASSERT_EQUAL_STRING("PUSH BUTTON B", World::castleMessageLine(true, 3));
+    TEST_ASSERT_EQUAL_STRING("TO SELECT A WORLD", World::castleMessageLine(true, 4));
+    TEST_ASSERT_FALSE(w.hardModeUnlocked());
+    InputState bIn;
+    bIn.run = true;
+    // B is ignored until the whole ending has been shown.
+    w.debugStep(bIn);
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleMessage);
+    TEST_ASSERT_FALSE(w.hardModeUnlocked());
+    // Advance to the last line (stage 4); it then waits there for B.
+    stepN(w, World::kCastleMessageTicks * 4);
+    TEST_ASSERT_EQUAL_UINT8(4, w.castleMessageStage());
+    stepN(w, World::kCastleMessageTicks * 3);
+    TEST_ASSERT_TRUE(w.phase == Phase::CastleMessage);
+    TEST_ASSERT_EQUAL_UINT8(4, w.castleMessageStage());
+    // Fresh B press: unlock the world select and return to the title.
+    w.debugStep(bIn);
+    TEST_ASSERT_TRUE(w.phase == Phase::Title);
+    TEST_ASSERT_TRUE(w.hardModeUnlocked());
+    TEST_ASSERT_EQUAL_UINT8(1, w.worldSelect());
+    TEST_ASSERT_FALSE(w.hardMode());
+    w.debugStep(InputState{});   // release B
+    // Title: B cycles the selected world 1..8 and wraps around.
+    w.debugStep(bIn);            // 1 -> 2
+    TEST_ASSERT_EQUAL_UINT8(2, w.worldSelect());
+    w.debugStep(InputState{});
+    for (int i = 0; i < 6; ++i) {  // 2 -> 8
+        w.debugStep(bIn);
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_EQUAL_UINT8(8, w.worldSelect());
+    w.debugStep(bIn);            // 8 -> 1 (wrap)
+    TEST_ASSERT_EQUAL_UINT8(1, w.worldSelect());
+    w.debugStep(InputState{});
+    w.debugStep(bIn);            // 1 -> 2
+    w.debugStep(InputState{});
+    // World select + Start: Hard Mode is on; world 2 has no level yet, so the
+    // start falls back to the first implemented level (1-1 card).
+    InputState startIn;
+    startIn.start = true;
+    w.debugStep(startIn);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World11);
+    TEST_ASSERT_TRUE(w.hardMode());
+    // A title without the unlock ignores B and starts in normal mode.
+    World wl;
+    wl.bootTitle();
+    wl.debugStep(bIn);
+    TEST_ASSERT_EQUAL_UINT8(1, wl.worldSelect());
+    TEST_ASSERT_FALSE(wl.hardModeUnlocked());
+    wl.debugStep(InputState{});
+    wl.debugStep(startIn);
+    TEST_ASSERT_TRUE(wl.phase == Phase::WorldCard);
+    TEST_ASSERT_FALSE(wl.hardMode());
 }
 
 void test_level_spawns_are_clear(void) {
@@ -2408,6 +2514,8 @@ int main(int, char**) {
     RUN_TEST(test_bowser_fireballs_fake_and_real_boss);
     RUN_TEST(test_axe_bridge_collapse_and_boss_defeat);
     RUN_TEST(test_boss_hammers_and_world_rules);
+    RUN_TEST(test_castle_clear_message_then_next_level);
+    RUN_TEST(test_princess_ending_unlocks_hard_mode_world_select);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

@@ -173,6 +173,7 @@ private:
     void drawWorld(pr32::graphics::Renderer& renderer, int cameraX);
     void drawPlatforms(pr32::graphics::Renderer& renderer);
     void drawLevelTexts(pr32::graphics::Renderer& renderer);
+    void drawCastleMessage(pr32::graphics::Renderer& renderer);
     void drawBlocksOverlay(pr32::graphics::Renderer& renderer);
     void drawTrampolines(pr32::graphics::Renderer& renderer);
     void drawLava(pr32::graphics::Renderer& renderer);

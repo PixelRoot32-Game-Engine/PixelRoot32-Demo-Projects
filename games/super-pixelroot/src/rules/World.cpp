@@ -385,15 +385,31 @@ void World::enterTitle() {
     ++levelRevision;
 }
 
+const char* World::castleMessageLine(bool ending, uint8_t index) {
+    static const char* const kRetainer[kRetainerMessageCount] = {
+        "THANK YOU MARIO!", "BUT OUR PRINCESS IS IN", "ANOTHER CASTLE!"};
+    static const char* const kEnding[kEndingMessageCount] = {
+        "THANK YOU MARIO!", "YOUR QUEST IS OVER.",
+        "WE PRESENT YOU A NEW QUEST.", "PUSH BUTTON B", "TO SELECT A WORLD"};
+    if (ending) {
+        return index < kEndingMessageCount ? kEnding[index] : "";
+    }
+    return index < kRetainerMessageCount ? kRetainer[index] : "";
+}
+
 void World::bootTitle() {
     // Load level 1-1 in the background so the scene has a valid room, then
-    // show the single-player title screen.
+    // show the single-player title screen. A fresh session has no Hard Mode
+    // unlock and world selection starts at 1.
     startLevel(LevelId::World11, false);
     lives = 3;
     score = 0;
     coinsCollected = 0;
     continueAvailable_ = false;
     continueLevel_ = LevelId::World11;
+    hardModeUnlocked_ = false;
+    hardMode_ = false;
+    worldSelect_ = 1;
     enterTitle();
 }
 
@@ -409,8 +425,23 @@ void World::startLevelWithCard(LevelId id, bool keepPlayerPower) {
 }
 
 void World::startFromTitle(bool continueRun) {
-    const LevelId target = (continueRun && continueAvailable_)
-        ? continueLevel_ : LevelId::World11;
+    // SMB1 StartWorld1: PrimaryHardMode follows the world-select unlock for
+    // both a new game and an A+Start continue.
+    hardMode_ = hardModeUnlocked_;
+    LevelId target = LevelId::World11;
+    if (continueRun && continueAvailable_) {
+        target = continueLevel_;
+    } else if (hardModeUnlocked_) {
+        // SMB1 world select: the first implemented level of the chosen world
+        // (only World 1 exists so far; other worlds fall back to 1-1).
+        for (int i = 0; i < static_cast<int>(LevelId::Count); ++i) {
+            const LevelId id = static_cast<LevelId>(i);
+            if (levelDef(id).world == static_cast<int>(worldSelect_)) {
+                target = id;
+                break;
+            }
+        }
+    }
     lives = 3;
     score = 0;
     coinsCollected = 0;
@@ -439,9 +470,14 @@ void World::advanceLevel() {
         // Next level keeps the hero's power form, behind the WORLD card.
         startLevelWithCard(LevelId::World12, true);
     } else {
-        // Last level implemented so far: back to the title (the ending flow
-        // replaces this when the final castle lands).
-        bootTitle();
+        // Last level implemented so far: back to the title, keeping the
+        // session Hard Mode unlock / world selection.
+        lives = 3;
+        score = 0;
+        coinsCollected = 0;
+        continueAvailable_ = false;
+        continueLevel_ = LevelId::World11;
+        enterTitle();
     }
 }
 
@@ -894,12 +930,27 @@ void World::beginTick(const InputState& input) {
     }
     if (phase == Phase::Title) {
         // Single-player title: Start starts a new game, A+Start continues
-        // from the last Game Over (start of the saved world).
-        if (startPressed) startFromTitle(in.jump);
+        // from the last Game Over (start of the saved world). Once the new
+        // quest is unlocked (world 8 ending), B cycles the world selection.
+        if (startPressed) {
+            startFromTitle(in.jump);
+        } else if (hardModeUnlocked_ && runPressed) {
+            worldSelect_ = static_cast<uint8_t>((worldSelect_ % 8) + 1);
+        }
         return;
     }
     if (phase == Phase::GameOver && startPressed) {
         enterTitle();
+        return;
+    }
+    if (phase == Phase::CastleMessage) {
+        // SMB1 PlayerEndWorld: after the world-8 Princess ending, B enables
+        // the world select (Hard Mode / New Quest) and returns to the title.
+        if (ending_ && castleMsgStage_ + 1 >= kEndingMessageCount && runPressed) {
+            hardModeUnlocked_ = true;
+            hardMode_ = false;
+            enterTitle();
+        }
         return;
     }
 
@@ -2146,9 +2197,28 @@ void World::stepCastleVictory() {
         }
     }
     if (collapseDone && !boss.active) {
-        phase = Phase::LevelComplete;
+        // VictoryMode PrintVictoryMessages: worlds 1-7 show the Mushroom
+        // Retainer message and move on; world 8 shows the Princess ending.
+        ending_ = boss.world >= 8;
+        castleMsgStage_ = 0;
+        castleMsgTimer_ = 0;
+        phase = Phase::CastleMessage;
         phaseTimer = 0;
+        if (ending_) musicCue = MusicCue::Clear;  // SMB1 victory music on the ending
     }
+}
+
+void World::stepCastleMessage() {
+    const uint8_t count = ending_ ? kEndingMessageCount : kRetainerMessageCount;
+    if (++castleMsgTimer_ < kCastleMessageTicks) return;
+    castleMsgTimer_ = 0;
+    if (castleMsgStage_ + 1 < count) {
+        ++castleMsgStage_;
+    } else if (!ending_) {
+        // Worlds 1-7: the next world starts (same progression as the flagpole).
+        advanceLevel();
+    }
+    // The world-8 ending stays on the last line until B is pressed.
 }
 
 bool World::touchesLava() const {
@@ -2388,6 +2458,10 @@ void World::endTick() {
 
         case Phase::CastleVictory:
             stepCastleVictory();
+            return;
+
+        case Phase::CastleMessage:
+            stepCastleMessage();
             return;
 
         case Phase::LevelComplete:

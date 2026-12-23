@@ -43,6 +43,7 @@ enum class Phase : uint8_t {
     Title,
     WorldCard,
     CastleVictory,
+    CastleMessage,
 };
 
 /// Engine-free SFX ids (the scene maps them to the generated ToolSuite bank).
@@ -389,6 +390,10 @@ public:
     static constexpr float kHammerSpeedY = 2.0f;        ///< SMB1 $FE
     static constexpr float kHammerGravity = 0x10 / 256.0f;  ///< SMB1 ProcHammerObj
     static constexpr float kHammerMaxFall = 4.0f;
+    /// SMB1 castle clear / Princess ending messages (VictoryMode).
+    static constexpr uint8_t kRetainerMessageCount = 3;  ///< worlds 1-7
+    static constexpr uint8_t kEndingMessageCount = 5;    ///< world 8
+    static constexpr uint8_t kCastleMessageTicks = 48;   ///< ticks per line
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -454,6 +459,25 @@ public:
     LevelId cardLevel() const { return pendingLevel_; }
     /// True when a continue from the last Game Over is available on the title.
     bool continueAvailable() const { return continueAvailable_; }
+
+    // --- Hard Mode (New Quest) and castle clear messages (T8) --------------
+    /// True once the world-8 ending was dismissed with B (SMB1
+    /// WorldSelectEnableFlag): title B then selects the world (1..8) and a
+    /// game started from the title runs in Hard Mode.
+    bool hardModeUnlocked() const { return hardModeUnlocked_; }
+    /// True while the current game started from the title with Hard Mode on.
+    bool hardMode() const { return hardMode_; }
+    /// Title world selection (1..8), cycled with B while unlocked.
+    uint8_t worldSelect() const { return worldSelect_; }
+    /// Phase::CastleMessage state: true for the world-8 Princess ending,
+    /// false for the worlds 1-7 Mushroom Retainer message.
+    bool castleEnding() const { return ending_; }
+    uint8_t castleMessageStage() const { return castleMsgStage_; }
+    static uint8_t castleMessageCount(bool ending) {
+        return ending ? kEndingMessageCount : kRetainerMessageCount;
+    }
+    /// SMB1 victory message line (index 0..count-1); "" when out of range.
+    static const char* castleMessageLine(bool ending, uint8_t index);
 
     /// One 60 Hz tick, engine-driven player variant:
     ///   beginTick(input) -> adapter moves KinematicActor -> afterPlayerMove()
@@ -557,6 +581,12 @@ private:
     uint8_t bossTick_ = 0;            ///< boss movement cadence counter
     uint8_t collapseTimer_ = 0;       ///< ticks until the next bridge tile drops
     bool collapseNeeded_ = false;     ///< living boss: the bridge collapses
+    bool hardModeUnlocked_ = false;   ///< world 8 ending seen: world select on
+    bool hardMode_ = false;           ///< current game runs in Hard Mode
+    uint8_t worldSelect_ = 1;         ///< title world selection (1..8)
+    bool ending_ = false;             ///< CastleMessage is the Princess ending
+    uint8_t castleMsgStage_ = 0;      ///< lines revealed (0-based)
+    uint8_t castleMsgTimer_ = 0;      ///< ticks on the current message line
     uint8_t timeTick_ = 0;
     uint8_t pendingWarp_ = 0xFF;
     uint8_t fireworksDue_ = 0;      ///< bursts earned by the timer digit at the flag
@@ -624,6 +654,7 @@ private:
     void stepBoss();
     void stepHammers();
     void stepCastleVictory();
+    void stepCastleMessage();
     float bossSupportY() const;
     void throwHammer();
     void defeatBoss();

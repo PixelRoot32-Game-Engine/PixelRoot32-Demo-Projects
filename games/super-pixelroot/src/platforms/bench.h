@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -51,6 +51,9 @@
 //             a rotating fire bar, a Podoboo and a Bowser flame placed in view
 //   boss      starts on a boss-room bridge over lava with Bowser at (61,11);
 //             grabs the axe at frame 140 to collapse the bridge and drop him
+//   ending    same boss room with world 8 (real Bowser): axe at frame 50, the
+//             Princess ending message, B to unlock the world select, then B
+//             on the title to cycle the selected world
 
 #ifdef PLATFORM_BENCH
 
@@ -118,6 +121,7 @@ int64_t nowUs() {
 void applyMidRun(const std::string& scenario, int frame,
                  superpixelroot::SuperPixelrootScene& scene) {
     if (scenario == "boss" && frame == 140) scene.debugGrabAxe();
+    if (scenario == "ending" && frame == 50) scene.debugGrabAxe();
 }
 
 void applyScript(const std::string& scenario, int frame, InputState& in) {
@@ -137,6 +141,12 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     }
     if (scenario == "boss") {
         return;  // boss cycles on its own; the axe is grabbed mid-run
+    }
+    if (scenario == "ending") {
+        // B after the Princess ending unlocks the world select, then B on the
+        // title cycles the selected world.
+        in.run = (frame >= 360 && frame < 363) || (frame >= 400 && frame < 403);
+        return;
     }
     if (scenario == "idle") {
         return;
@@ -216,6 +226,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "trampoline") return 90;
     if (scenario == "castle") return 90;
     if (scenario == "boss") return 320;
+    if (scenario == "ending") return 420;
     return 900;
 }
 
@@ -438,6 +449,12 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 11.0f * 16.0f);
         superPixelrootScene.debugAddLava(56, 12, 10, 3);
         superPixelrootScene.debugAddBossRoom(1, 61, 11, 64, 10, 56, 11, 10);
+    } else if (scenario == "ending") {
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 11.0f * 16.0f);
+        superPixelrootScene.debugAddLava(56, 12, 10, 3);
+        superPixelrootScene.debugAddBossRoom(8, 61, 11, 64, 10, 56, 11, 10);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12

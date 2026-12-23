@@ -55,6 +55,7 @@ constexpr Color kColGray = static_cast<Color>(7);       // #868686 (gray mid)
 constexpr Color kColBrown = static_cast<Color>(8);       // #8A6947
 constexpr Color kColRed = static_cast<Color>(11);       // #CD2F50
 constexpr Color kColOrange = static_cast<Color>(12);    // #E76F48
+constexpr Color kColSkin = static_cast<Color>(13);      // #F6D7AA
 constexpr Color kColYellow = static_cast<Color>(14);    // #FBCD1E
 constexpr Color kColWhite = static_cast<Color>(15);     // #FFFFFF
 
@@ -750,18 +751,42 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     const uint32_t profDraw0 = profileMicros();
     uint32_t profMark = profDraw0;
 #endif
+    if (world.phase == rules::Phase::CastleMessage) {
+        renderer.setDisplayOffset(0, 0);
+        renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
+        drawCastleMessage(renderer);
+        return;
+    }
+
     if (world.phase == rules::Phase::Title ||
         world.phase == rules::Phase::WorldCard) {
         renderer.setDisplayOffset(0, 0);
         renderer.drawFilledRectangle(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, kColBlack);
         const Font* font = &generated::kFont;
         if (world.phase == rules::Phase::Title) {
-            renderer.drawTextCentered("SUPER PIXELROOT", 76, kColWhite, 1, font);
-            renderer.drawTextCentered("1 PLAYER GAME", 124, kColWhite, 1, font);
-            if (world.continueAvailable()) {
-                renderer.drawTextCentered("A + START TO CONTINUE", 148, kColYellow, 1, font);
+            if (world.hardModeUnlocked()) {
+                // SMB1 new quest: the world selection is shown with the B
+                // prompt once the world-8 ending has unlocked it.
+                renderer.drawTextCentered("SUPER PIXELROOT", 68, kColWhite, 1, font);
+                renderer.drawTextCentered("1 PLAYER GAME", 92, kColWhite, 1, font);
+                char wbuf[16];
+                std::snprintf(wbuf, sizeof(wbuf), "WORLD %u",
+                              static_cast<unsigned>(world.worldSelect()));
+                renderer.drawTextCentered(wbuf, 118, kColWhite, 1, font);
+                renderer.drawTextCentered("PUSH BUTTON B", 140, kColGray, 1, font);
+                renderer.drawTextCentered("TO SELECT A WORLD", 152, kColGray, 1, font);
+                if (world.continueAvailable()) {
+                    renderer.drawTextCentered("A + START TO CONTINUE", 172, kColYellow, 1, font);
+                }
+                renderer.drawTextCentered("PRESS START", 196, kColGray, 1, font);
+            } else {
+                renderer.drawTextCentered("SUPER PIXELROOT", 76, kColWhite, 1, font);
+                renderer.drawTextCentered("1 PLAYER GAME", 124, kColWhite, 1, font);
+                if (world.continueAvailable()) {
+                    renderer.drawTextCentered("A + START TO CONTINUE", 148, kColYellow, 1, font);
+                }
+                renderer.drawTextCentered("PRESS START", 180, kColGray, 1, font);
             }
-            renderer.drawTextCentered("PRESS START", 180, kColGray, 1, font);
         } else {
             char buf[32];
             std::snprintf(buf, sizeof(buf), "WORLD %s",
@@ -951,6 +976,49 @@ void SuperPixelrootScene::drawTrampolines(pr32::graphics::Renderer& renderer) {
             }
         }
         renderer.drawFilledRectangle(x, bottom - 4, 16, 4, kColCharcoal);
+    }
+}
+
+void SuperPixelrootScene::drawCastleMessage(pr32::graphics::Renderer& renderer) {
+    const bool ending = world.castleEnding();
+    const Font* font = &generated::kFont;
+    // Flat figure at the top: the Mushroom Retainer for worlds 1-7, the
+    // Princess for the world-8 ending.
+    const int fx = 112;
+    const int fy = 38;
+    if (!ending) {
+        // Mushroom Retainer: white spotted cap, skin face, white/red body.
+        renderer.drawFilledRectangle(fx + 4, fy, 8, 2, kColWhite);
+        renderer.drawFilledRectangle(fx, fy + 2, 16, 8, kColWhite);
+        renderer.drawFilledRectangle(fx + 3, fy + 3, 3, 3, kColRed);
+        renderer.drawFilledRectangle(fx + 10, fy + 4, 3, 3, kColRed);
+        renderer.drawFilledRectangle(fx + 3, fy + 10, 10, 6, kColSkin);
+        renderer.drawFilledRectangle(fx + 5, fy + 12, 2, 2, kColBlack);
+        renderer.drawFilledRectangle(fx + 9, fy + 12, 2, 2, kColBlack);
+        renderer.drawFilledRectangle(fx + 3, fy + 16, 10, 8, kColWhite);
+        renderer.drawFilledRectangle(fx + 5, fy + 18, 6, 2, kColRed);
+        renderer.drawFilledRectangle(fx + 3, fy + 24, 4, 2, kColRed);
+        renderer.drawFilledRectangle(fx + 9, fy + 24, 4, 2, kColRed);
+    } else {
+        // Princess: yellow crown and hair, skin face, white dress with a red
+        // brooch.
+        renderer.drawFilledRectangle(fx + 4, fy, 8, 2, kColYellow);
+        renderer.drawFilledRectangle(fx + 2, fy + 2, 12, 3, kColYellow);
+        renderer.drawFilledRectangle(fx + 3, fy + 5, 10, 5, kColSkin);
+        renderer.drawFilledRectangle(fx + 5, fy + 7, 2, 2, kColBlack);
+        renderer.drawFilledRectangle(fx + 9, fy + 7, 2, 2, kColBlack);
+        renderer.drawFilledRectangle(fx + 2, fy + 10, 12, 10, kColWhite);
+        renderer.drawFilledRectangle(fx, fy + 20, 16, 6, kColWhite);
+        renderer.drawFilledRectangle(fx + 4, fy + 12, 8, 2, kColRed);
+    }
+    const uint8_t count = rules::World::castleMessageCount(ending);
+    const uint8_t shown = static_cast<uint8_t>(world.castleMessageStage() + 1);
+    const int y0 = ending ? 104 : 118;
+    for (uint8_t i = 0; i < shown && i < count; ++i) {
+        const bool prompt = ending && i >= 3;  // "PUSH BUTTON B" lines
+        renderer.drawTextCentered(rules::World::castleMessageLine(ending, i),
+                                  y0 + static_cast<int>(i) * 16,
+                                  prompt ? kColGray : kColWhite, 1, font);
     }
 }
 

@@ -108,8 +108,21 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   (fake Bowser in worlds 1–7 maps to `fakeKind` 1..7 = SMB1 BowserIdentities
   Goomba/Koopa/Buzzy/Spiny/Lakitu/Blooper/HammerBro; world 8 is the real
   Bowser, `fakeKind` 0). If he was already defeated by fireballs the axe
-  skips the bridge collapse (SMB1 behaviour). The room currently ends at
-  `LevelComplete`; T8 adds the castle clear message/ending.
+  skips the bridge collapse (SMB1 behaviour). The room then enters
+  `Phase::CastleMessage` (castle clear / ending, see the next bullet).
+- Castle clear and ending (S3/S11): `Phase::CastleMessage` shows one line at
+  a time for `kCastleMessageTicks` (48) ticks. Worlds 1-7 show the three
+  Mushroom Retainer lines (`THANK YOU MARIO!`, `BUT OUR PRINCESS IS IN`,
+  `ANOTHER CASTLE!`) with the flat Retainer figure, then advance like the
+  flagpole clear. World 8 shows the five-line Princess ending (`THANK YOU
+  MARIO!`, `YOUR QUEST IS OVER.`, `WE PRESENT YOU A NEW QUEST.`, `PUSH
+  BUTTON B`, `TO SELECT A WORLD`) and waits on the last line; a fresh B press
+  returns to the title and sets `hardModeUnlocked()`. The title then shows
+  the world selector: B cycles `WORLD 1`..`WORLD 8`, and a game started from
+  the title runs with `hardMode()` true. Only World 1 has authored levels so
+  far, so starting on worlds 2-8 falls back to 1-1, and Hard Mode has no
+  gameplay rule yet (T10/T11). Scene: `drawCastleMessage` (Retainer or
+  Princess, line reveal).
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   yet; they are covered by host tests (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
@@ -120,8 +133,10 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_bowser_boss_patrol_jump_and_breath`,
   `test_bowser_fireballs_fake_and_real_boss`,
   `test_axe_bridge_collapse_and_boss_defeat`,
-  `test_boss_hammers_and_world_rules`) and the `trampoline` / `castle` /
-  `boss` bench scenarios.
+  `test_boss_hammers_and_world_rules`,
+  `test_castle_clear_message_then_next_level`,
+  `test_princess_ending_unlocks_hard_mode_world_select`) and the
+  `trampoline` / `castle` / `boss` / `ending` bench scenarios.
 
 ## Build, run, test
 
@@ -146,21 +161,23 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (62 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (64 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
 platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
 the castle hazards (lava kill, fire-bar spin/contact, Podoboo leap cycle,
-Bowser flame travel), and the boss room (patrol/jump/breath, 5-fireball defeat
-and fake identity, axe/bridge collapse, hammers and world rules)) and
+Bowser flame travel), the boss room (patrol/jump/breath, 5-fireball defeat
+and fake identity, axe/bridge collapse, hammers and world rules), and the
+castle clear / ending (Retainer message lines -> next level, Princess ending
+-> B unlocks Hard Mode and the title world selector 1..8)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -424,7 +441,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 62/62 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 64/64 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -451,12 +468,16 @@ Verified:
   landing reload, 64-tick flame breath (targets 144/128/112/144), five
   fireball hits with 5000-point award and fake/real identity per world,
   contact hurt/Starman, axe start, bridge one-tile-per-4-ticks right-to-left
-  collapse, boss fall to Y >= 224 -> LevelComplete, fireball-defeated boss
+  collapse, boss fall to Y >= 224 -> CastleMessage, fireball-defeated boss
   skipping the collapse, hammers in worlds 6-8 with no breath in 6-7, world 8
-  real Bowser using both).
+  real Bowser using both); castle clear / ending: Retainer three-line message
+  with 48-tick line timing -> next level card, world-8 Princess five-line
+  ending waiting on the last line, B unlock of Hard Mode + title B world
+  selector 1..8 (wrap), Start with world select + Hard Mode flag, locked
+  title ignoring B.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the
