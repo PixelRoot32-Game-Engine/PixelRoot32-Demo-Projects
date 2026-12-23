@@ -144,6 +144,23 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `isCellSolid`, drawn flat green with a scene body per reef. Scene:
   `drawCorals`, `drawCurrents` (inward arrows + dashed centre line),
   debug hooks `debugSetUnderwater`/`debugAddCurrent`/`debugAddCoral`.
+- Cheep-cheeps and Blooper (S6/S7): data codes 6/7/8 -> `EnemyType::CheepRed`
+  / `CheepGray` / `Blooper` (14x14 hitbox, new flat sprites `cheep_red0..1`,
+  `cheep_gray0..1`, `blooper0..1`). Red Cheep-cheep in a dry room (SMB1
+  `FlyingCheepCheep`): leaps from below the screen (spawn y 248 = `$F8`) with
+  vy -5 px/tick, gravity `0x0D/256` and max fall 5; horizontal speed 1 px/tick
+  (even spawn columns from the hero's right, odd from the left; offsets cycle
+  `0x80/0x30/0x40` from `FlyCCXPositionData`); free arc (no tile collision),
+  at most `kFlyingCheepMax` (3) in the air, stompable like a Goomba. In water
+  rooms the red one swims like SMB1 `$0B`: left at `0x80/256` (0.5 px/tick).
+  Gray Cheep-cheep (`$0A`) swims left at `0x40/256` (0.25 px/tick). Both
+  swimmers ignore terrain, start upward and wave +-15 px around their spawn
+  row at `0x20/256` px/tick, despawning past the left edge. Blooper
+  (`MoveBloober`/`ProcSwimmingB`): swims up and sideways toward the hero while
+  the speed ramps 0 -> 1 -> 2 px/tick every 8 ticks and back to 0, then
+  floats down 0.5 px/tick until 16 px above the hero and repeats; never
+  above row `0x20`; steering turns toward the hero every 64 ticks
+  (deterministic stand-in for the LFSR mask 0x3F).
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms yet; they are covered by host tests
   (`test_athletic_platform_kinds`,
@@ -159,9 +176,10 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_castle_clear_message_then_next_level`,
   `test_princess_ending_unlocks_hard_mode_world_select`,
   `test_underwater_swim_stroke_and_buoyancy`, `test_underwater_no_stomp`,
-  `test_water_current_weakens_swim_and_pulls`, `test_coral_reef_is_solid`)
-  and the `trampoline` / `castle` / `boss` / `ending` / `underwater` bench
-  scenarios.
+  `test_water_current_weakens_swim_and_pulls`, `test_coral_reef_is_solid`,
+  `test_cheep_red_leaps_from_below_screen`, `test_cheep_swimmers_and_blooper`)
+  and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
+  `leaping` / `water` bench scenarios.
 
 ## Build, run, test
 
@@ -186,13 +204,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (68 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (70 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -204,7 +222,9 @@ and fake identity, axe/bridge collapse, hammers and world rules), and the
 castle clear / ending (Retainer message lines -> next level, Princess ending
 -> B unlocks Hard Mode and the title world selector 1..8), and underwater
 (swim stroke/buoyancy/surface clamp/speed cap, no stomp in water, current
-pull + weakened swim, coral solidity)) and
+pull + weakened swim, coral solidity), and Cheep-cheeps/Blooper (red leap
+arc/timer/cap, gray/red swim speeds + wave, Blooper ramp/float-down/steer/top
+limit)) and
 `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
@@ -469,7 +489,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 68/68 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 70/70 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -508,10 +528,16 @@ Verified:
   Goomba stomp hurts underwater / still squashes on dry land / Starman kills,
   current 1 px pull every other tick toward the centre (oscillates there, none
   outside the extent), current stroke -1 with 0x04/0x09 forces + 0x10 pull
-  and +-1 clamp, coral rectangle solid inside and open outside.
+  and +-1 clamp, coral rectangle solid inside and open outside; Cheep-cheeps
+  and Blooper: leaping red fish spawn y=248/vy=-5/gravity 0x0D/256/max fall 5,
+  side+offset by spawn column parity and offset table, 3-in-air cap with a
+  deferred fourth spawn, stomp squashes + scores, gray/red swim speeds
+  0.25/0.5 px/tick and +-15 px wave at 0.125 px/tick, Blooper 8-tick speed
+  ramp 0->1->2->1->0, float-down to 16 px above the hero, steer toward the
+  hero every 64 ticks, top clamp at y=0x20.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

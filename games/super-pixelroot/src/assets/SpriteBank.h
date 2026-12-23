@@ -126,6 +126,8 @@ enum EnemyFrame : uint8_t {
     kPiranhaClosed, kPiranhaOpen,
     kKoopaParaWalk0, kKoopaParaWalk1, kKoopaParaWalk2, kKoopaParaWalk3,
     kKoopaRedParaWalk0, kKoopaRedParaWalk1, kKoopaRedParaWalk2, kKoopaRedParaWalk3,
+    kCheepRed0, kCheepRed1, kCheepGray0, kCheepGray1,
+    kBlooper0, kBlooper1,
     kEnemyFrameCount
 };
 inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
@@ -164,6 +166,13 @@ inline const Sprite4bpp kEnemies[kEnemyFrameCount] = {
     PR32_SPRITE(ENEMY_koopa_red_para_walk1_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_koopa_red_para_walk2_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(ENEMY_koopa_red_para_walk3_4BPP, ENEMY_PALETTE_MAPPING, 16, 32),
+    // Cheep-cheeps (red/gray) and Blooper: 16x16 flat sprites.
+    PR32_SPRITE(ENEMY_cheep_red0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_cheep_red1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_cheep_gray0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_cheep_gray1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_blooper0_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
+    PR32_SPRITE(ENEMY_blooper1_4BPP, ENEMY_PALETTE_MAPPING, 16, 16),
 };
 
 enum ItemFrame : uint8_t {

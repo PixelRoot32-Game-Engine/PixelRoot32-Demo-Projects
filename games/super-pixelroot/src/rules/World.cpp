@@ -26,6 +26,11 @@ constexpr int kGoombaH = 14;
 constexpr int kKoopaW = 14;
 constexpr int kKoopaH = 24;
 constexpr int kShellH = 14;
+// Cheep-cheeps and Blooper share SMB1's small bounding box (14x14).
+constexpr int kCheepW = 14;
+constexpr int kCheepH = 14;
+constexpr int kBlooperW = 14;
+constexpr int kBlooperH = 14;
 
 // 240x240 canvas: the camera viewport is 240 px wide. The anchor keeps the
 // player 16 px left of screen center, as on the NES (128 - 16 = 112 there).
@@ -104,6 +109,9 @@ void World::buildEnemies(uint8_t roomIndex) {
             case 3: e.type = EnemyType::PiranhaPlant; break;
             case 4: e.type = EnemyType::ParatroopaGreen; break;
             case 5: e.type = EnemyType::ParatroopaRed; break;
+            case 6: e.type = EnemyType::CheepRed; break;
+            case 7: e.type = EnemyType::CheepGray; break;
+            case 8: e.type = EnemyType::Blooper; break;
             default: e.type = EnemyType::Goomba; break;
         }
         e.state = EnemyState::Inactive;
@@ -122,7 +130,11 @@ void World::buildEnemies(uint8_t roomIndex) {
         } else {
             e.dir = -1;
             e.w = kGoombaW;
-            e.h = (e.type == EnemyType::Goomba) ? kGoombaH : kKoopaH;
+            const bool smallFoe = (e.type == EnemyType::Goomba ||
+                                   e.type == EnemyType::CheepRed ||
+                                   e.type == EnemyType::CheepGray ||
+                                   e.type == EnemyType::Blooper);
+            e.h = smallFoe ? kGoombaH : kKoopaH;
             e.x = static_cast<float>(ed.x) * 16.0f + 1.0f;
             e.y = static_cast<float>(ed.y) * 16.0f - static_cast<float>(e.h);
             e.baseY = e.y;
@@ -1232,6 +1244,36 @@ void World::stepEnemies() {
             // groups appear at the screen's right edge, 24 px apart.
             const float trigger = cameraX + static_cast<float>(kScreenW) + 48.0f;
             if (static_cast<float>(e.spawnX) * 16.0f <= trigger) {
+                if (e.type == EnemyType::CheepRed && !underwater()) {
+                    // Red leaping Cheep-cheep (SMB1 FlyingCheepCheep): starts
+                    // below the screen; at most kFlyingCheepMax in the air.
+                    int inAir = 0;
+                    for (int j = 0; j < enemyCount; ++j) {
+                        if (enemies[j].type == EnemyType::CheepRed &&
+                            enemies[j].state == EnemyState::Walk) {
+                            ++inAir;
+                        }
+                    }
+                    if (inAir >= kFlyingCheepMax) continue;  // retry next tick
+                    e.spawned = true;
+                    e.animTicks = 0;
+                    e.timer = 0;
+                    e.state = EnemyState::Walk;
+                    e.w = kCheepW;
+                    e.h = kCheepH;
+                    // Deterministic stand-ins for SMB1's LFSR choices: even
+                    // spawn columns leap from the hero's right (moving left),
+                    // odd columns from the left; the offset cycles through
+                    // SMB1 FlyCCXPositionData (0x80, 0x30, 0x40).
+                    const bool fromRight = ((e.spawnX & 1) == 0);
+                    const float off = kCheepLeapOffsets[(e.spawnX >> 1) % 3];
+                    e.dir = fromRight ? -1 : 1;
+                    e.x = player.x + (fromRight ? off : -off);
+                    e.y = kCheepLeapSpawnY;
+                    e.vx = static_cast<float>(e.dir) * kCheepLeapSpeedX;
+                    e.vy = -kCheepLeapSpeedUp;
+                    continue;
+                }
                 e.spawned = true;
                 e.animTicks = 0;
                 e.timer = 0;
@@ -1249,7 +1291,11 @@ void World::stepEnemies() {
                 e.state = EnemyState::Walk;
                 e.dir = -1;
                 e.w = kGoombaW;
-                e.h = (e.type == EnemyType::Goomba) ? kGoombaH : kKoopaH;
+                const bool smallFoe = (e.type == EnemyType::Goomba ||
+                                       e.type == EnemyType::CheepRed ||
+                                       e.type == EnemyType::CheepGray ||
+                                       e.type == EnemyType::Blooper);
+                e.h = smallFoe ? kGoombaH : kKoopaH;
                 e.x = (e.spawnGroup == 0)
                     ? static_cast<float>(e.spawnX) * 16.0f + 1.0f
                     : cameraX + static_cast<float>(kScreenW) +
@@ -1258,6 +1304,18 @@ void World::stepEnemies() {
                 e.baseY = e.y;
                 e.vx = 0.0f;
                 e.vy = 0.0f;
+                e.swimState = 0;
+                e.floatTimer = 0;
+                if (e.type == EnemyType::CheepGray ||
+                    (e.type == EnemyType::CheepRed && underwater())) {
+                    // Swimming Cheep-cheep: left swim with a vertical wave,
+                    // starting upward (SMB1 CheepCheepMoveMFlag bit clear).
+                    e.vy = -kCheepWaveSpeed;
+                } else if (e.type == EnemyType::Blooper) {
+                    const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
+                    const float ecx = e.x + static_cast<float>(e.w) * 0.5f;
+                    e.dir = (pcx >= ecx) ? 1 : -1;
+                }
             } else {
                 continue;
             }
@@ -1280,6 +1338,43 @@ void World::stepEnemies() {
         if (e.state == EnemyState::Squashed) {
             ++e.timer;
             if (e.timer >= kSquashTicks) e.state = EnemyState::Dead;
+            continue;
+        }
+        if (e.type == EnemyType::CheepRed && !underwater() &&
+            e.state == EnemyState::Walk) {
+            // SMB1 MoveFlyingCheepCheep: a free arc from below the screen (no
+            // tile collision); gravity 0x0D/256 with a 5 px/tick fall cap.
+            e.vy += kCheepLeapGravity;
+            if (e.vy > kCheepLeapMaxFall) e.vy = kCheepLeapMaxFall;
+            e.x += e.vx;
+            e.y += e.vy;
+            ++e.animTicks;
+            if (e.y > 260.0f) e.state = EnemyState::Dead;
+            continue;
+        }
+        if ((e.type == EnemyType::CheepGray || e.type == EnemyType::CheepRed ||
+             e.type == EnemyType::Blooper) && e.state == EnemyState::Walk) {
+            // Underwater swimmers ignore tile terrain (SMB1 updates the
+            // coordinates directly) and despawn past the screen edges.
+            if (e.type == EnemyType::Blooper) {
+                stepBlooper(e);
+            } else {
+                const float speed = (e.type == EnemyType::CheepGray)
+                    ? kCheepSwimSlow : kCheepSwimFast;
+                e.x -= speed;
+                e.y += e.vy;
+                if (e.y <= e.baseY - kCheepWaveRange) {
+                    e.vy = kCheepWaveSpeed;
+                } else if (e.y >= e.baseY + kCheepWaveRange) {
+                    e.vy = -kCheepWaveSpeed;
+                }
+                ++e.animTicks;
+            }
+            // Despawn once the swimmer scrolls off the left edge (they may
+            // spawn up to 48 px past the right edge, like SMB1 enemies).
+            if (e.x + static_cast<float>(e.w) < cameraX - 16.0f) {
+                e.state = EnemyState::Dead;
+            }
             continue;
         }
 
@@ -1396,6 +1491,50 @@ void World::stepPiranha(Enemy& e) {
     }
     e.y = static_cast<float>(e.spawnFeetRow) * 16.0f - static_cast<float>(e.emerge);
     ++e.animTicks;
+}
+
+void World::stepBlooper(Enemy& e) {
+    // SMB1 MoveBloober + ProcSwimmingB. Steering re-reads the LFSR every tick
+    // on the NES (mask 0x3F; 0x03 in SecondaryHardMode); deterministic
+    // stand-in: turn toward the hero every kBlooperSteerTicks ticks.
+    ++e.animTicks;
+    if ((e.animTicks % kBlooperSteerTicks) == 0) {
+        const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
+        const float ecx = e.x + static_cast<float>(e.w) * 0.5f;
+        e.dir = (pcx >= ecx) ? 1 : -1;
+    }
+    if ((e.swimState & 0x02) != 0) {
+        // Float down: 1 px every other tick until 16 px above the hero (SMB1
+        // Floatdown / ChkNearPlayer).
+        if (e.floatTimer > 0) --e.floatTimer;
+        if ((frameCounter_ & 1) == 0) e.y += kBlooperFloatTick;
+        if (e.floatTimer == 0 && e.y + 16.0f >= player.y) {
+            e.swimState = 0;  // at the hero's height: swim up again
+        }
+        return;
+    }
+    // Swim cycle: every 8th tick the speed ramps toward 2 px/tick, then back
+    // to 0; at 0 the blooper starts floating down (2-tick interval timer).
+    if ((e.animTicks & 0x07) == 0) {
+        if ((e.swimState & 0x01) == 0) {
+            e.vy += 1.0f;
+            if (e.vy >= kBlooperMaxSpeed) {
+                e.vy = kBlooperMaxSpeed;
+                e.swimState |= 0x01;
+            }
+        } else {
+            e.vy -= 1.0f;
+            if (e.vy <= 0.0f) {
+                e.vy = 0.0f;
+                e.swimState = 0x02;
+                e.floatTimer = kBlooperFloatTicks;
+            }
+        }
+    }
+    // Move up and sideways at the current speed; the top limit is row $20.
+    const float ny = e.y - e.vy;
+    if (ny >= kBlooperTopY) e.y = ny;
+    e.x += static_cast<float>(e.dir) * e.vy;
 }
 
 void World::spawnFireball() {
@@ -1660,10 +1799,14 @@ void World::stepPlayerEnemyInteractions() {
 
         if (e.state == EnemyState::Walk) {
             if (stomp) {
-                if (e.type == EnemyType::Goomba) {
+                if (e.type == EnemyType::Goomba ||
+                    e.type == EnemyType::CheepRed ||
+                    e.type == EnemyType::CheepGray ||
+                    e.type == EnemyType::Blooper) {
                     e.state = EnemyState::Squashed;
                     e.timer = 0;
                     e.vx = 0.0f;
+                    e.vy = 0.0f;
                 } else if (e.type == EnemyType::ParatroopaGreen ||
                            e.type == EnemyType::ParatroopaRed) {
                     // Stomping a Paratroopa removes its wings; it becomes a

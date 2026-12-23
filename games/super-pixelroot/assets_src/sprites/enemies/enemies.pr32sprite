@@ -227,6 +227,48 @@
       "gw": 1,
       "gh": 2,
       "name": "koopa_red_para_walk3"
+    },
+    {
+      "gx": 7,
+      "gy": 6,
+      "gw": 1,
+      "gh": 1,
+      "name": "cheep_red0"
+    },
+    {
+      "gx": 0,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "cheep_red1"
+    },
+    {
+      "gx": 1,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "cheep_gray0"
+    },
+    {
+      "gx": 2,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "cheep_gray1"
+    },
+    {
+      "gx": 3,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "blooper0"
+    },
+    {
+      "gx": 4,
+      "gy": 8,
+      "gw": 1,
+      "gh": 1,
+      "name": "blooper1"
     }
   ],
   "image": {

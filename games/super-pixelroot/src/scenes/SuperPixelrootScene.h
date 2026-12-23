@@ -72,6 +72,9 @@ public:
     void debugSetUnderwater(bool on);
     void debugAddCurrent(int tx, int widthTiles);
     void debugAddCoral(int tx, int ty, int wTiles, int hTiles);
+    /// Tool hook: place an enemy entry at (tx, feet row ty) in the current
+    /// room (e.g. a leaping Cheep-cheep column or a swimming foe).
+    void debugAddEnemy(rules::EnemyType type, int tx, int ty);
     /// Tool hook: arm a boss-room encounter (world picks fake/real Bowser,
     /// flames and hammers) and build the bridge bodies.
     void debugAddBossRoom(int worldNumber, int bossTx, int bossFeetTy,

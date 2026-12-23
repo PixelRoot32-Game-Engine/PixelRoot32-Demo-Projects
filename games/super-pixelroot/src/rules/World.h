@@ -110,7 +110,14 @@ struct Coin {
 };
 
 enum class EnemyType : uint8_t {
-    Goomba, Koopa, RedKoopa, PiranhaPlant, ParatroopaGreen, ParatroopaRed
+    Goomba, Koopa, RedKoopa, PiranhaPlant, ParatroopaGreen, ParatroopaRed,
+    /// SMB1 red Cheep-cheep: leaps from the bottom of the screen in dry
+    /// rooms ($14 FlyingCheepCheep), swims in water rooms ($0B).
+    CheepRed,
+    /// SMB1 gray Cheep-cheep: slow underwater swimmer ($0A).
+    CheepGray,
+    /// SMB1 Blooper ($07): erratic swimmer.
+    Blooper
 };
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
@@ -135,6 +142,10 @@ struct Enemy {
     uint8_t piranhaStage = 0;
     /// Red Koopa Paratroopa hover origin (pixels) around which it patrols.
     float baseY = 0.0f;
+    /// SMB1 BlooperMoveCounter (bit0 slowing swim, bit1 float down).
+    uint8_t swimState = 0;
+    /// SMB1 EnemyIntervalTimer duplicate (Blooper float-down countdown).
+    uint8_t floatTimer = 0;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
@@ -414,6 +425,33 @@ public:
     static constexpr uint8_t kRetainerMessageCount = 3;  ///< worlds 1-7
     static constexpr uint8_t kEndingMessageCount = 5;    ///< world 8
     static constexpr uint8_t kCastleMessageTicks = 48;   ///< ticks per line
+
+    // --- SMB1 Cheep-cheeps and Blooper (T10) -------------------------------
+    /// Red leaping Cheep-cheep (SMB1 FlyingCheepCheep): starts below the
+    /// screen at Y $F8 with vertical speed $FB (-5 px/tick), gravity 0x0D/256
+    /// (SetXMoveAmt) and a max fall of 5 px/tick.
+    static constexpr float kCheepLeapSpawnY = 0xF8;
+    static constexpr float kCheepLeapSpeedUp = 5.0f;
+    static constexpr float kCheepLeapGravity = 0x0D / 256.0f;
+    static constexpr float kCheepLeapMaxFall = 5.0f;
+    static constexpr float kCheepLeapSpeedX = 1.0f;   ///< FlyCCXSpeedData $10
+    static constexpr float kCheepLeapOffsets[3] = {0x80, 0x30, 0x40};
+    static constexpr int kFlyingCheepMax = 3;         ///< SMB1 max in the air
+    /// Swimming Cheep-cheep (MoveSwimmingCheepCheep): constant left swim at
+    /// SwimCCXMoveData 0x40 (gray) / 0x80 (red) px/tick and a +-15 px vertical
+    /// wave at 0x20/256 px/tick around the spawn row.
+    static constexpr float kCheepSwimSlow = 0x40 / 256.0f;
+    static constexpr float kCheepSwimFast = 0x80 / 256.0f;
+    static constexpr float kCheepWaveSpeed = 0x20 / 256.0f;
+    static constexpr float kCheepWaveRange = 15.0f;
+    /// Blooper (MoveBloober / ProcSwimmingB): swims up and toward the hero;
+    /// speed ramps 0 -> 2 px/tick every 8 ticks, ramps back down, then floats
+    /// down 0.5 px/tick until 16 px above the hero and repeats; top limit $20.
+    static constexpr float kBlooperMaxSpeed = 2.0f;
+    static constexpr float kBlooperFloatTick = 0.5f;
+    static constexpr float kBlooperTopY = 0x20;
+    static constexpr uint8_t kBlooperFloatTicks = 2;
+    static constexpr uint8_t kBlooperSteerTicks = 0x40;  ///< LFSR mask 0x3F stand-in
 
     // --- Simulation state (public so the scene adapter and host tests can
     //     read it without boilerplate getters) ------------------------------
@@ -706,6 +744,7 @@ private:
 
     void stepEnemies();
     void stepPiranha(Enemy& e);
+    void stepBlooper(Enemy& e);
     bool playerOverPipe(const Enemy& e) const;
     void stepItems();
     void stepFireballs();

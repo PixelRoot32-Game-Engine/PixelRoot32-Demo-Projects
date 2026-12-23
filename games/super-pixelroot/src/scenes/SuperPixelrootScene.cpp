@@ -591,6 +591,29 @@ void SuperPixelrootScene::debugAddCurrent(int tx, int widthTiles) {
     world.currents[world.currentCount++] = c;
 }
 
+void SuperPixelrootScene::debugAddEnemy(rules::EnemyType type, int tx, int ty) {
+    if (world.enemyCount >= rules::World::kMaxEnemies) return;
+    rules::Enemy e;
+    e.type = type;
+    e.state = rules::EnemyState::Inactive;
+    e.spawnX = static_cast<uint8_t>(tx);
+    e.spawnFeetRow = static_cast<uint8_t>(ty);
+    e.spawnRoom = world.room;
+    e.spawnGroup = 0;
+    e.spawned = false;
+    e.dir = -1;
+    e.w = 14;
+    const bool smallFoe = (type == rules::EnemyType::Goomba ||
+                           type == rules::EnemyType::CheepRed ||
+                           type == rules::EnemyType::CheepGray ||
+                           type == rules::EnemyType::Blooper);
+    e.h = smallFoe ? 14 : 24;
+    e.x = static_cast<float>(tx) * 16.0f + 1.0f;
+    e.y = static_cast<float>(ty) * 16.0f - static_cast<float>(e.h);
+    e.baseY = e.y;
+    world.enemies[world.enemyCount++] = e;
+}
+
 void SuperPixelrootScene::debugAddCoral(int tx, int ty, int wTiles, int hTiles) {
     if (world.coralCount >= rules::World::kMaxCorals) return;
     rules::Coral c;
@@ -1302,6 +1325,15 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
                 : &kEnemies[kGoombaWalk0 + (e.animTicks / 8) % kGoombaWalkFrames];
             renderer.drawSprite(*spr, rnd(e.x - 1.0f), rnd(e.y + static_cast<float>(e.h) - 16.0f),
                                 0, flip);
+        } else if (e.type == rules::EnemyType::CheepRed ||
+                   e.type == rules::EnemyType::CheepGray ||
+                   e.type == rules::EnemyType::Blooper) {
+            uint8_t base = kCheepRed0;
+            if (e.type == rules::EnemyType::CheepGray) base = kCheepGray0;
+            else if (e.type == rules::EnemyType::Blooper) base = kBlooper0;
+            const uint8_t frame = static_cast<uint8_t>((e.animTicks / 8) % 2);
+            renderer.drawSprite(kEnemies[base + frame], rnd(e.x - 1.0f),
+                                rnd(e.y + static_cast<float>(e.h) - 16.0f), 0, flip);
         } else {
             const bool red = (e.type == rules::EnemyType::RedKoopa);
             if (e.state == rules::EnemyState::Walk) {

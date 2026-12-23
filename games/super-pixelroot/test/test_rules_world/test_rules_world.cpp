@@ -2706,6 +2706,217 @@ void test_coral_reef_is_solid(void) {
     TEST_ASSERT_FALSE(w.isCellSolid(18, 11));
 }
 
+void test_cheep_red_leaps_from_below_screen(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    auto place = [&](EnemyType type, int tx, int ty) -> Enemy& {
+        Enemy& e = w.enemies[w.enemyCount++];
+        e = Enemy{};
+        e.type = type;
+        e.state = EnemyState::Inactive;
+        e.spawnX = static_cast<uint8_t>(tx);
+        e.spawnFeetRow = static_cast<uint8_t>(ty);
+        e.spawnRoom = w.room;
+        e.spawnGroup = 0;
+        e.spawned = false;
+        e.dir = -1;
+        e.w = 14;
+        e.h = 14;
+        e.x = static_cast<float>(tx) * 16.0f + 1.0f;
+        e.y = static_cast<float>(ty) * 16.0f - 14.0f;
+        e.baseY = e.y;
+        return e;
+    };
+    place(EnemyType::CheepRed, 8, 0);
+    place(EnemyType::CheepRed, 9, 0);
+    place(EnemyType::CheepRed, 10, 0);
+    place(EnemyType::CheepRed, 11, 0);
+
+    // First tick: the first three entries spawn below the screen (y = $F8)
+    // with vertical speed -5 px/tick; the fourth waits (max 3 in the air).
+    w.debugStep(InputState{});
+    for (int i = 0; i < 3; ++i) {
+        Enemy& e = w.enemies[i];
+        TEST_ASSERT_TRUE(e.spawned);
+        TEST_ASSERT_TRUE(e.state == EnemyState::Walk);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kCheepLeapSpawnY, e.y);
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, -World::kCheepLeapSpeedUp, e.vy);
+        const bool fromRight = ((e.spawnX & 1) == 0);
+        const float off = World::kCheepLeapOffsets[(e.spawnX >> 1) % 3];
+        TEST_ASSERT_FLOAT_WITHIN(0.01f,
+            w.player.x + (fromRight ? off : -off), e.x);
+        TEST_ASSERT_EQUAL_INT(fromRight ? -1 : 1, static_cast<int>(e.dir));
+        TEST_ASSERT_FLOAT_WITHIN(0.001f,
+            static_cast<float>(e.dir) * World::kCheepLeapSpeedX, e.vx);
+    }
+    TEST_ASSERT_FALSE(w.enemies[3].spawned);
+
+    // Arc: gravity 0x0D/256 per tick (SMB1 MoveFlyingCheepCheep).
+    Enemy& e0 = w.enemies[0];
+    const float y1 = e0.y;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        -World::kCheepLeapSpeedUp + World::kCheepLeapGravity, e0.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        y1 - World::kCheepLeapSpeedUp + World::kCheepLeapGravity, e0.y);
+
+    // Max fall speed 5 px/tick.
+    e0.vy = 10.0f;
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, World::kCheepLeapMaxFall, e0.vy);
+
+    // Falling off the bottom of the screen despawns the fish and frees the
+    // slot: the deferred fourth entry leaps on the same tick.
+    e0.y = 259.0f;
+    e0.vy = World::kCheepLeapMaxFall;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(e0.state == EnemyState::Dead);
+    TEST_ASSERT_TRUE(w.enemies[3].spawned);
+    TEST_ASSERT_TRUE(w.enemies[3].state == EnemyState::Walk);
+
+    // Stomping a leaping fish on dry land defeats it like a Goomba.
+    Enemy& victim = w.enemies[1];
+    victim.x = 100.0f;
+    victim.y = 150.0f;
+    victim.vx = 0.0f;
+    victim.vy = 0.0f;
+    w.player.x = victim.x;
+    w.player.y = victim.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.vy = 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(victim.state == EnemyState::Squashed);
+    TEST_ASSERT_EQUAL_UINT32(100, w.score);
+}
+
+void test_cheep_swimmers_and_blooper(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.debugSetUnderwater(true);
+    auto place = [&](EnemyType type, int tx, int ty) -> Enemy& {
+        Enemy& e = w.enemies[w.enemyCount++];
+        e = Enemy{};
+        e.type = type;
+        e.state = EnemyState::Inactive;
+        e.spawnX = static_cast<uint8_t>(tx);
+        e.spawnFeetRow = static_cast<uint8_t>(ty);
+        e.spawnRoom = w.room;
+        e.spawnGroup = 0;
+        e.spawned = false;
+        e.dir = -1;
+        e.w = 14;
+        e.h = 14;
+        e.x = static_cast<float>(tx) * 16.0f + 1.0f;
+        e.y = static_cast<float>(ty) * 16.0f - 14.0f;
+        e.baseY = e.y;
+        return e;
+    };
+    Enemy& gray = place(EnemyType::CheepGray, 10, 8);
+    Enemy& red = place(EnemyType::CheepRed, 17, 6);
+    Enemy& blooper = place(EnemyType::Blooper, 12, 8);
+
+    // Spawn tick: underwater the red Cheep-cheep swims instead of leaping.
+    // Gray swims left at 0x40/256, red at 0x80/256 (SMB1 SwimCCXMoveData),
+    // both starting upward in the 0x20/256 vertical wave.
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(gray.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(red.state == EnemyState::Walk);
+    TEST_ASSERT_EQUAL_INT(-1, static_cast<int>(red.dir));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        10.0f * 16.0f + 1.0f - World::kCheepSwimSlow, gray.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+        17.0f * 16.0f + 1.0f - World::kCheepSwimFast, red.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        8.0f * 16.0f - 14.0f - World::kCheepWaveSpeed, gray.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+        6.0f * 16.0f - 14.0f - World::kCheepWaveSpeed, red.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -World::kCheepWaveSpeed, gray.vy);
+
+    // Vertical wave: +-15 px around the spawn row at 0.125 px/tick.
+    const float baseY = 8.0f * 16.0f - 14.0f;
+    float minY = gray.y, maxY = gray.y;
+    for (int i = 0; i < 620; ++i) {
+        w.debugStep(InputState{});
+        if (gray.y < minY) minY = gray.y;
+        if (gray.y > maxY) maxY = gray.y;
+    }
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, baseY - World::kCheepWaveRange, minY);
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, baseY + World::kCheepWaveRange, maxY);
+
+    // Blooper (SMB1 MoveBloober / ProcSwimmingB): speed ramps 0 -> 1 -> 2
+    // every 8 ticks while rising toward the hero's side, then back to 0;
+    // at 0 it floats down 0.5 px/tick until 16 px above the hero.
+    World b;
+    b.newGame();
+    b.enemyCount = 1;
+    b.debugSetUnderwater(true);
+    Enemy& bl = b.enemies[0];
+    bl = Enemy{};
+    bl.type = EnemyType::Blooper;
+    bl.state = EnemyState::Inactive;
+    bl.spawnX = 12;
+    bl.spawnFeetRow = 8;
+    bl.spawnRoom = b.room;
+    bl.spawned = false;
+    bl.dir = -1;
+    bl.w = 14;
+    bl.h = 14;
+    bl.x = 12.0f * 16.0f + 1.0f;
+    bl.y = 8.0f * 16.0f - 14.0f;
+    bl.baseY = bl.y;
+    b.debugStep(InputState{});   // spawn (hero left of it: dir -1)
+    TEST_ASSERT_TRUE(bl.state == EnemyState::Walk);
+    TEST_ASSERT_EQUAL_INT(-1, static_cast<int>(bl.dir));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, bl.vy);
+    const float startY = bl.y;
+    stepN(b, 7);                 // animTicks reaches 8: speed 1
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, bl.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - 1.0f, bl.y);
+    stepN(b, 8);                 // animTicks 16: speed 2, slowing flag set
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 2.0f, bl.vy);
+    TEST_ASSERT_TRUE((bl.swimState & 0x01) != 0);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - 10.0f, bl.y);
+    stepN(b, 8);                 // animTicks 24: back to speed 1
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, bl.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - 25.0f, bl.y);
+    stepN(b, 8);                 // animTicks 32: 0 -> float down (2 ticks)
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, bl.vy);
+    TEST_ASSERT_EQUAL_UINT8(0x02, bl.swimState);
+    TEST_ASSERT_EQUAL_UINT8(2, bl.floatTimer);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startY - 32.0f, bl.y);
+    stepN(b, 20);                // floating down 0.5 px/tick average
+    TEST_ASSERT_TRUE((bl.swimState & 0x02) != 0);
+    TEST_ASSERT_TRUE(bl.y > startY - 30.0f && bl.y < startY - 26.0f);
+    int guard = 0;
+    while ((bl.swimState & 0x02) != 0 && guard++ < 600) b.debugStep(InputState{});
+    TEST_ASSERT_TRUE(guard < 600);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, b.player.y - 16.0f, bl.y);
+
+    // Steering turns toward the hero's side every 64 ticks.
+    b.player.x = 220.0f;
+    guard = 0;
+    while (bl.dir < 0 && guard++ < 70) b.debugStep(InputState{});
+    TEST_ASSERT_TRUE(bl.dir > 0);
+    TEST_ASSERT_TRUE(guard <= World::kBlooperSteerTicks);
+
+    // The swim never carries the blooper above the top row ($20).
+    bl.x = 200.0f;
+    bl.y = 40.0f;
+    bl.vy = 2.0f;
+    bl.swimState = 0;
+    bl.animTicks = 6;
+    bl.dir = -1;
+    float highest = 40.0f;
+    for (int i = 0; i < 12; ++i) {
+        b.debugStep(InputState{});
+        if (bl.y < highest) highest = bl.y;
+    }
+    TEST_ASSERT_TRUE(highest >= World::kBlooperTopY - 0.001f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, World::kBlooperTopY, bl.y);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -2761,6 +2972,8 @@ int main(int, char**) {
     RUN_TEST(test_underwater_no_stomp);
     RUN_TEST(test_water_current_weakens_swim_and_pulls);
     RUN_TEST(test_coral_reef_is_solid);
+    RUN_TEST(test_cheep_red_leaps_from_below_screen);
+    RUN_TEST(test_cheep_swimmers_and_blooper);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();

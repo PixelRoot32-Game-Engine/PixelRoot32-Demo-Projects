@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -56,6 +56,10 @@
 //             on the title to cycle the selected world
 //   underwater  1-2 underground room with swim mode forced on: coral reef at
 //             (56,9), a current over cols 54..61, A pulsed every 70 frames
+//   leaping  dry 1-1: four CheepRed entries; three red Cheep-cheeps leap at
+//             once from below the screen (the fourth waits for a free slot)
+//   water    1-2 room with swim mode on: gray Cheep at (61,8), red swimmer at
+//             (61,5) and a Blooper at (63,9); the hero paddles every 70 frames
 
 #ifdef PLATFORM_BENCH
 
@@ -156,6 +160,17 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.jump = (frame % 70) < 4;
         return;
     }
+    if (scenario == "leaping") {
+        return;  // leaping red Cheep-cheeps arc on their own
+    }
+    if (scenario == "water") {
+        // Swimming foes (gray/red Cheep-cheeps, Blooper) move on their own;
+        // the hero paddles every 70 frames and backs off left for the first
+        // 40 frames so the fish approach without touching him in the capture.
+        in.left = frame < 40;
+        in.jump = (frame % 70) < 4;
+        return;
+    }
     if (scenario == "idle") {
         return;
     }
@@ -236,6 +251,8 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "boss") return 320;
     if (scenario == "ending") return 420;
     if (scenario == "underwater") return 200;
+    if (scenario == "leaping") return 220;
+    if (scenario == "water") return 70;
     return 900;
 }
 
@@ -473,6 +490,34 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugAddCoral(56, 9, 2, 2);
         superPixelrootScene.debugAddCurrent(54, 8);
         superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 8.0f * 16.0f);
+    } else if (scenario == "leaping") {
+        // Dry 1-1: four red Cheep-cheep entries over the start area; three
+        // leap at once from below the screen (even columns from the right,
+        // odd from the left), the fourth waits for a free slot.
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(20.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::CheepRed, 22, 0);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::CheepRed, 23, 0);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::CheepRed, 24, 0);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::CheepRed, 25, 0);
+    } else if (scenario == "water") {
+        // 1-2 underground room with swim mode on: gray and red swimming
+        // Cheep-cheeps plus a Blooper in the open water around the hero.
+        superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugSetUnderwater(true);
+        superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f, 8.0f * 16.0f);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::CheepGray, 61, 8);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::CheepRed, 61, 5);
+        superPixelrootScene.debugAddEnemy(
+            superpixelroot::rules::EnemyType::Blooper, 63, 9);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12
