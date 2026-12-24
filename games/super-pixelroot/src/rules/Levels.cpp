@@ -82,7 +82,7 @@ const LevelDef kLevel11 = {
     false, 80, 2,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
     400, -1,
-    -1,
+    -1, -1, 0, 0,
 };
 
 // ---------------------------------------------------------------------------
@@ -139,7 +139,7 @@ const LevelDef kLevel12 = {
     true, 96, 4,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
     400, -1,
-    -1,
+    -1, -1, 0, 0,
 };
 
 // ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ const LevelDef kLevel13 = {
     false, 65, -1,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
     300, -1,
-    -1,
+    -1, -1, 0, 0,
 };
 
 // ---------------------------------------------------------------------------
@@ -213,7 +213,7 @@ const LevelDef kLevel14 = {
     false, -1, -1,
     1, 0, 135, 10, 141, 8, 128, 10, 13,
     300, 104,
-    -1,
+    -1, -1, 0, 0,
 };
 
 // ---------------------------------------------------------------------------
@@ -266,7 +266,58 @@ const LevelDef kLevel21 = {
     false, 96, 1,
     2, -1, 0, 0, 0, 0, 0, 0, 0,
     400, -1,
-    160,
+    160, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 2-2: room 0 Start (16x15 Overworld pipe intro copied from 1-2),
+// room 1 Water (192x15 Underwater main room, SMB1 L_WaterArea2), room 2
+// Ending (32x15 Overworld sub-room, 1-1 cols 176..207 = SMB1 area $25 page
+// 11). Three whirlpool currents, 6 Bloopers, 28 coins, water Cheep-cheep
+// frenzy from col 80, checkpoint page 5 (col 80), ending flagpole col 22 /
+// castle col 26, 400-second timer. The exit water pipe at (189,7..8) reaches
+// the ending room's pipe at cols 3..4 (top row 11).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms22[] = {
+    {RoomTheme::Overworld, 16, 15, ld::level_2_2::kRoomSolid0, false},
+    {RoomTheme::Underwater, 192, 15, ld::level_2_2::kRoomSolid1, false},
+    {RoomTheme::Overworld, 32, 15, ld::level_2_2::kRoomSolid2, true},
+};
+
+const WarpDef kWarps22[] = {
+    // Start intro pipe mouth (local col 10, rows 11..12): auto-walk right ->
+    // drop into the water room at column 2.
+    {0, WarpTrigger::RightIntoMouth, 10, 11, 2, 1, WarpArrival::DropFromTop, 2, 0},
+    // Water exit pipe at local col 189, rows 7..8: swim right into it ->
+    // emerge standing on the ending room's pipe (cols 3..4, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 189, 7, 2, 2, WarpArrival::EmergeStanding, 4, 11},
+};
+
+const LevelDef kLevel22 = {
+    "2-2",
+    kRooms22, 3,
+    0, 6, 13,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_2_2::kEnemies, ld::level_2_2::kEnemyCount,
+    ld::level_2_2::kCoins, ld::level_2_2::kCoinCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_2_2::kCurrents, ld::level_2_2::kCurrentCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    kWarps22, 2,
+    2, 22, 2, 12, 26, 8,
+    true, 80, -1,
+    2, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, 1, 80, 192,
 };
 
 }  // namespace
@@ -277,6 +328,7 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World13: return kLevel13;
         case LevelId::World14: return kLevel14;
         case LevelId::World21: return kLevel21;
+        case LevelId::World22: return kLevel22;
         default: return kLevel11;
     }
 }
@@ -287,6 +339,7 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World12: return LevelId::World13;
         case LevelId::World13: return LevelId::World14;
         case LevelId::World14: return LevelId::World21;
+        case LevelId::World21: return LevelId::World22;
         default: return LevelId::World11;
     }
 }

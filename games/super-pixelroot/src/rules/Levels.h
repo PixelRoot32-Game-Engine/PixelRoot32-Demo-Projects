@@ -18,7 +18,8 @@ namespace superpixelroot::rules {
  */
 
 enum class LevelId : uint8_t {
-    World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4, Count = 5
+    World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4,
+    World22 = 5, Count = 6
 };
 
 enum class RoomTheme : uint8_t {
@@ -132,6 +133,12 @@ struct LevelDef {
     /// the main room. -1 keeps the 1-1/1-2 behaviour (return on top of the
     /// beanstalk block that grew the vine).
     int coinHeavenExitX;
+    /// SMB1 water Cheep-cheep frenzy (World 2-2 area row $0d ids 9/10):
+    /// room index, activation column (screen left page, 80) and stop column
+    /// (192). `waterFrenzyRoom < 0` disables the spawner.
+    int waterFrenzyRoom;
+    int waterFrenzyStartX;
+    int waterFrenzyStopX;
 };
 
 const LevelDef& levelDef(LevelId id);

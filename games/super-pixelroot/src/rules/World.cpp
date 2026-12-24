@@ -566,6 +566,9 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     flameStreamArmed_ = false;
     flameStreamTimer_ = 0;
     flameStreamSpawnCount_ = 0;
+    waterFrenzyTimer_ = 0;
+    waterFrenzyYIndex_ = 0;
+    waterFrenzySpawnCount_ = 0;
     initCoins();
     initPlatforms();
     loadRoomObjects(room);
@@ -707,8 +710,10 @@ void World::advanceLevel() {
         // World 1-4's retainer message moves on to World 2-1, keeping the
         // hero's power form.
         startLevelWithCard(LevelId::World21, true);
+    } else if (level == LevelId::World21) {
+        startLevelWithCard(LevelId::World22, true);
     } else {
-        // Last level implemented so far (World 2-1): back to the title,
+        // Last level implemented so far (World 2-2): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
@@ -810,6 +815,9 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     pendingWarp_ = 0xFF;
     underwaterOverride_ = false;
     inCurrent_ = false;
+    waterFrenzyTimer_ = 0;
+    waterFrenzyYIndex_ = 0;
+    waterFrenzySpawnCount_ = 0;
     ++levelRevision;
     musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
 }
@@ -1536,7 +1544,63 @@ bool World::moveBox(float& x, float& y, int w, int h, float dx, float dy,
     return hitWall || hitFloor;
 }
 
+void World::stepWaterFrenzy() {
+    // SMB1 BulletBillCheepCheep in a water area: the area frenzy objects
+    // (World 2-2 cols 80/96, stop col 192) keep a water room spawning
+    // swimming Cheep-cheeps from the right screen extent every 0x20 ticks.
+    const LevelDef& d = def();
+    if (d.waterFrenzyRoom < 0 || room != d.waterFrenzyRoom) return;
+    if (!underwater()) return;
+    if (cameraX < static_cast<float>(d.waterFrenzyStartX) * 16.0f) return;
+    if (d.waterFrenzyStopX >= 0 &&
+        cameraX >= static_cast<float>(d.waterFrenzyStopX) * 16.0f) return;
+    if (waterFrenzyTimer_ > 0) {
+        --waterFrenzyTimer_;
+        return;
+    }
+    int active = 0;
+    for (int i = 0; i < enemyCount; ++i) {
+        const Enemy& e = enemies[i];
+        if (e.spawned && e.state == EnemyState::Walk &&
+            (e.type == EnemyType::CheepGray ||
+             e.type == EnemyType::CheepRed)) {
+            ++active;
+        }
+    }
+    if (active >= kWaterFrenzyMaxCheeps) return;
+    int slot = -1;
+    for (int i = 0; i < enemyCount; ++i) {
+        if (enemies[i].state == EnemyState::Dead) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (enemyCount >= kMaxEnemies) return;
+        slot = enemyCount++;
+    }
+    Enemy& e = enemies[slot];
+    e = Enemy{};
+    e.type = (waterFrenzySpawnCount_ & 1) ? EnemyType::CheepRed
+                                          : EnemyType::CheepGray;
+    ++waterFrenzySpawnCount_;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.spawnRoom = room;
+    e.dir = -1;
+    e.w = kCheepW;
+    e.h = kCheepH;
+    e.x = cameraX + static_cast<float>(kScreenW) + kWaterFrenzyEdgeOffset;
+    e.y = kWaterFrenzyYPos[waterFrenzyYIndex_ & 7] + 8.0f;
+    e.baseY = e.y;
+    e.vy = -kCheepWaveSpeed;
+    ++waterFrenzyYIndex_;
+    // Reaches 0 after kWaterFrenzyInterval ticks (the spawn tick counts as 0).
+    waterFrenzyTimer_ = kWaterFrenzyInterval - 1;
+}
+
 void World::stepEnemies() {
+    stepWaterFrenzy();
     for (int i = 0; i < enemyCount; ++i) {
         Enemy& e = enemies[i];
         if (!e.spawned) {

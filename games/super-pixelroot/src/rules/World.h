@@ -535,6 +535,15 @@ public:
     static constexpr float kCheepSwimFast = 0x80 / 256.0f;
     static constexpr float kCheepWaveSpeed = 0x20 / 256.0f;
     static constexpr float kCheepWaveRange = 15.0f;
+    /// SMB1 water Cheep-cheep frenzy (BulletBillCheepCheep in a water area):
+    /// one swimmer every 0x20 ticks at the right extent (screen right + $20),
+    /// up to 3 active; Y from Enemy17YPosData (+8 px in CheckpointEnemyID);
+    /// colors alternate gray/red (deterministic stand-in for the LFSR pick).
+    static constexpr uint8_t kWaterFrenzyInterval = 0x20;
+    static constexpr int kWaterFrenzyMaxCheeps = 3;
+    static constexpr float kWaterFrenzyEdgeOffset = 0x20;
+    static constexpr float kWaterFrenzyYPos[8] = {
+        0x40, 0x30, 0x90, 0x50, 0x20, 0x60, 0xA0, 0x70};
     /// Blooper (MoveBloober / ProcSwimmingB): swims up and toward the hero;
     /// speed ramps 0 -> 2 px/tick every 8 ticks, ramps back down, then floats
     /// down 0.5 px/tick until 16 px above the hero and repeats; top limit $20.
@@ -897,6 +906,9 @@ private:
     bool springAnimating_ = false;    ///< a jumping board cycle is running
     bool springJumpPressed_ = false;  ///< A freshly pressed this tick
     uint8_t bossTick_ = 0;            ///< boss movement cadence counter
+    uint8_t waterFrenzyTimer_ = 0;    ///< frenzy spawn countdown (SMB1 $078f)
+    uint8_t waterFrenzyYIndex_ = 0;   ///< Enemy17YPosData row cursor
+    uint8_t waterFrenzySpawnCount_ = 0;  ///< spawned Cheeps (color parity)
     uint8_t collapseTimer_ = 0;       ///< ticks until the next bridge tile drops
     bool collapseNeeded_ = false;     ///< living boss: the bridge collapses
     bool underwaterOverride_ = false; ///< test/tool forced swim mode (no theme)
@@ -1005,6 +1017,7 @@ private:
     bool touchesLava() const;
 
     void stepEnemies();
+    void stepWaterFrenzy();
     void stepPiranha(Enemy& e);
     void stepBlooper(Enemy& e);
     void stepHammerBro(Enemy& e, int enemyIndex);

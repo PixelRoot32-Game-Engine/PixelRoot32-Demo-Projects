@@ -37,6 +37,7 @@
 #include "generated/tilemaps/superpixelroot_level_1_3.h"
 #include "generated/tilemaps/superpixelroot_level_1_4.h"
 #include "generated/tilemaps/superpixelroot_level_2_1.h"
+#include "generated/tilemaps/superpixelroot_level_2_2.h"
 
 namespace pr32 = pixelroot32;
 
@@ -139,6 +140,17 @@ const LevelVisuals kLevelVisuals[] = {
         &level_2_1::behavior_layers[0],
         &level_2_1::init,
         213 * 30,
+    },
+    {
+        // World 2-2: start intro 16x15 + water 192x15 + ending 32x15 in one
+        // 192x30 scene; foreground holds the intro pipe, water exit pipe and
+        // ending-room Piranha/arrival pipe.
+        &level_2_2::background,
+        &level_2_2::foreground,
+        &level_2_2::SUPERPIXELROOT_LEVEL_2_2_ROOM_LAYER,
+        &level_2_2::behavior_layers[0],
+        &level_2_2::init,
+        192 * 30,
     },
 };
 
@@ -951,6 +963,7 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World12) ? rules::LevelId::World13
             : (world.level == rules::LevelId::World13) ? rules::LevelId::World14
             : (world.level == rules::LevelId::World14) ? rules::LevelId::World21
+            : (world.level == rules::LevelId::World21) ? rules::LevelId::World22
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }

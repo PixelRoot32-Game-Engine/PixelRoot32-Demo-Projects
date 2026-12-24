@@ -10,10 +10,10 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
 //                 (default: runjump)
 //   frames        frame count override
-//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21); default 1-1
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22); default 1-1
 //   --room <n>    with --level, start in a room of that level (default 0)
 //   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
@@ -45,6 +45,10 @@
 //             warp into the underground bonus room and exit to the main
 //             return pipe, then drop into Coin Heaven and fall out at the
 //             cloud exit (covers all three rooms of the level)
+//   w22       start in World 2-2: auto-walk the intro pipe into the water
+//             room, stage the start/coral/blocks, first whirlpool + Cheep
+//             frenzy, the second/third currents and the exit water pipe into
+//             the ending room's Piranha pipe + flagpole
 //   underground  start directly in the 1-2 underground room (densest room)
 //   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
 //             gap), crouch-slides under it and stands up after; must pass x=896
@@ -189,6 +193,34 @@ void applyMidRun(const std::string& scenario, int frame,
             scene.debugStartInRoom(superpixelroot::rules::LevelId::World21, 1);
         } else if (frame == 800) {
             scene.debugTeleportPlayer(60.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
+    if (scenario == "w22") {
+        if (frame == 160) {
+            // Water room after the intro pipe: open start area (coral at 11,
+            // floating block at 18).
+            scene.debugTeleportPlayer(6.0f * 16.0f + 2.0f, 8.0f * 16.0f);
+        } else if (frame == 300) {
+            // First whirlpool pit (cols 66..70) with its pillar pairs and
+            // coins.
+            scene.debugTeleportPlayer(55.0f * 16.0f + 2.0f, 7.0f * 16.0f);
+        } else if (frame == 440) {
+            // Page 5: checkpoint + Cheep-cheep frenzy (camera >= col 80)
+            // while the coral/block cluster at cols 82..84 is on screen.
+            // Clear the room's Bloopers so the hero survives the spawn window
+            // and the capture shows the incoming Cheep-cheeps alone.
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(88.0f * 16.0f + 2.0f, 8.0f * 16.0f);
+        } else if (frame == 760) {
+            // Exit water pipe mouth at col 189, rows 7..8: swim right in.
+            scene.debugTeleportPlayer(189.0f * 16.0f - 14.0f, 9.0f * 16.0f);
+        } else if (frame == 800) {
+            // Ending room: step off the arrival pipe so its Piranha can
+            // emerge, with the pipe/staircase in view.
+            scene.debugTeleportPlayer(8.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 850) {
+            // Run from the staircase to the flagpole at col 22.
+            scene.debugTeleportPlayer(17.0f * 16.0f + 2.0f, 13.0f * 16.0f);
         }
     }
 }
@@ -396,6 +428,34 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         }
         return;
     }
+    if (scenario == "w22") {
+        if (frame < 160) {
+            // Intro room: the pipe walk is autonomous.
+        } else if (frame < 300) {
+            // Swim right across the opening water stretch.
+            in.right = true;
+            in.jump = ((frame - 160) % 50) < 6;
+        } else if (frame < 440) {
+            // Swim past the first whirlpool/pillar pair.
+            in.right = true;
+            in.jump = ((frame - 300) % 50) < 6;
+        } else if (frame < 760) {
+            // Hover around page 5 while the Cheep-cheep frenzy spawns.
+            in.jump = ((frame - 440) % 60) < 6;
+        } else if (frame < 790) {
+            // Swim right into the exit pipe mouth (rows 7..8).
+            in.right = true;
+        } else if (frame < 850) {
+            // End room arrival on the pipe, then step off for the Piranha.
+        } else {
+            // Run at the flagpole; a jump near the base clears the solid base
+            // block so the pole grab triggers.
+            in.right = true;
+            in.run = true;
+            in.jump = ((frame - 850) % 40) < 12;
+        }
+        return;
+    }
     if (scenario == "w12" || scenario == "w13" || scenario == "w14" ||
         scenario == "underground") {
         // Run right and pulse jumps: crosses the start pipe warp into the
@@ -424,6 +484,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "w13") return 900;
     if (scenario == "w14") return 900;
     if (scenario == "w21") return 960;
+    if (scenario == "w22") return 1150;
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
@@ -628,6 +689,7 @@ int main(int argc, char* argv[]) {
 
     if (scenario == "viewer") {
         superPixelrootScene.setViewerMode(true);
+        const bool world22 = (levelArg == "2-2" || levelArg == "22");
         const bool world21 = (levelArg == "2-1" || levelArg == "21");
         const bool world14 = (levelArg == "1-4" || levelArg == "14" ||
                               levelArg == "4");
@@ -636,7 +698,8 @@ int main(int argc, char* argv[]) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
                               levelArg == "2");
         superPixelrootScene.setStartLevel(
-            world21 ? superpixelroot::rules::LevelId::World21
+            world22 ? superpixelroot::rules::LevelId::World22
+            : world21 ? superpixelroot::rules::LevelId::World21
             : world14 ? superpixelroot::rules::LevelId::World14
             : world13 ? superpixelroot::rules::LevelId::World13
             : world12 ? superpixelroot::rules::LevelId::World12
@@ -661,6 +724,8 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World14);
     } else if (scenario == "w21") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World21);
+    } else if (scenario == "w22") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World22);
     } else if (scenario == "underground") {
         superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
     } else if (scenario == "slide" || scenario == "crawl") {
@@ -797,11 +862,13 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugSetTimeLeft(99);
     } else if (!levelArg.empty()) {
+        const bool world22 = (levelArg == "2-2" || levelArg == "22");
         const bool world21 = (levelArg == "2-1" || levelArg == "21");
         const bool world14 = (levelArg == "1-4" || levelArg == "14" || levelArg == "4");
         const bool world13 = (levelArg == "1-3" || levelArg == "13" || levelArg == "3");
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
-        const auto id = world21 ? superpixelroot::rules::LevelId::World21
+        const auto id = world22 ? superpixelroot::rules::LevelId::World22
+                      : world21 ? superpixelroot::rules::LevelId::World21
                       : world14 ? superpixelroot::rules::LevelId::World14
                       : world13 ? superpixelroot::rules::LevelId::World13
                       : world12 ? superpixelroot::rules::LevelId::World12
