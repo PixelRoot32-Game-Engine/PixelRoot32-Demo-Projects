@@ -1002,7 +1002,7 @@ void test_world13_layout_blocks_and_coins(void) {
     TEST_ASSERT_EQUAL_INT(23, w.coinCount);
     TEST_ASSERT_EQUAL_INT(0, w.def().hiddenBlockCount);
 
-    // Terrain: start/end ground, the gap, an island top + shaft, hard block.
+    // Terrain: start/end ground, the gap, an island top, hard block.
     TEST_ASSERT_TRUE(w.isCellSolid(0, 13));
     TEST_ASSERT_TRUE(w.isCellSolid(15, 13));
     TEST_ASSERT_FALSE(w.isCellSolid(16, 13));   // gap after the start ground
@@ -1010,8 +1010,10 @@ void test_world13_layout_blocks_and_coins(void) {
     TEST_ASSERT_TRUE(w.isCellSolid(163, 14));
     TEST_ASSERT_TRUE(w.isCellSolid(40, 4));     // tall island top row
     TEST_ASSERT_FALSE(w.isCellSolid(40, 5));    // top overhang, shaft is 41..45
-    TEST_ASSERT_TRUE(w.isCellSolid(41, 5));
-    TEST_ASSERT_TRUE(w.isCellSolid(45, 14));    // shaft reaches the room bottom
+    // SMB1 island supports are background art: only the green top row is
+    // solid, so the hero passes in front of the maroon shafts.
+    TEST_ASSERT_FALSE(w.isCellSolid(41, 5));
+    TEST_ASSERT_FALSE(w.isCellSolid(45, 14));   // shaft art reaches room bottom
     TEST_ASSERT_TRUE(w.isCellSolid(59, 10));    // ? block tile
     TEST_ASSERT_TRUE(w.isCellSolid(140, 10));   // hard-block pyramid
 

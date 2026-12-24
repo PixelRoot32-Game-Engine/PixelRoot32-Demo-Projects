@@ -616,7 +616,9 @@ keeping score, coins, lives and power form:
   the `level_1_3` ToolSuite scene (one 164x15 room) and `level_data.h`
   namespace `level_1_3`; HUD glyphs, the `CHECK POINT` label and enemy/lift
   sprites are stripped from the tilemap. Flat style: green-topped maroon-shaft
-  islands, existing ground/hard-block/`?`/coin/cloud/castle/flagpole art.
+  islands, existing ground/hard-block/`?`/coin/cloud/castle/flagpole art. Only
+  the green island top row is solid; the maroon shafts are background art, so
+  the hero passes in front of them to reach the islands below.
 - Layout: start ground cols 0..15 rows 13..14, end ground cols 129..163 rows
   13..14, 17 island tops (row: cols): 4:40..46, 5:26..30, 5:60..63, 6:76..81,
   7:104..111, 8:35..39, 9:24..31, 9:70..72, 9:116..119, 9:122..125, 11:98..101,
@@ -793,12 +795,13 @@ Verified:
   native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM 62,220 B
   = 19.0 %, Flash 561,429 B / 561,805 B = 42.8/42.9 %); all 28 bench scenarios
   (27 existing + `w13`) ran with zero frames over 16.7 ms; the 27 existing final
-  states are unchanged; `w13` ends at level=2 room=0 px=388.83 py=280.75 (dies
+  states are unchanged; `w13` ends at level=2 room=0 px=410.55 py=280.75 (dies
   on the sky islands, soak). Bench captures inspected
   (`%TEMP%\opencode\w13_f150.png`: start castle, ground and first island;
   `w13_qblock.png`: `?` block, 4-coin island, vertical lift; `w13_lifts.png`:
   hero carried left on a horizontal lift; `w13_end.png`: flagpole, base block
-  and end castle).
+  and end castle; `w13_shaft.png`: hero standing on the lower island under a
+  shaft, proving the supports are non-solid).
 - `pio run -e native` builds; the native window runs (`--level 1-2` / `--level
   1-3` starts World 1-2 / 1-3) and screen captures show the HUD, tilemap, hero
   and sprites rendering with the expected palette.
