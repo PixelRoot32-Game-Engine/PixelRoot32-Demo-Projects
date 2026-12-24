@@ -82,6 +82,7 @@ const LevelDef kLevel11 = {
     false, 80, 2,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
     400, -1,
+    -1,
 };
 
 // ---------------------------------------------------------------------------
@@ -138,6 +139,7 @@ const LevelDef kLevel12 = {
     true, 96, 4,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
     400, -1,
+    -1,
 };
 
 // ---------------------------------------------------------------------------
@@ -173,6 +175,7 @@ const LevelDef kLevel13 = {
     false, 65, -1,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
     300, -1,
+    -1,
 };
 
 // ---------------------------------------------------------------------------
@@ -210,6 +213,60 @@ const LevelDef kLevel14 = {
     false, -1, -1,
     1, 0, 135, 10, 141, 8, 128, 10, 13,
     300, 104,
+    -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 2-1: room 0 overworld (213x15), room 1 Coin Heaven (80x15, scrolling
+// sub-room, athletic theme), room 2 underground bonus (16x15, fixed-camera
+// sub-room). SMB1 L_GroundArea9/E_GroundArea9, L_GroundArea12/E_GroundArea12
+// and L_UndergroundArea3 page 0. 400-second timer, checkpoint page 6 (col 96),
+// flagpole col 200, end castle col 204. The cloud exit returns the hero to
+// the main room at page 10 (col 160, x + 40 px).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms21[] = {
+    {RoomTheme::Overworld, 213, 15, ld::level_2_1::kRoomSolid0, false},
+    {RoomTheme::Athletic, 80, 15, ld::level_2_1::kRoomSolid1, true},
+    {RoomTheme::Underground, 16, 15, ld::level_2_1::kRoomSolid2, true},
+};
+
+const WarpDef kWarps21[] = {
+    // Main warp pipe at (103,9) (2 tiles wide, 4 tall): press Down -> drop
+    // into the underground bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 103, 9, 0, 2, WarpArrival::DropFromTop, 2, 0},
+    // Underground exit mouth at local col 13, rows 11..12: walk right ->
+    // emerge on the main return pipe (cols 115..116, top row 11).
+    {2, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding, 116, 11},
+    // Beanstalk above the vine brick at (83,5) -> Coin Heaven (room 1),
+    // drop in at column 2.
+    {0, WarpTrigger::VineTop, 0, 0, 0, 1, WarpArrival::DropFromTop, 2, 0},
+};
+
+const LevelDef kLevel21 = {
+    "2-1",
+    kRooms21, 3,
+    0, 2, 13,
+    ld::level_2_1::kBlocks, ld::level_2_1::kBlockCount,
+    ld::level_2_1::kHiddenBlocks, ld::level_2_1::kHiddenBlocksCount,
+    ld::level_2_1::kEnemies, ld::level_2_1::kEnemyCount,
+    ld::level_2_1::kCoins, ld::level_2_1::kCoinCount,
+    nullptr, 0,
+    ld::level_2_1::kPlatforms, ld::level_2_1::kPlatformCount,
+    ld::level_2_1::kTrampolines, ld::level_2_1::kTrampolineCount,
+    ld::level_2_1::kLava, ld::level_2_1::kLavaCount,
+    ld::level_2_1::kFireBars, ld::level_2_1::kFireBarCount,
+    ld::level_2_1::kPodoboos, ld::level_2_1::kPodobooCount,
+    ld::level_2_1::kCurrents, ld::level_2_1::kCurrentCount,
+    ld::level_2_1::kCorals, ld::level_2_1::kCoralCount,
+    ld::level_2_1::kCannons, ld::level_2_1::kCannonCount,
+    ld::level_2_1::kTexts, ld::level_2_1::kTextCount,
+    kWarps21, 3,
+    0, 200, 2, 12, 204, 8,
+    false, 96, 1,
+    2, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    160,
 };
 
 }  // namespace
@@ -219,6 +276,7 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World12: return kLevel12;
         case LevelId::World13: return kLevel13;
         case LevelId::World14: return kLevel14;
+        case LevelId::World21: return kLevel21;
         default: return kLevel11;
     }
 }
@@ -228,6 +286,7 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World11: return LevelId::World12;
         case LevelId::World12: return LevelId::World13;
         case LevelId::World13: return LevelId::World14;
+        case LevelId::World14: return LevelId::World21;
         default: return LevelId::World11;
     }
 }

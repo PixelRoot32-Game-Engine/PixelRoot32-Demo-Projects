@@ -18,7 +18,7 @@ namespace superpixelroot::rules {
  */
 
 enum class LevelId : uint8_t {
-    World11 = 0, World12 = 1, World13 = 2, World14 = 3, Count = 4
+    World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4, Count = 5
 };
 
 enum class RoomTheme : uint8_t {
@@ -127,6 +127,11 @@ struct LevelDef {
     /// boss room, -1 = none: once the screen right + 48 px reaches it, flames
     /// stream in from 32 px past the right edge until Bowser is on screen.
     int flameSpawnX;
+    /// SMB1 Coin Heaven cloud exit column (World 2-1 page 10 screen left =
+    /// col 160): falling below Coin Heaven drops the hero at this column in
+    /// the main room. -1 keeps the 1-1/1-2 behaviour (return on top of the
+    /// beanstalk block that grew the vine).
+    int coinHeavenExitX;
 };
 
 const LevelDef& levelDef(LevelId id);

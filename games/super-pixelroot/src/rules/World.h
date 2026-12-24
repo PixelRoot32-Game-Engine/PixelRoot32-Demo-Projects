@@ -238,6 +238,8 @@ enum class PlatformKind : uint8_t {
     Horizontal = 1,  ///< moves left/right, wraps at the ends
     Flimsy = 2,      ///< falls once the hero stands on it
     Balance = 3,     ///< seesaw pair: weight on one side lowers it, raises the partner
+    Right = 4,       ///< SMB1 RightPlatform ($2a): motionless until stood on, then
+                     ///< slides right at 1 px/tick and stops at maxX (no wrap)
 };
 
 /// A moving platform (room-local pixel coordinates).
@@ -414,8 +416,8 @@ struct Vine {
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
-    static constexpr int kMaxCoins = 48;
-    static constexpr int kMaxEnemies = 24;
+    static constexpr int kMaxCoins = 64;
+    static constexpr int kMaxEnemies = 36;
     static constexpr int kMaxItems = 8;
     static constexpr int kMaxFireballs = 4;
     static constexpr int kMaxPopups = 32;

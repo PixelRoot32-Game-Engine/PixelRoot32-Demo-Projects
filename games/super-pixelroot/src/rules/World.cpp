@@ -703,8 +703,12 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World13, true);
     } else if (level == LevelId::World13) {
         startLevelWithCard(LevelId::World14, true);
+    } else if (level == LevelId::World14) {
+        // World 1-4's retainer message moves on to World 2-1, keeping the
+        // hero's power form.
+        startLevelWithCard(LevelId::World21, true);
     } else {
-        // Last level implemented so far (World 1-4): back to the title,
+        // Last level implemented so far (World 2-1): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
@@ -2347,6 +2351,23 @@ void World::stepClimb(const InputState& in, bool jumpPressed) {
 
 void World::exitCoinHeaven() {
     const uint8_t target = vineReturnRoom_;
+    if (def().coinHeavenExitX >= 0) {
+        // SMB1 CloudExit (World 2-1): drop the hero back into the main room
+        // at the exit page (page 10 screen left = col 160, X $28 = 40 px),
+        // keeping the camera at that page's left edge.
+        const uint8_t ex = static_cast<uint8_t>(def().coinHeavenExitX);
+        enterRoom(target, WarpArrival::DropFromTop, ex, 0);
+        player.x = static_cast<float>(ex) * 16.0f + 40.0f;
+        player.y = -static_cast<float>(player.height);
+        player.vx = 0.0f;
+        player.vy = 0.0f;
+        player.onGround = false;
+        player.climbing = false;
+        climbVine_ = -1;
+        cameraX = static_cast<float>(ex) * 16.0f;
+        savedCameraX_ = cameraX;
+        return;
+    }
     const uint8_t tx = vineReturnTx_;
     const uint8_t ty = vineReturnBlockTy_;
     enterRoom(target, WarpArrival::DropFromTop, tx, 0);
@@ -2817,7 +2838,9 @@ void World::stepEffects() {
 }
 
 void World::updateCamera() {
-    if (roomDef().subRoom) {
+    // Fixed-camera sub-rooms (bonus / coin rooms are one screen wide); the
+    // 80-column Coin Heaven sub-room scrolls like a normal room.
+    if (roomDef().subRoom && roomDef().width <= 16) {
         cameraX = 0.0f;
         return;
     }
@@ -3025,6 +3048,20 @@ void World::stepPlatforms() {
                     a.y += d;
                     b.moveY = -d;
                     b.y -= d;
+                }
+                break;
+            }
+            case PlatformKind::Right: {
+                // SMB1 RightPlatform ($2a): no speed until the hero stands on
+                // it, then $10 (1 px/tick) right; no wrap, stops at maxX
+                // (SMB1 erases it once past the room).
+                if (!p.triggered && standingOnPlatform(p)) p.triggered = true;
+                if (!p.triggered) break;
+                float nx = p.x + p.speed;
+                if (nx > p.maxX) nx = p.maxX;
+                if (nx > p.x) {
+                    p.moveX = nx - p.x;
+                    p.x = nx;
                 }
                 break;
             }
@@ -3496,7 +3533,14 @@ void World::respawnAfterDeath() {
         phase = Phase::GameOver;
         phaseTimer = 0;
         continueAvailable_ = true;
-        continueLevel_ = LevelId::World11;  // start of the current world
+        continueLevel_ = LevelId::World11;
+        for (int i = 0; i < static_cast<int>(LevelId::Count); ++i) {
+            const LevelId id = static_cast<LevelId>(i);
+            if (levelDef(id).world == def().world) {
+                continueLevel_ = id;
+                break;
+            }
+        }
         musicCue = MusicCue::GameOver;
         return;
     }

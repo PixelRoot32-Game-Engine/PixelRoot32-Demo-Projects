@@ -10,10 +10,10 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
 //                 (default: runjump)
 //   frames        frame count override
-//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14); default 1-1
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21); default 1-1
 //   --room <n>    with --level, start in a room of that level (default 0)
 //   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
@@ -41,6 +41,10 @@
 //             through the underground room (warps, platforms, enemies)
 //   w13       start in World 1-3: run/jump right across the sky islands
 //   w14       start in World 1-4: run/jump right into the castle (stairs, lava)
+//   w21       start in World 2-1: run the start/staircase, stage the pipes,
+//             warp into the underground bonus room and exit to the main
+//             return pipe, then drop into Coin Heaven and fall out at the
+//             cloud exit (covers all three rooms of the level)
 //   underground  start directly in the 1-2 underground room (densest room)
 //   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
 //             gap), crouch-slides under it and stands up after; must pass x=896
@@ -167,6 +171,26 @@ void applyMidRun(const std::string& scenario, int frame,
         scene.debugAddLava(tx, 12, 3, 3);
     }
     if (scenario == "climb" && frame == 260) scene.debugSetPlayerBig(true);
+    if (scenario == "w21") {
+        if (frame == 240) {
+            // Main room before the warp pipe at col 103 (shows the pipes).
+            scene.debugTeleportPlayer(97.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 300) {
+            // Underground bonus room: drop in at col 2 and land on the floor.
+            scene.debugStartInRoom(superpixelroot::rules::LevelId::World21, 2);
+        } else if (frame == 390) {
+            // Place the hero in the drop gap (cols 11..12) on the floor in
+            // front of the exit pipe mouth (col 13).
+            scene.debugTeleportPlayer(11.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 560) {
+            // Coin Heaven: drop in at col 2, jump the col 4 hole, run past
+            // the coins/lift, then run off the col 62 cloud gap to take the
+            // cloud exit.
+            scene.debugStartInRoom(superpixelroot::rules::LevelId::World21, 1);
+        } else if (frame == 800) {
+            scene.debugTeleportPlayer(60.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
 }
 
 void applyScript(const std::string& scenario, int frame, InputState& in) {
@@ -333,6 +357,45 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "fireworks") {
         return;
     }
+    if (scenario == "w21") {
+        if (frame < 300) {
+            // Start room: run right and jump up the col 20..24 staircase,
+            // past the first pipes, then from col 97 over the warp pipe 103.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame % 44) < 12;
+        } else if (frame < 390) {
+            // Underground bonus room: drop in at col 2 and stand on the floor.
+        } else if (frame < 460) {
+            // Run right along the floor into the exit pipe mouth (no
+            // jumping so the hero stays on the ground and warps).
+            in.right = true;
+            in.run = true;
+        } else if (frame < 560) {
+            // Emerged on the main pipe at 115; run/jump right past the pipes
+            // at 122/126/130.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame % 48) < 12;
+        } else if (frame < 640) {
+            // Coin Heaven: drop in at col 2 and land on the cloud floor.
+        } else if (frame < 656) {
+            // Build up run speed toward the col 4 hole.
+            in.right = true;
+            in.run = true;
+        } else if (frame < 800) {
+            // Jump the col 4 hole and run right past the coins and the lift.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame < 668);
+        } else if (frame < 900) {
+            // At 800 the mid-run hook places the hero at col 60; run off the
+            // col 62 gap into the cloud exit (returns to main room page 10).
+            in.right = true;
+            in.run = true;
+        }
+        return;
+    }
     if (scenario == "w12" || scenario == "w13" || scenario == "w14" ||
         scenario == "underground") {
         // Run right and pulse jumps: crosses the start pipe warp into the
@@ -360,6 +423,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "w12") return 1200;
     if (scenario == "w13") return 900;
     if (scenario == "w14") return 900;
+    if (scenario == "w21") return 960;
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
@@ -564,6 +628,7 @@ int main(int argc, char* argv[]) {
 
     if (scenario == "viewer") {
         superPixelrootScene.setViewerMode(true);
+        const bool world21 = (levelArg == "2-1" || levelArg == "21");
         const bool world14 = (levelArg == "1-4" || levelArg == "14" ||
                               levelArg == "4");
         const bool world13 = (levelArg == "1-3" || levelArg == "13" ||
@@ -571,7 +636,8 @@ int main(int argc, char* argv[]) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
                               levelArg == "2");
         superPixelrootScene.setStartLevel(
-            world14 ? superpixelroot::rules::LevelId::World14
+            world21 ? superpixelroot::rules::LevelId::World21
+            : world14 ? superpixelroot::rules::LevelId::World14
             : world13 ? superpixelroot::rules::LevelId::World13
             : world12 ? superpixelroot::rules::LevelId::World12
                       : superpixelroot::rules::LevelId::World11);
@@ -593,6 +659,8 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World13);
     } else if (scenario == "w14") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World14);
+    } else if (scenario == "w21") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World21);
     } else if (scenario == "underground") {
         superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
     } else if (scenario == "slide" || scenario == "crawl") {
@@ -729,10 +797,12 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugSetTimeLeft(99);
     } else if (!levelArg.empty()) {
+        const bool world21 = (levelArg == "2-1" || levelArg == "21");
         const bool world14 = (levelArg == "1-4" || levelArg == "14" || levelArg == "4");
         const bool world13 = (levelArg == "1-3" || levelArg == "13" || levelArg == "3");
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
-        const auto id = world14 ? superpixelroot::rules::LevelId::World14
+        const auto id = world21 ? superpixelroot::rules::LevelId::World21
+                      : world14 ? superpixelroot::rules::LevelId::World14
                       : world13 ? superpixelroot::rules::LevelId::World13
                       : world12 ? superpixelroot::rules::LevelId::World12
                                 : superpixelroot::rules::LevelId::World11;
