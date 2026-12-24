@@ -1,6 +1,6 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2 and 1-3** for the PixelRoot32
+Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3 and 1-4** for the PixelRoot32
 Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
@@ -44,7 +44,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
 
 ```
 .pio\build\native\program.exe --viewer                # starts World 1-1
-.pio\build\native\program.exe --viewer --level 1-3    # or 1-1 / 1-2
+.pio\build\native\program.exe --viewer --level 1-4    # or 1-1 / 1-2 / 1-3
 ```
 
 `--viewer` (alias `--inspect`) freezes the world (no timer, enemy AI or
@@ -57,7 +57,7 @@ without playing. A yellow line at the bottom shows
 |---|---|
 | Left / Right | Pan the camera (hold X to pan fast) |
 | Up / Down | Previous / next room of the level (wraps; 1-room levels ignore it) |
-| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-1), always room 1 |
+| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 1-1), always room 1 |
 
 ## Game flow (single player)
 
@@ -65,13 +65,15 @@ without playing. A yellow line at the bottom shows
   `PRESS START`); no 2-player/Luigi/Select mode.
 - Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
   `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
-  for the next level: 1-1 -> 1-2 -> 1-3 (keeping the hero's power form), and
-  clearing 1-3 (the last implemented level) returns to the title.
+  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 (keeping the hero's power form),
+  and clearing 1-4 after the retainer message (the last implemented level)
+  returns to the title.
 - Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
   On the title, Start begins a new game and A+Start (Z+Enter) continues from
   the start of the saved world; both reset score, coins and lives to 3.
 - SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96, 1-3 page 4 col 65 (the
-  island under the `CHECK POINT` label). Once the camera reaches
+  island under the `CHECK POINT` label); 1-4 has none (SMB1 halfway page 0).
+  Once the camera reaches
   that page, a lost life respawns at the left edge of the checkpoint page
   (same room, small hero); before it, the room restarts at its start. Dying in
   a 1-2 room keeps that room (underground/end) instead of replaying the intro.
@@ -349,11 +351,13 @@ without playing. A yellow line at the bottom shows
   the `pause` bench scenario runs right, holds inputs through a pause
   (frames 10..49) and resumes at frame 50.
 - World 1-3 uses the Horizontal lift kind, red Koopas, red Paratroopas and its
-  own 300 s timer; Flimsy/Balance platforms, trampolines, castle hazards/boss
-  room, underwater rooms, cannons, vine blocks and `VineTop` warps still have no
-  authored level data (the Coin Heaven sub-rooms and
-  their `VineTop` warps exist in both levels, but no authored block triggers
-  them); they are covered by host tests
+  own 300 s timer; World 1-4 authors the castle room (lava pools, 7 slow fire
+  bars, 6 hidden coin blocks, a 2-tile horizontal lift, the standalone
+  Bowser's Flame stream, the screen-gated fake Bowser, bridge/axe collapse and
+  the retainer message). Flimsy/Balance platforms, trampolines, underwater
+  rooms, cannons, vine blocks and `VineTop` warps still have no authored level
+  data (the Coin Heaven sub-rooms and their `VineTop` warps exist in both
+  levels, but no authored block triggers them); they are covered by host tests
   (`test_athletic_platform_kinds`,
   `test_paratroopas_hop_hover_and_lose_wings`,
   `test_trampoline_bounce_and_high_bounce`,
@@ -409,6 +413,7 @@ pio run -e native
 .pio\build\native\program.exe              # World 1-1
 .pio\build\native\program.exe --level 1-2  # start World 1-2 directly
 .pio\build\native\program.exe --level 1-3  # start World 1-3 directly
+.pio\build\native\program.exe --level 1-4  # start World 1-4 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -419,16 +424,18 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (95 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (100 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, World 1-3
-layout/objects/enemy table/platforms/checkpoint/flagpole/title, moving
+layout/objects/enemy table/platforms/checkpoint/flagpole/title, World 1-4
+layout/blocks/hidden coin blocks/lava/fire bars/lift/flame stream/boss gate/
+axe-message-to-title, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
 platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
@@ -641,8 +648,10 @@ keeping score, coins, lives and power form:
   are clipped behind the pipe art; the warp-zone pipes and other decorative
   pipes stay `background`-only.
 - Clearing 1-2 advances to World 1-3 behind the `WORLD 1-3` card (hero form kept);
-  clearing 1-3 returns to the title. Death restarts the current level from its
-  start room / checkpoint. HUD shows `WORLD 1-2` or `WORLD 1-3`.
+  clearing 1-3 advances to World 1-4 behind the `WORLD 1-4` card (hero form
+  kept); clearing 1-4 returns to the title. Death restarts the current level
+  from its start room / checkpoint. HUD shows `WORLD 1-2`, `WORLD 1-3` or
+  `WORLD 1-4`.
 
 ## World 1-3 (164x15 athletic sky level, MarioWiki NES map + SMB1 L_GroundArea7)
 
@@ -679,6 +688,52 @@ keeping score, coins, lives and power form:
   centre col 159), `castleY=8`. Time limit 300 s (`LevelDef::timeLimit`).
   Music: Overworld theme, Athletic sky backdrop.
 
+## World 1-4 (160x15 castle level, MarioWiki NES map + SMB1 L_CastleArea1 / E_CastleArea1)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 1-4.png` (MarioWiki NES
+  map, 2560x240 = 160x15 tiles) decoded by `_ref/tools/gen_tilemap_1_4.py` into
+  the `level_1_4` ToolSuite scene (one 160x15 room) and `level_data.h`
+  namespace `level_1_4`; HUD glyphs, fire-bar flames, hidden-block dashes, the
+  lift, bridge, axe/chain, Bowser, Toad and lava are stripped from the tilemap
+  (the scene draws them). Flat style reuses the shared tileset by content with
+  no new tiles: gray castle bricks -> `brick_tile()`, brown EmptyBlocks ->
+  `hard_block_tile()`, `?` -> `question_tile()`.
+- Layout: ceiling row 2 full width; start stairs rows 7..9 (cols 0..2, 0..3,
+  0..4); floors rows 10..12 cols 0..12, 15..25, pillar 29..31, raised corridor
+  35..103, pillars 116..119, 123..127 and 141..143; base rows 13..14 cols 0..12,
+  15..25, 29..31, 35..127 and 141..159; hanging columns at cols 80 and 88 (brick
+  rows 3..4, hard block row 4). Spawn col 2 on the start stairs. No flagpole
+  (`flagRoom=-1`), no checkpoint (`checkpointX=-1`; SMB1 halfway page is 0).
+- Blocks: one power-up `?` at (30,6) (`BlockKind::QuestionPower`); 11 SMB1
+  EmptyBlocks are permanent hard terrain at (23,6), (30,10), (37,6), (49,6),
+  (60,6), (67,6), (76,9), (80,4), (84,9), (88,4), (92,9); six hidden coin blocks
+  at (106,9), (107,5), (109,9), (110,5), (112,9), (113,5)
+  (`BlockKind::HiddenCoin`: invisible and solid from the start, first bump gives
+  one coin / 200 points / `Sfx::Coin` and turns into a used block).
+- Hazards: four lava pools (room 0): (13,12,2x3), (26,13,3x2), (32,13,3x2),
+  (128,13,13x2) (top row kills like a pit); seven short (6 balls) slow fire
+  bars: ccw at (30,10), (49,6), (60,6), (67,6), (76,9), (84,9) and cw at
+  (88,4) -- the hard-mode-only bars at (23,6), (37,6), (80,4), (92,9) and
+  Podoboos at (27,11), (33,11) are not loaded (same convention as 1-3).
+- Standalone Bowser's Flame stream (SMB1 `E_CastleArea1` enemy object `$15` at
+  col 104): once the screen right edge + 48 px reaches col 104 (camera ~col 86)
+  and until Bowser is on screen, flames spawn 32 px past the right edge at one
+  of `FlameYPosData` {144,128,112,144} (deterministic cycle) with no vertical
+  drift, paced by `FlameTimerData` {0xbf,0x40,0xbf,0xbf,0xbf,0x40,0x40,0xbf} +
+  0x20 ticks (Hard Mode -0x10). The stream stops when Bowser wakes.
+- Moving lift: one 2-tile horizontal lift above the bridge (col 138, row 6,
+  window `[135..138]`, starts left at 0.5 px/tick, SMB1 `InitHoriPlatform $28`).
+- Boss room: single room 0, `world=1` (fake Bowser, Little Goomba), Bowser at
+  col 135 feet row 10 on the 13-tile bridge cols 128..140 row 10 over the lava,
+  axe at (141,8) on the pillar (cols 141..143 rows 9..12), chain decorative.
+  Bowser sleeps (no patrol, jump, breath or contact) until the screen right edge
+  + 48 px reaches his column (camera ~col 117), then behaves as the existing
+  boss. Touching the axe collapses the bridge one tile every 4 ticks from the
+  right end, drops Bowser into the lava, then the retainer message (`THANK YOU
+  MARIO!`, `BUT OUR PRINCESS IS IN`, `ANOTHER CASTLE!`, 48 ticks each) returns
+  to the title resetting lives/score/coins (the session Hard Mode unlock /
+  world select state is kept). Castle theme/BGM, 300-second time limit.
+
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
 `src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
@@ -701,7 +756,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, underwater, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -811,7 +866,7 @@ Sizes and proportions follow the NES reference sheets:
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
 (`src/assets/SpritePalette.h`); tilemap background colours use the 4bpp tilemap
-palette exported with each scene (shared by the 1-1, 1-2 and 1-3 art), installed
+palette exported with each scene (shared by the 1-1, 1-2, 1-3 and 1-4 art), installed
 once by each level's `init()`.
 
 ## Verification and known limitations
@@ -865,6 +920,31 @@ Verified:
   hero carried left on a horizontal lift; `w13_end.png`: flagpole, base block
   and end castle; `w13_shaft.png`: hero standing on the lower island under a
   shaft, proving the supports are non-solid).
+- World 1-4: `_ref/NES - Super Mario Bros - Stages - World 1-4.png` decoded by
+  `_ref/tools/gen_tilemap_1_4.py` into the 160x15 `level_1_4` scene (no new
+  tiles appended; `tileset.png` unchanged) and by `gen_level_data.py` into
+  `level_1_4` (1 power-up `?` at (30,6), 6 hidden coin blocks at (106,9),
+  (107,5), (109,9), (110,5), (112,9), (113,5) as `kBlockHiddenCoin=8`, 4 lava
+  pools, 7 slow short fire bars, 1 two-tile horizontal lift, 13-tile bridge,
+  fake Bowser world 1, 300 s limit, no flagpole/checkpoint/enemies/coins; plus
+  `flameSpawnX=104` for the standalone Bowser's Flame stream and a screen gate
+  on the authored boss room). `pio test -e host_test`: 100/100 PASS
+  (`test_world13_checkpoint_flagpole_and_world14_card`,
+  `test_world14_layout_blocks_and_hazards`, `test_world14_hidden_coin_blocks`,
+  `test_world14_lift_moves_wraps_and_carries`,
+  `test_world14_axe_message_returns_to_title`,
+  `test_world14_flame_stream_and_boss_gate`, plus World 14 in
+  `test_level_spawns_are_clear`); `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM 62,324 B
+  = 19.0 %, Flash 601,665 B / 602,041 B = 45.9/45.9 %); all 31 bench scenarios
+  (30 existing + `w14`) ran with zero frames over 16.7 ms and the 30 existing
+  final states are identical to the baseline; `w14` ends at level=3 room=0
+  px=452.00 py=280.25 (falls into a lava pit, soak). Bench captures inspected
+  (`%TEMP%\opencode\w14_shots\start.png`: start stairs, lava, 300 HUD;
+  `pit.png`: first lava pool, `?` block and fire bar on the pillar;
+  `hang.png`: hanging columns and corridor fire bars; `hidden.png`: gap before
+  the invisible hidden blocks; `bridge.png`: bridge over lava, fake Bowser,
+  lift and axe pillar; `viewer14.png`: `VIEW 1-4 R1/1 COL 1/160`).
 - `pio run -e native` builds; the native window runs (`--level 1-2` / `--level
   1-3` starts World 1-2 / 1-3) and screen captures show the HUD, tilemap, hero
   and sprites rendering with the expected palette.
@@ -1144,6 +1224,14 @@ Known limitations / not verified:
   horizontal lifts use the port's constant-speed wrap model (the SMB1
   `XMovingPlatform` 52.5 px left/right sweep approximated by a 3-tile window),
   and the hard-mode-only `$17` frenzy entries are not loaded.
+- World 1-4 is covered by host tests/bench captures, not a human playthrough:
+  the scripted `w14` bench run dies in a lava pit (soak); the bridge/axe
+  collapse, retainer message to title, hidden coin blocks, lift and flame
+  stream/boss gate are covered by host tests plus the start-area/boss-room
+  teleport captures; the Bowser's Flame stream uses a deterministic
+  `FlameYPosData` cycle in place of SMB1's LFSR and the hard-mode-only fire
+  bars at (23,6), (37,6), (80,4), (92,9) and Podoboos at (27,11), (33,11) are
+  not loaded (same `$17` convention as 1-3).
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
   overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
   bonus-room bodies/draw and the exit pipe back were verified from a direct
@@ -1152,11 +1240,14 @@ Known limitations / not verified:
   captured from a direct room start and the start pipe A -> underground path
   runs in the `w12` bench scenario), game over/restart; a full human
   playthrough is still recommended.
-- General SMB1 fidelity batch (T1–T19): World 1-3 now authors the athletic
-  lift and red Koopa/Paratroopa systems; Flimsy/Balance platforms,
-  trampolines, castle hazards/boss room, underwater rooms, cannons, vine
-  blocks and Coin Heaven warps still have no authored level data; they are
-  covered by the host tests plus the dedicated bench scenarios/captures above. Hurry-up is a 1.5x tempo factor on the area music
+- General SMB1 fidelity batch (T1-T19): World 1-3 authors the athletic
+  lift and red Koopa/Paratroopa systems; World 1-4 authors the castle hazards
+  and boss room (lava pools, fire bars, hidden coin blocks, bridge/axe,
+  retainer message); Flimsy/Balance platforms, trampolines, underwater rooms,
+  cannons, vine blocks and Coin Heaven warps still have no authored level data
+  (covered by the host tests plus the dedicated bench scenarios/captures
+  above). Podoboos are tested but not placed in 1-4 (hard-mode-only entries
+  skipped). Hurry-up is a 1.5x tempo factor on the area music
   (SMB1 uses a separate short loop), pause is rules-level only in
   `Phase::Playing` with no overlay or saved state, audio (including the
   new tracks, hurry-up tempo and pause SFX) was not auditioned by ear, and
