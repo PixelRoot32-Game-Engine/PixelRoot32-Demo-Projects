@@ -1,6 +1,6 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1 and 2-2** for the PixelRoot32
+Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1, 2-2 and 2-3** for the PixelRoot32
 Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
@@ -22,7 +22,14 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   `level_2_2` is a 192x30 scene holding three Rooms (16x15 pipe intro,
   192x15 underwater water area from SMB1 `L_WaterArea2`, 32x15 ending room
   from area `$25` page 11) from SMB1 `L_GroundArea10`/`L_WaterArea2`/`$25`,
-  appending five flat water/coral/pipe tiles after 2-1.
+  appending three flat water/coral tiles after 2-1 and reusing the shared
+  horizontal pipe mouth art;
+  `level_2_3` is a 237x15 one-room athletic sky scene from SMB1
+  `L_GroundArea8`/`E_GroundArea8` (clouds, start/end ground, three tree
+  ledges, thirteen bridges, hard-block pillars/stairs, one power-up `?`
+  block, 35 coins, flagpole and castles), appending two flat bridge rail/deck
+  tiles after 2-2 (tileset 82 cells; the owner's ToolSuite tile edits are
+  encoded in the generator and preserved).
   `level_1_1`, `level_1_2`, `level_2_1` and `level_2_2` also carry a `foreground` layer
   holding only the interactive pipes (pipes the hero enters or where a Piranha
   Plant emerges); the scene draws it after the actors so the hero and Piranha
@@ -52,7 +59,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
 
 ```
 .pio\build\native\program.exe --viewer                # starts World 1-1
-.pio\build\native\program.exe --viewer --level 2-2    # or 1-1 / 1-2 / 1-3 / 1-4 / 2-1
+.pio\build\native\program.exe --viewer --level 2-3    # or 1-1 / 1-2 / 1-3 / 1-4 / 2-1 / 2-2
 ```
 
 `--viewer` (alias `--inspect`) freezes the world (no timer, enemy AI or
@@ -65,7 +72,7 @@ without playing. A yellow line at the bottom shows
 |---|---|
 | Left / Right | Pan the camera (hold X to pan fast) |
 | Up / Down | Previous / next room of the level (wraps; 1-room levels ignore it) |
-| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 1-1), always room 1 |
+| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 1-1), always room 1 |
 
 ## Game flow (single player)
 
@@ -73,14 +80,14 @@ without playing. A yellow line at the bottom shows
   `PRESS START`); no 2-player/Luigi/Select mode.
 - Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
   `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
-  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 (keeping the hero's power
-  form), and clearing 2-2 (the last implemented level) returns to the title.
+  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 (keeping the hero's
+  power form), and clearing 2-3 (the last implemented level) returns to the title.
 - Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
   On the title, Start begins a new game and A+Start (Z+Enter) continues from
   the start of the saved world; both reset score, coins and lives to 3.
 - SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96, 1-3 page 4 col 65 (the
   island under the `CHECK POINT` label), 2-1 page 6 col 96, 2-2 page 5
-  col 80; 1-4 has none (SMB1
+  col 80, 2-3 page 7 col 112 (second tree ledge); 1-4 has none (SMB1
   halfway page 0).
   Once the camera reaches
   that page, a lost life respawns at the left edge of the checkpoint page
@@ -444,6 +451,7 @@ pio run -e native
 .pio\build\native\program.exe --level 1-4  # start World 1-4 directly
 .pio\build\native\program.exe --level 2-1  # start World 2-1 directly
 .pio\build\native\program.exe --level 2-2  # start World 2-2 directly
+.pio\build\native\program.exe --level 2-3  # start World 2-3 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -821,7 +829,8 @@ keeping score, coins, lives and power form:
   col 15 rows 2..12.
 - Flow: clearing 1-4 after the retainer message advances to World 2-1 behind
   the `WORLD 2-1` card keeping the hero's power form; clearing 2-1 advances to
-  World 2-2 behind the `WORLD 2-2` card (2-2 is the last implemented level and
+  World 2-2 behind the `WORLD 2-2` card; clearing 2-2 advances to World 2-3
+  behind the `WORLD 2-3` card; clearing 2-3 (the last implemented level)
   returns to the title resetting lives/score/coins, session Hard Mode / world
   selection kept). Selecting world 2 on the title starts at 2-1;
   Game Over in 2-1 saves 2-1 as the continue target. Scenes with SMB1's
@@ -835,12 +844,13 @@ keeping score, coins, lives and power form:
   `_ref/tools/gen_tilemap_2_2.py` into the `level_2_2` scene (192x30: room 0
   start at (0,15) 16x15, room 1 water at (0,0) 192x15, room 2 ending at
   (16,15) 32x15) and by `gen_level_data.py` into `level_data::level_2_2`. The
-  shared tileset gains only five flat tiles appended after 2-1: `water_wave`
-  (non-solid white wave crest on the water surface row 2), `water_block`
-  (solid green rock), `coral` (solid red coral), `water_pipe_top` and
-  `water_pipe_bottom` (horizontal ribbed exit-pipe mouth, 2 tiles tall); the
-  old wide castle doorway tiles and old vertical pipe art were retired from
-  the shared tileset (82 cells), and the 1-1..2-1 exports stay byte-identical.
+  shared tileset gains only three flat tiles appended after 2-1:
+  `water_wave` (non-solid white wave crest on the water surface row 2),
+  `water_block` (solid green rock) and `coral` (solid red coral); the exit
+  water pipe reuses the shared horizontal mouth art (indices 50/55, owner
+  feedback), and the old wide castle doorway tiles and old vertical pipe art
+  were retired from the shared tileset (82 cells). The owner's ToolSuite
+  visual edits to 1-1/1-2/2-2 are encoded in the generators and preserved.
 - Start intro (room 0, Overworld): same pipe-intro layout as 1-2 (decorative
   castle cols 0..4, side pipe cols 10..13 rows 9..12, `autoIntro` walks the
   hero right into the pipe mouth local col 10 rows 11..12) -> room 1
@@ -860,8 +870,8 @@ keeping score, coins, lives and power form:
   rows8..12, x72 rows10..12, x129 rows9..12, x130 rows11..12, x131 rows2..4,
   x140 rows11..12, x141 rows9..12, x156 rows5..12, x164 rows5..12, x186
   rows11..12 and x187 rows10..12. 28 coins across the 11 SMB1 row_coins
-  objects; horizontal exit water pipe (ribbed mouth facing left, 1 tile wide
-  x 2 tall) at local col 189 rows 7..8 (`RightIntoMouth`) ->
+  objects; horizontal exit water pipe (shared horizontal mouth facing left,
+  1 tile wide x 2 tall) at local col 189 rows 7..8 (`RightIntoMouth`) ->
   room 2 `EmergeStanding` on the pipe (toX 4, feet row 11). Checkpoint page 5
   (`checkpointX = 80`).
 - Enemies/currents: 6 Bloopers at local (22,13), (46,11), (55,12), (83,10),
@@ -883,6 +893,66 @@ keeping score, coins, lives and power form:
   (run reset, session Hard Mode unlock / world selection kept). The viewer
   foreground layer holds the start intro pipe, the water pipe and the end-room
   pipe cells.
+
+## World 2-3 (237x15 athletic sky level, MarioWiki NES map + SMB1 L_GroundArea8)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 2-3.png` (237x15,
+  one room) and SMB1 `L_GroundArea8` / `E_GroundArea8` (area `$27`, header
+  `$90 $11`: TerrainControl 1, BackgroundScenery 1 clouds, 300-second timer)
+  decoded by `_ref/tools/gen_tilemap_2_3.py` into scene `level_2_3` and by
+  `gen_level_data.py` into `level_data::level_2_3`. The shared tileset reuses
+  cloud, ground, hard-block, `?`, coin, 1-3 tree-ledge top/shaft, flagpole
+  and castle art, and appends only two flat tiles after 2-2: `bridge_rail`
+  (non-solid green posts/rail, SMB1 `$0b`) and `bridge_deck` (solid maroon
+  deck with crimson strips/planks, SMB1 `$63`). Scene `level_2_3` has no
+  foreground layer; scene width support in the adapter is now 237 (was 213).
+- Terrain/objects: start ground cols 0..6 and end ground cols 207..236 (rows
+  13..14), open sky cols 7..206 between the col 6 and col 206 `alter`s; SMB1
+  cloud scenery painted as flat two-row clouds (page mod 3) underneath. Three
+  tree ledges (x8 len 8, x112 len 8, x192 len 13): solid green top row 13,
+  non-solid brown shaft row 14 under the middle columns. Thirteen bridges
+  (non-solid rail row above the solid deck row one tile below): `bridge_high`
+  x100 len 5 (rail row 8/deck 9); `bridge_mid` x15 len16, x32 len15, x48
+  len16, x69 len10, x85 len10, x122 len3, x128 len15, x160 len8, x171 len2,
+  x175 len2, x179 len2, x184 len9 (rail 9/deck 10); `bridge_low` x147 len8
+  (rail 11/deck 12). Hard-block pillars/steps: cols x13/x14 rows 10..12,
+  x31, x47, x63, x68, x79, x84, x95, x127, x143, x159, x168, x183 rows
+  10..14, x99/x105 rows 9..14, x146/x155 rows 12..14, x193/x194 rows
+  10..11, x195 row 11, row 193..196 row 12; 9-step staircase x208..216
+  (heights 1..9). Start short castle x0 (cols 0..4 rows 8..12), end tall
+  castle x230 (cols 230..234 rows 2..12), both decorative non-solid;
+  flagpole x225 (ball row 2, flag row 3, pole rows 4..11, solid hard-block
+  base at row 12). Spawn col 2 feet row 13; checkpoint page 7 col 112 =
+  left edge of the second tree ledge (`checkpointX = 112`).
+- Objects/enemies: one power-up `?` block at (102,5); 35 open coins from 13
+  SMB1 `row_coins` objects: row 5 cols 36..39, row 6 col 56, row 5 col 57,
+  row 6 col 58, row 5 col 59, row 5 col 72, row 4 cols 73..74, row 5 col 75,
+  row 5 cols 97..99, row 5 cols 108..110, row 5 cols 133..138, row 8 cols
+  149..152, row 6 cols 173..178. `E_GroundArea8` contains only Hard-Mode-only
+  `$4x` entries, so normal 2-3 has **zero placed enemies** (same convention as
+  earlier levels; hard-mode-only entries are not modeled).
+- Airborne Cheep-cheep frenzy (MarioWiki: endlessly spawned red Cheep-cheeps
+  until the stone steps; SMB1 `$14` FlyCheepCheepFrenzy at cols 26/137,
+  `$18` Stop_Frenzy at col 197): in room 0 while `cameraX` is in
+  `[26*16, 197*16)`, spawn airborne `CheepRed` enemies from below the screen
+  (`Y=$F8`, vy `-5`, gravity `0x0D/256`, max fall 5, X speed 1 px/tick, no
+  tile collision), first spawn immediately when the camera reaches col 26,
+  then cycling SMB1 `FlyCCTimerData` `{0x10,0x60,0x20,0x48}` and the 16
+  `FlyCCXPositionData` offsets `{0x80,0x30,0x40,0x80,0x30,0x50,0x50,0x70,
+  0x20,0x40,0x80,0xA0,0x70,0x40,0x90,0x68}` deterministically (alternating
+  side, player-relative), capped at 3 active (4 in Hard Mode), slot reuse from
+  Dead; past col 197 no new Cheeps spawn, and level/room re-entry resets the
+  spawner. Cheeps despawn after falling below y > 260.
+- Flow: clearing 2-3 (flagpole col 225) returns to the title on Start (run
+  reset, session Hard Mode / world selection kept). The native/tool `--level`
+  flag accepts `2-3`/`23`; viewer Enter cycles through 2-3 back to 1-1.
+- Owner tile edits: visual edits made in the ToolSuite editor are encoded in
+  `gen_tilemap.py` and `gen_tilemap_2_2.py` (1-1 (63,27)=54; 1-2 (111,41)=37
+  (111,42)=54; 2-2 (189,7)=50 (189,8)=55 (12,26)=37 (12,27)=37 on background
+  and foreground, with per-cell solidity preserved where tile 37 is a repainted
+  solid pipe cell); the 2-2 exit pipe now reuses the shared horizontal mouth
+  art (indices 50/55), the custom ribbed water-pipe tiles are retired, and
+  re-exported scenes 1-1..2-2 match the owner's `.pr32scene.bin` scenes.
 
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
@@ -906,7 +976,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`, `level_2_1_meta.json`, `level_2_2_meta.json`, `level_2_3_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}`, `superpixelroot_level_2_1.{h,cpp}`, `superpixelroot_level_2_2.{h,cpp}`, `superpixelroot_level_2_3.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, underwater, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -1177,6 +1247,30 @@ Verified:
   with unchanged ESP32 size, bench `w22` over_16_7ms=0 final
   px=450.00 py=193.00 score=8300. Verification is bench captures + host tests
   only; no human playthrough of 2-2 yet.
+- World 2-3: `_ref/tools/gen_tilemap_2_3.py` decodes SMB1 `L_GroundArea8`
+  into the 237x15 one-room scene (clouds, ground alters, 3 tree ledges, 13
+  bridges, pillars/staircase, ?/coins/flagpole/castle; appended tiles 80/81
+  bridge_rail/bridge_deck, tileset 82 cells) and `gen_level_data.py` emits
+  `level_data::level_2_3` (1 block, 0 enemies, 35 coins). The owner's
+  ToolSuite visual edits and the 2-2 exit-pipe horizontal-mouth reuse are now
+  encoded in the generators; re-exported scenes 1-1..2-2 match the owner's
+  `.pr32scene.bin` scenes exactly (verified programmatically over data,
+  solidCells, solidTiles and rooms). `pio test -e host_test`: 116/116 PASS
+  (3 new World 2-3 tests, updated 2-2 test to expect the WORLD 2-3 card, and
+  World 23 in spawn guard). `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM
+  64,236 B = 19.6 %, Flash 689,009 B / 689,369 B = 52.6/52.6 %); bench `w23`
+  covers the start/castle/tree ledge, first bridges, high bridge + power-up
+  `?` block, airborne red Cheep-cheep frenzy around bridge 128..142, end tree
+  ledge/stop steps and staircase/flagpole, ending level=6 room=0 px=3714.80
+  py=193.00 h=15 score=11000 coins=0 with zero frames over 16.7 ms
+  (`over_16_7ms=0`, World size 12,088 B, SceneTotal 24,136 B). Bench captures
+  inspected (`%TEMP%\opencode\w23_sheet.png`: frames 60 start/castle,
+  170 first bridge, 250 mid bridge, 320 high bridge + ? block + coins, 400/500
+  airborne red Cheep-cheeps over bridge/coins, 590 end tree ledge/steps, 700
+  end ground/staircase + flagpole/castle, 860/980 flagpole slide/walk + score
+  popups). Verification is bench captures + host tests only; no human
+  playthrough of 2-3 yet.
 - Player animation adoption (iso tilemap demo pattern): `assets/PlayerSprites.{h,cpp}`
   wraps the Mario banks into `PlayerFrame{ sprite, flipX, footY }` tables and
   `drawPlayer` resolves poses instead of the old duplicated small/big
