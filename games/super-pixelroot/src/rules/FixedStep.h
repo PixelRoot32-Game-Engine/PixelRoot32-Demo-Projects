@@ -29,6 +29,17 @@ public:
      */
     int advance(uint32_t deltaMillis);
 
+    /**
+     * @brief Adds a high-resolution frame delta and reports ticks to run,
+     *        rounding to the nearest tick with a signed sub-tick remainder.
+     *
+     * Used by the native simulator's wall-clock loop: a frame arriving within
+     * half a tick of the 60 Hz period (e.g. 16.5-17.0 ms vsync intervals)
+     * always runs exactly one tick instead of occasionally flipping between 0
+     * and 2 ticks. Deterministic callers keep advance().
+     */
+    int advanceRoundedMicros(uint64_t deltaMicros);
+
     /// Clears the accumulator so a new run starts on a clean clock.
     void reset();
 
@@ -37,6 +48,7 @@ public:
 
 private:
     uint64_t accumulatorMicros = 0;
+    int64_t roundedErrorMicros = 0;
 };
 
 }  // namespace superpixelroot::rules

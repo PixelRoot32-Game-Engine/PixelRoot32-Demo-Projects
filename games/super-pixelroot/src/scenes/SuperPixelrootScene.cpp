@@ -3,8 +3,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#ifdef SUPER_PIXELROOT_PROFILE
+#if defined(SUPER_PIXELROOT_PROFILE) || defined(PIXELROOT32_DEBUG_MODE)
 #include <chrono>
+#endif
+#if defined(PIXELROOT32_DEBUG_MODE) && !defined(PLATFORM_BENCH)
+#include <core/Log.h>
 #endif
 
 #include <core/Engine.h>
@@ -760,13 +763,93 @@ void SuperPixelrootScene::syncPlatformActors() {
 // ---------------------------------------------------------------------------
 
 void SuperPixelrootScene::update(unsigned long deltaTime) {
+#if defined(PLATFORM_NATIVE) && !defined(PLATFORM_BENCH)
+    // Native simulator: drive the 60 Hz rules clock from a high-resolution
+    // wall clock instead of the engine's integer-millisecond delta, and round
+    // to the nearest tick. A 60 Hz frame pacer delivers frames within +-2 ms
+    // of 16.67 ms; integer ms + floor accumulation flips such frames between
+    // 0 and 2 ticks (visible accelerate/brake judder). The rounded microsecond
+    // accumulator keeps 1 tick per frame while still catching up on real
+    // dropped frames.
+    using FrameClock = std::chrono::steady_clock;
+    static FrameClock::time_point lastFrameStart = FrameClock::now();
+    static bool haveLastFrame = false;
+    const FrameClock::time_point frameStart = FrameClock::now();
+    uint64_t elapsedMicros = 0;
+    const bool firstFrame = !haveLastFrame;
+    if (!firstFrame) {
+        elapsedMicros = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                frameStart - lastFrameStart).count());
+    }
+    haveLastFrame = true;
+    lastFrameStart = frameStart;
+#endif
     sfxScheduler.update(deltaTime);
+#if defined(PLATFORM_NATIVE) && !defined(PLATFORM_BENCH)
+    const int ticks = fixedStep.advanceRoundedMicros(elapsedMicros);
+#else
     const int ticks = fixedStep.advance(static_cast<uint32_t>(deltaTime));
+#endif
     for (int i = 0; i < ticks; ++i) {
         runOneTick();
     }
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.ticks += ticks;
+#endif
+#if defined(PLATFORM_NATIVE) && !defined(PLATFORM_BENCH) && defined(PIXELROOT32_DEBUG_MODE)
+    // Native FPS / pacing log (pixelroot32::core::logging): once per second
+    // prints the real frame rate, interval spread, update cost and how many
+    // 60 Hz rules ticks each frame actually ran (ticks[0..5]). A healthy
+    // 60 Hz loop shows ~60 fps, every frame in ticks[1] and no long frames.
+    static FrameClock::time_point windowStart = FrameClock::now();
+    static uint32_t frames = 0;
+    static double sumIntervalMs = 0.0;
+    static double minIntervalMs = 1e9;
+    static double maxIntervalMs = 0.0;
+    static double sumUpdateMs = 0.0;
+    static double maxUpdateMs = 0.0;
+    static uint32_t longFrames = 0;
+    static uint32_t tickHist[6] = {0, 0, 0, 0, 0, 0};
+    const FrameClock::time_point frameEnd = FrameClock::now();
+    const double updateMs = std::chrono::duration<double, std::milli>(
+                                frameEnd - frameStart).count();
+    const double intervalMs = static_cast<double>(elapsedMicros) / 1000.0;
+    if (!firstFrame) {
+        ++frames;
+        sumIntervalMs += intervalMs;
+        if (intervalMs < minIntervalMs) minIntervalMs = intervalMs;
+        if (intervalMs > maxIntervalMs) maxIntervalMs = intervalMs;
+        sumUpdateMs += updateMs;
+        if (updateMs > maxUpdateMs) maxUpdateMs = updateMs;
+        if (intervalMs > 20.0) ++longFrames;
+        const int ti = ticks < 0 ? 0 : (ticks > 5 ? 5 : ticks);
+        ++tickHist[ti];
+    }
+    const double windowMs = std::chrono::duration<double, std::milli>(
+                                frameEnd - windowStart).count();
+    if (windowMs >= 1000.0 && frames > 0) {
+        const double fps = static_cast<double>(frames) * 1000.0 / windowMs;
+        pixelroot32::core::logging::log(
+            pixelroot32::core::logging::LogLevel::Profiling,
+            "[FPS] fps=%.1f frames=%u interval_ms avg=%.2f min=%.2f max=%.2f "
+            "long>20ms=%u update_ms avg=%.3f max=%.3f delta=%lums "
+            "ticks[0..5]=%u/%u/%u/%u/%u/%u",
+            fps, frames, sumIntervalMs / static_cast<double>(frames),
+            minIntervalMs, maxIntervalMs, longFrames,
+            sumUpdateMs / static_cast<double>(frames), maxUpdateMs, deltaTime,
+            tickHist[0], tickHist[1], tickHist[2], tickHist[3], tickHist[4],
+            tickHist[5]);
+        windowStart = frameEnd;
+        frames = 0;
+        sumIntervalMs = 0.0;
+        minIntervalMs = 1e9;
+        maxIntervalMs = 0.0;
+        sumUpdateMs = 0.0;
+        maxUpdateMs = 0.0;
+        longFrames = 0;
+        for (int i = 0; i < 6; ++i) tickHist[i] = 0;
+    }
 #endif
 }
 

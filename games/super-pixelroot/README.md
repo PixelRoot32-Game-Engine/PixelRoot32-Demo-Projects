@@ -370,7 +370,7 @@ pio run -e bench
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (86 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (89 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -427,7 +427,30 @@ death cue, costs a life and reloads the timer to 400; Start pauses on an
 edge and plays Sfx::Pause, held Start does not toggle again, holding
 right+run+jump for 30 ticks while paused freezes time, hero and enemy,
 releasing/repressing Start resumes with the resume tick frozen too, and Start
-on the title still starts the game)) and `test_smoke` (fixed-step and level data).
+on the title still starts the game)) and `test_smoke` (fixed-step, rounded
+native step and level data).
+
+### Native frame pacing
+
+The native simulator does not use the stock `Engine::run()` loop. On Windows
+SDL's default Direct3D 9 renderer with `SDL_RENDERER_PRESENTVSYNC` alternated
+~2 ms and ~33 ms presents under DWM; with the engine's integer-millisecond
+delta the 60 Hz fixed step then ran 0/2 rules ticks per frame, visible as
+acceleration/braking. `src/platforms/native.h` now prefers Direct3D 11,
+disables SDL vsync (`SDL_HINT_RENDER_VSYNC=0`) and paces
+`NativeEngine::runPaced()` on a steady 60 Hz high-resolution clock (DWM still
+composites the window tear-free). The scene drives its 60 Hz rules clock from
+a rounded microsecond accumulator (`FixedStep::advanceRoundedMicros`) so
++-1 ms OS jitter still yields exactly one tick per frame.
+
+Native builds define `PIXELROOT32_DEBUG_MODE`; the scene then logs one `[FPS]`
+line per second through `pixelroot32::core::logging` (real fps, frame spread,
+long frames, update cost and the 0..5 tick histogram). Focused 1-1 playthrough
+(Right+X+Jump): 60.0 fps each second, 15-19 ms intervals, `long>20ms=0`, all
+frames in `ticks[1]`; before the change it was 53-58 fps with 16-24 long
+frames per second and ticks split roughly 16/14/23 across 0/1/2. The `bench`
+env undefines the debug flag (`-UPIXELROOT32_DEBUG_MODE`) and its deterministic
+fixed-frame results are unchanged.
 
 ## Performance (ESP32-oriented)
 
@@ -469,9 +492,10 @@ right edge + 48 px, pairs at the screen edge) `walk` now meets the first Goomba
 at 296.89/268.24 (death slide) and `bonus` exits to the overworld with score
 2000 and 10 coins (the `?` coin at col 170 is reached). `star` and `fireworks`
 are the 1-1 fidelity scenarios (see Verification). The `--realtime --window` mode
-reproduces the native Engine::run pacing; the game work itself stays under
-0.5 ms, so the remaining vsync jitter there comes from the OS window
-compositor, not the game loop.
+mimics the stock `Engine::run` vsync loop for comparison; the game work itself
+stays under 0.5 ms, so the vsync spikes it reports come from the OS window
+compositor, not the game loop (the native simulator now uses its own 60 Hz
+paced loop; see Native frame pacing).
 
 Not addressed (needs the ESP32 board/driver): the full-frame SPI present is
 the ESP32 FPS ceiling (`PIXELROOT32_ENABLE_DIRTY_REGIONS` /
@@ -691,7 +715,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 86/86 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 89/89 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -828,6 +852,16 @@ Verified:
   flat overworld/castle/underwater/Coin Heaven palettes, hazards, walkers,
   items, score popups, the Princess ending and the paused frame all render as
   expected.
+- Native frame pacing: `pio test -e host_test` 89/89 PASS (3 new `FixedStep`
+  tests: rounded vsync jitter stays 1 tick, 1/2/3-tick catch-up, stall surplus
+  dropped and reset clears error); `pio run -e native|bench|esp32dev_ST7789|
+  esp32dev_ILI9341` SUCCESS (ESP32 RAM 62,188 B = 19.0 %, Flash 549,245 B =
+  41.9 % / 549,621 B = 41.9 %); bench `idle` 34.00/192.99 and `walk`
+  296.89/268.24 unchanged; native `[FPS]` logs from the focused 1-1
+  playthrough (Right+X+Jump, `%TEMP%\opencode\fps_final_paced_play.log`):
+  60.0 fps per second after the startup frame, intervals 15.0-18.7 ms,
+  `long>20ms=0`, `ticks[0..5]=0/61/0/0/0/0`; before the fix: 53-58 fps,
+  16-24 long frames/s, ticks ~16/14/23 across 0/1/2.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`, `pause`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`

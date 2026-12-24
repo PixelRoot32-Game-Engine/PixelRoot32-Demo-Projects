@@ -1,9 +1,13 @@
 #ifdef PLATFORM_NATIVE
 
+#include <chrono>
 #include <cstring>
 
 #include <SDL2/SDL.h>
 
+#ifdef _WIN32
+#include <core/Log.h>
+#endif
 #include <drivers/native/SDL2_Drawer.h>
 #include <drivers/native/SDL2_AudioBackend.h>
 #include <core/Engine.h>
@@ -34,7 +38,60 @@ pr32::input::InputConfig inputConfig(
 
 pr32::audio::AudioConfig audioConfig(&audioBackend, audioBackend.getSampleRate());
 
-pr32::core::Engine engine(config, inputConfig, audioConfig);
+// The stock Engine::run loop presents with SDL PRESENTVSYNC and then sleeps
+// 1 ms. Under Windows DWM that flip-paced present periodically stalls for a
+// full refresh (measured 33 ms bursts every few seconds), which makes the
+// fixed-step game hitch. Present without vsync (DWM still composites the
+// window tear-free) and pace the loop on a steady 60 Hz high-resolution
+// clock instead, so frames arrive on time and the scene runs exactly one
+// 60 Hz rules tick per frame.
+class NativeEngine : public pr32::core::Engine {
+public:
+    using pr32::core::Engine::Engine;
+
+    void runPaced() {
+        using Clock = std::chrono::steady_clock;
+        constexpr auto kFramePeriod = std::chrono::nanoseconds(16666667);
+        pr32::graphics::DrawSurface* drawer =
+            static_cast<pr32::graphics::DrawSurface*>(&renderer.getDrawSurface());
+        bool running = true;
+        auto nextFrame = Clock::now();
+        while (running) {
+            running = drawer->processEvents();
+            update();
+            const bool redraw = sceneManager.aggregateShouldRedrawFramebuffer();
+            if (redraw) {
+                draw();
+                drawer->present();
+            }
+            nextFrame += kFramePeriod;
+            const auto now = Clock::now();
+            if (nextFrame > now) {
+                const auto remaining = nextFrame - now;
+                if (remaining > std::chrono::milliseconds(1)) {
+                    const auto coarseMs =
+                        std::chrono::duration_cast<std::chrono::milliseconds>(
+                            remaining).count() - 1;
+                    if (coarseMs > 0) SDL_Delay(static_cast<Uint32>(coarseMs));
+                }
+                // SDL_Delay(1) sleeps about 2 ms on Windows: sleep the bulk
+                // above, then step to the deadline in 1 ms waits. The scene's
+                // rounded microsecond clock absorbs the remaining +-1 ms
+                // jitter, so a frame near the 16.67 ms period still runs
+                // exactly one 60 Hz tick.
+                while (Clock::now() < nextFrame) {
+                    SDL_Delay(1);
+                }
+            } else if (now - nextFrame > kFramePeriod * 4) {
+                // Fell far behind (e.g. dragged window): restart the clock
+                // instead of bursting to catch up.
+                nextFrame = now;
+            }
+        }
+    }
+};
+
+NativeEngine engine(config, inputConfig, audioConfig);
 
 superpixelroot::SuperPixelrootScene superPixelrootScene;
 
@@ -56,9 +113,41 @@ int main(int argc, char* argv[]) {
         }
     }
 
+#ifdef _WIN32
+    // SDL picks its legacy Direct3D 9 renderer by default on Windows. Under
+    // DWM its windowed PRESENTVSYNC alternates short (~2 ms) and long
+    // (~33 ms) presents while the game ticks at 60 Hz, so frames run 0/2
+    // simulation ticks and the motion visibly speeds up and brakes. Prefer
+    // Direct3D 11 when the build exposes it.
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0) {
+        bool haveD3D11 = false;
+        const int drivers = SDL_GetNumRenderDrivers();
+        for (int i = 0; i < drivers; ++i) {
+            SDL_RendererInfo info;
+            if (SDL_GetRenderDriverInfo(i, &info) == 0 && info.name != nullptr &&
+                std::strcmp(info.name, "direct3d11") == 0) {
+                haveD3D11 = true;
+                break;
+            }
+        }
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (haveD3D11) {
+            SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");
+            pixelroot32::core::logging::log(
+                pixelroot32::core::logging::LogLevel::Info,
+                "[native] SDL renderer: direct3d11 (avoids direct3d vsync jitter)");
+        }
+    }
+#endif
+    // NativeEngine::runPaced owns the 60 Hz pacing; let present return
+    // immediately instead of blocking on the compositor's vsync schedule.
+#ifdef SDL_HINT_RENDER_VSYNC
+    SDL_SetHint(SDL_HINT_RENDER_VSYNC, "0");
+#endif
+
     engine.init();
     engine.setScene(&superPixelrootScene);
-    engine.run();
+    engine.runPaced();
 
     return 0;
 }
