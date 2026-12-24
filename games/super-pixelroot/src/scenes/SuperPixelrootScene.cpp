@@ -3,7 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#if defined(SUPER_PIXELROOT_PROFILE) || defined(PIXELROOT32_DEBUG_MODE)
+#if defined(PLATFORM_NATIVE)
 #include <chrono>
 #endif
 #if defined(PIXELROOT32_DEBUG_MODE) && !defined(PLATFORM_BENCH)
