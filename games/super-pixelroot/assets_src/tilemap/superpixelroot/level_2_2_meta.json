@@ -3,8 +3,8 @@
  "wave": 77,
  "water_block": 78,
  "coral": 79,
- "water_pipe_top": 80,
- "water_pipe_bottom": 81,
+ "water_pipe_top": 50,
+ "water_pipe_bottom": 55,
  "water_pipe_seed": [
   [
    189,

@@ -1,0 +1,21 @@
+{
+ "question": 11,
+ "hard": 13,
+ "coin": 47,
+ "ground_top": 59,
+ "ground_body": 42,
+ "tree_top": [
+  65,
+  66,
+  67
+ ],
+ "tree_shaft": 68,
+ "bridge_rail": 80,
+ "bridge_deck": 81,
+ "castle_wall": 26,
+ "frenzy_start": [
+  26,
+  137
+ ],
+ "frenzy_stop": 197
+}
