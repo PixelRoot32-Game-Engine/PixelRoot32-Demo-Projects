@@ -40,6 +40,25 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 The native bindings live in `src/platforms/native.h`; button slots are defined in
 `src/GameConstants.h`.
 
+### Level viewer (native, frozen inspection)
+
+```
+.pio\build\native\program.exe --viewer                # starts World 1-1
+.pio\build\native\program.exe --viewer --level 1-3    # or 1-1 / 1-2
+```
+
+`--viewer` (alias `--inspect`) freezes the world (no timer, enemy AI or
+physics) and draws every enemy of the room at its spawn position (Piranha
+Plants fully out of their pipes) so the generated levels can be reviewed
+without playing. A yellow line at the bottom shows
+`VIEW <level> R<room>/<rooms> COL <camera col>/<map width>`.
+
+| Key | Action |
+|---|---|
+| Left / Right | Pan the camera (hold X to pan fast) |
+| Up / Down | Previous / next room of the level (wraps; 1-room levels ignore it) |
+| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-1), always room 1 |
+
 ## Game flow (single player)
 
 - Boot shows a single-player title screen (`SUPER PIXELROOT`, `1 PLAYER GAME`,
@@ -400,7 +419,7 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, bonus, full, auto, w12, w13, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
@@ -799,6 +818,20 @@ once by each level's `init()`.
 
 Verified:
 
+- Level viewer (`--viewer` / `--inspect`, plus bench scenario `viewer`):
+  `SuperPixelrootScene::updateViewer` freezes the world and reads Left/Right
+  (pan 2 px/frame, 8 px with B), Up/Down (room) and Start (next level);
+  `World::debugRevealEnemies` positions every enemy of the room at its spawn
+  spot (Piranha Plants fully emerged). `pio test -e host_test`: 95/95 PASS;
+  `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32
+  RAM 62,292 B = 19.0 %, Flash 592,665 B / 593,029 B = 45.2/45.2 %); all 30
+  bench scenarios zero frames over 16.7 ms and the 29 existing final states
+  unchanged; bench `viewer` scenario captures inspected: `viewer_11_pan.png` (1-1 panned to col
+  25, Goomba at col 40 visible, overlay `R1/3 COL 25/211`),
+  `viewer_11_bonus.png` (room 2/3, bonus room), `viewer_12_start.png` (1-2
+  room 1/5 after Enter), `viewer_12_under.png` (underground room 2/5 col 5,
+  ? row + Goombas visible), `viewer_13_pan.png` (`--level 1-3`, col 15, islands
+  + red Koopa at col 30 visible).
 - Foreground pipe layers (`level_1_1`, `level_1_2`): `gen_tilemap.py` /
   `gen_tilemap_1_2.py` append a `foreground` ToolSuite layer with the full art
   of the interactive pipes (1-1: 23 cells in 2 pipes; 1-2: 69 cells in 7 pipes;

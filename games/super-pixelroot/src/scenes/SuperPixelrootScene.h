@@ -93,6 +93,11 @@ public:
     /// Selects the level started by the next `init()` (native `--level 2`).
     void setStartLevel(rules::LevelId id) { startLevelOverride_ = id; }
 
+    /// Native level-viewer mode: freeze gameplay so the world can be panned
+    /// and inspected (Left/Right pan, B fast, Up/Down room, Start next level).
+    void setViewerMode(bool on) { viewerMode_ = on; }
+    bool viewerMode() const { return viewerMode_; }
+
     /// Tool counters (bench): entities in the scene and merged tile bodies.
     int entityCountForTools() const { return entityCount; }
     int tileBodyCountForTools() const { return tileBodyCount; }
@@ -127,6 +132,9 @@ private:
     static constexpr int kLayerPlayer = 1;    // bit 0
     static constexpr int kLayerTiles = 16;    // bit 4 (TileCollisionBuilder convention)
 
+    void updateViewer();
+    void viewerLoad(rules::LevelId id, uint8_t roomIndex);
+
     rules::FixedStep fixedStep;
     rules::World world;
 
@@ -153,6 +161,8 @@ private:
     pixelroot32::gameplay::RoomGraph<4> roomGraph;
     const rules::InputState* inputOverride_ = nullptr;
     rules::LevelId startLevelOverride_ = rules::LevelId::Count;
+    bool viewerMode_ = false;
+    rules::InputState viewerPrev_{};
     rules::MusicCue currentMusicCue_ = rules::MusicCue::None;
     float appliedTempoFactor_ = 1.0f;
     bool musicPaused_ = false;

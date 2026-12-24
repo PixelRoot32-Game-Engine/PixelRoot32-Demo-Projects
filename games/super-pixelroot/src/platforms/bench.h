@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | bonus | full | auto | w12 | w13 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13); default 1-1
@@ -30,6 +30,8 @@
 //   runjump   Right + Run (B) held, Jump (A) pulsed 12 of every 48 frames
 //   pipe      start on the 1-1 down pipe (57,9) and press Down: the hero
 //             sinks into the pipe (foreground pipe layer clips him)
+//   viewer    frozen level viewer: pan 1-1, Down to the bonus room, Start
+//             cycles to 1-2, Down to the underground room (captures)
 //   bonus     start in the 1-1 bonus room, run onto the pipe, step into the
 //             gap, exit pipe to the overworld, then run/jump
 //   full      idle 60 -> walk 120 -> runjump for the rest
@@ -252,6 +254,18 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         if (frame >= 2) in.down = true;
         return;
     }
+    if (scenario == "viewer") {
+        // Drive the frozen viewer through its controls: pan 1-1 (fast), Down
+        // to the bonus room, Start to 1-2, Down to the underground room.
+        if (frame < 60) { in.right = true; in.run = true; }
+        else if (frame == 60) in.down = true;
+        else if (frame > 60 && frame < 100) { in.right = true; in.run = true; }
+        else if (frame == 100) in.start = true;
+        else if (frame > 100 && frame < 140) { in.right = true; in.run = true; }
+        else if (frame == 140) in.down = true;
+        else if (frame > 140) { in.right = true; in.run = true; }
+        return;
+    }
     if (scenario == "bonus") {
         // Start in the bonus room: run right onto the brick block and the
         // exit pipe, step left off the pipe into the gap (falls to the
@@ -311,6 +325,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "idle") return 300;
     if (scenario == "walk") return 300;
     if (scenario == "pipe") return 45;
+    if (scenario == "viewer") return 160;
     if (scenario == "bonus") return 600;
     if (scenario == "full") return 1200;
     if (scenario == "auto") return 3600;
@@ -516,9 +531,22 @@ int main(int argc, char* argv[]) {
         SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
     }
 
+    if (scenario == "viewer") {
+        superPixelrootScene.setViewerMode(true);
+        const bool world13 = (levelArg == "1-3" || levelArg == "13" ||
+                              levelArg == "3");
+        const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
+                              levelArg == "2");
+        superPixelrootScene.setStartLevel(
+            world13 ? superpixelroot::rules::LevelId::World13
+            : world12 ? superpixelroot::rules::LevelId::World12
+                      : superpixelroot::rules::LevelId::World11);
+    }
     engine.init();
     engine.setScene(&superPixelrootScene);
-    if (scenario == "bonus") {
+    if (scenario == "viewer") {
+        // Viewer init already loaded and revealed the start room.
+    } else if (scenario == "bonus") {
         superPixelrootScene.debugStartInBonusRoom();
     } else if (scenario == "pipe") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);

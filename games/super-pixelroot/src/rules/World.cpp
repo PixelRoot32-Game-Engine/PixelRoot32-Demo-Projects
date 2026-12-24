@@ -910,6 +910,48 @@ void World::debugStartInRoom(LevelId id, uint8_t roomIndex) {
     enterRoom(roomIndex, WarpArrival::DropFromTop, 2, 0);
 }
 
+void World::debugRevealEnemies() {
+    for (int i = 0; i < enemyCount && i < kMaxEnemies; ++i) {
+        Enemy& e = enemies[i];
+        e.spawned = true;
+        e.animTicks = 0;
+        e.timer = 0;
+        if (e.type == EnemyType::PiranhaPlant) {
+            e.state = EnemyState::Piranha;
+            e.dir = 0;
+            e.w = 16;
+            e.h = static_cast<int>(kPiranhaHeight);
+            e.x = static_cast<float>(e.spawnX + 1) * 16.0f - 8.0f;
+            e.y = static_cast<float>(e.spawnFeetRow) * 16.0f -
+                  static_cast<float>(kPiranhaHeight);
+            e.emerge = kPiranhaHeight;
+            e.piranhaStage = 2;
+            continue;
+        }
+        e.state = EnemyState::Walk;
+        e.dir = -1;
+        e.w = kGoombaW;
+        const bool smallFoe = (e.type == EnemyType::Goomba ||
+                               e.type == EnemyType::CheepRed ||
+                               e.type == EnemyType::CheepGray ||
+                               e.type == EnemyType::Blooper ||
+                               e.type == EnemyType::Buzzy ||
+                               e.type == EnemyType::Spiny);
+        e.h = smallFoe ? kGoombaH : kKoopaH;
+        // Single enemies stand at their column; grouped enemies are shown
+        // near their trigger column, spaced 24 px like the SMB1 group spawn.
+        e.x = (e.spawnGroup == 0)
+            ? static_cast<float>(e.spawnX) * 16.0f + 1.0f
+            : static_cast<float>(e.spawnX) * 16.0f +
+                  24.0f * static_cast<float>(e.spawnGroup - 1);
+        e.y = static_cast<float>(e.spawnFeetRow) * 16.0f -
+              static_cast<float>(e.h);
+        e.baseY = e.y;
+        e.vx = 0.0f;
+        e.vy = 0.0f;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Events / score
 // ---------------------------------------------------------------------------

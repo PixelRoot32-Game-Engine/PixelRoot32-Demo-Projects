@@ -847,6 +847,9 @@ public:
     void debugStartInLevel(LevelId id);
     /// Resets the game and starts directly in a room (arrival from its warp).
     void debugStartInRoom(LevelId id, uint8_t roomIndex);
+    /// Native viewer tool hook: reveal every enemy of the current room at its
+    /// spawn position (full-emerge Piranha Plants included). No AI runs there.
+    void debugRevealEnemies();
     void hurtPlayerForTest() { hurtPlayer(); }
     void forcePhase(Phase p) { phase = p; }
     /// Runs a rules-only tick with no external collider (host tests drive the

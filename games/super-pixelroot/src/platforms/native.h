@@ -96,10 +96,16 @@ NativeEngine engine(config, inputConfig, audioConfig);
 superpixelroot::SuperPixelrootScene superPixelrootScene;
 
 int main(int argc, char* argv[]) {
-    // Optional `--level <1-1|1-2|1-3|11|12|13|1|2|3>` to start a level.
+    // Optional `--level <1-1|1-2|1-3|11|12|13|1|2|3>` to start a level, and
+    // `--viewer` for the frozen level viewer (Left/Right pan, X fast pan,
+    // Up/Down room, Enter next level).
+    bool viewer = false;
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
-        if (std::strcmp(a, "--level") == 0 && i + 1 < argc) {
+        if (std::strcmp(a, "--viewer") == 0 ||
+            std::strcmp(a, "--inspect") == 0) {
+            viewer = true;
+        } else if (std::strcmp(a, "--level") == 0 && i + 1 < argc) {
             const char* v = argv[++i];
             if (std::strcmp(v, "3") == 0 || std::strcmp(v, "1-3") == 0 ||
                 std::strcmp(v, "13") == 0) {
@@ -115,6 +121,9 @@ int main(int argc, char* argv[]) {
                     superpixelroot::rules::LevelId::World11);
             }
         }
+    }
+    if (viewer) {
+        superPixelrootScene.setViewerMode(true);
     }
 
 #ifdef _WIN32

@@ -251,9 +251,19 @@ void SuperPixelrootScene::init() {
     builtBlockRevision = 0xFF;
     builtLevel = 0xFF;
     world.bootTitle();
+    if (viewerMode_ && startLevelOverride_ == rules::LevelId::Count) {
+        startLevelOverride_ = rules::LevelId::World11;
+    }
     if (startLevelOverride_ != rules::LevelId::Count) {
         world.debugStartInLevel(startLevelOverride_);
         startLevelOverride_ = rules::LevelId::Count;
+    }
+    if (viewerMode_) {
+        // Native level viewer: show every enemy of the start room and park
+        // the camera at the left edge; updateViewer() keeps the world frozen.
+        world.debugRevealEnemies();
+        world.cameraX = 0.0f;
+        viewerPrev_ = rules::InputState{};
     }
     rebuildForLevel();
     syncActorFromRules();
@@ -777,6 +787,10 @@ void SuperPixelrootScene::syncPlatformActors() {
 // ---------------------------------------------------------------------------
 
 void SuperPixelrootScene::update(unsigned long deltaTime) {
+    if (viewerMode_) {
+        updateViewer();
+        return;
+    }
 #if defined(PLATFORM_NATIVE) && !defined(PLATFORM_BENCH)
     // Native simulator: drive the 60 Hz rules clock from a high-resolution
     // wall clock instead of the engine's integer-millisecond delta, and round
@@ -865,6 +879,72 @@ void SuperPixelrootScene::update(unsigned long deltaTime) {
         for (int i = 0; i < 6; ++i) tickHist[i] = 0;
     }
 #endif
+}
+
+void SuperPixelrootScene::viewerLoad(rules::LevelId id, uint8_t roomIndex) {
+    const uint8_t roomCount = rules::levelDef(id).roomCount;
+    if (roomIndex >= roomCount) roomIndex = 0;
+    world.debugStartInRoom(id, roomIndex);
+    world.debugRevealEnemies();
+    world.cameraX = 0.0f;
+}
+
+void SuperPixelrootScene::updateViewer() {
+    rules::InputState in;
+    if (inputOverride_ != nullptr) {
+        in = *inputOverride_;
+    } else {
+        auto& im = engine.getInputManager();
+        in.left = im.isButtonDown(BTN_LEFT);
+        in.right = im.isButtonDown(BTN_RIGHT);
+        in.up = im.isButtonDown(BTN_UP);
+        in.down = im.isButtonDown(BTN_DOWN);
+        in.jump = im.isButtonDown(BTN_A);
+        in.run = im.isButtonDown(BTN_B);
+        in.start = im.isButtonDown(BTN_START);
+        in.select = im.isButtonDown(BTN_SELECT);
+    }
+    const auto pressed = [](bool now, bool before) { return now && !before; };
+    const rules::LevelDef& d = world.def();
+
+    // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
+    // it). Start: next level (1-1 -> 1-2 -> 1-3 -> 1-1), always room 0.
+    if (d.roomCount > 1) {
+        if (pressed(in.up, viewerPrev_.up)) {
+            const uint8_t r = (world.room == 0)
+                ? static_cast<uint8_t>(d.roomCount - 1)
+                : static_cast<uint8_t>(world.room - 1);
+            viewerLoad(world.level, r);
+        } else if (pressed(in.down, viewerPrev_.down)) {
+            const uint8_t r =
+                static_cast<uint8_t>((world.room + 1) % d.roomCount);
+            viewerLoad(world.level, r);
+        }
+    }
+    if (pressed(in.start, viewerPrev_.start)) {
+        const rules::LevelId next =
+            (world.level == rules::LevelId::World11) ? rules::LevelId::World12
+            : (world.level == rules::LevelId::World12) ? rules::LevelId::World13
+                                                       : rules::LevelId::World11;
+        viewerLoad(next, 0);
+    }
+    viewerPrev_ = in;
+
+    // Left/Right: pan the camera (hold B to pan fast), clamped to the room.
+    const float pan = in.run ? 8.0f : 2.0f;
+    if (in.left) world.cameraX -= pan;
+    if (in.right) world.cameraX += pan;
+    float maxCam = static_cast<float>(world.mapWidth() * 16 - 240);
+    if (maxCam < 0.0f) maxCam = 0.0f;
+    if (world.cameraX < 0.0f) world.cameraX = 0.0f;
+    if (world.cameraX > maxCam) world.cameraX = maxCam;
+
+    if (world.levelRevision != builtRevision) {
+        rebuildForLevel();
+    } else if (world.blockRevision != builtBlockRevision) {
+        rebuildTileBodiesOnly();
+    }
+    syncActorFromRules();
 }
 
 void SuperPixelrootScene::runOneTick() {
@@ -1198,6 +1278,16 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     renderer.setDisplayOffset(0, 0);
     drawHud(renderer);
     drawOverlayMessages(renderer);
+    if (viewerMode_) {
+        char vbuf[40];
+        std::snprintf(vbuf, sizeof(vbuf), "VIEW %s R%u/%u COL %d/%d",
+                      world.def().label,
+                      static_cast<unsigned>(world.room) + 1u,
+                      static_cast<unsigned>(world.def().roomCount),
+                      rnd(world.cameraX) / 16, world.mapWidth());
+        renderer.drawTextCentered(vbuf, 216, kColYellow, 1,
+                                  &generated::kFont);
+    }
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.hudUs += profileMicros() - profMark;
     profile.drawUs += profileMicros() - profDraw0;
