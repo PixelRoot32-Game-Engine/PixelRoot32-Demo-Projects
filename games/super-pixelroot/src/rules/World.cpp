@@ -280,7 +280,10 @@ void World::initPlatforms() {
         const level_data::PlatformDef& pd = d.platforms[i];
         if (pd.room != room) continue;
         Platform p;
-        p.x = static_cast<float>(pd.x) * 16.0f;
+        // xOffsetPx centres lifts that ride a rope (2-4: 8 px puts the 32 px
+        // platform around the rope line at the tile centre).
+        p.x = static_cast<float>(pd.x) * 16.0f +
+              static_cast<float>(pd.xOffsetPx);
         p.y = static_cast<float>(pd.startRow) * 16.0f;
         p.w = static_cast<int>(pd.widthTiles) * 16;
         if (hardMode_ && p.w > kHardModeLiftWidth) {

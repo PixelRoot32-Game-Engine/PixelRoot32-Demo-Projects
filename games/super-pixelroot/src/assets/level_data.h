@@ -19,7 +19,8 @@ struct CoinDef { uint8_t room; uint8_t x; uint8_t y; };
 struct PlatformDef { uint8_t room; uint8_t x; uint8_t widthTiles;
                      uint8_t startRow; uint8_t minRow; uint8_t maxRow;
                      int8_t dir; uint8_t speed16; uint8_t kind;
-                     uint8_t minCol; uint8_t maxCol; uint8_t link; };
+                     uint8_t minCol; uint8_t maxCol; uint8_t link;
+                     uint8_t xOffsetPx; };
 struct TrampolineDef { uint8_t room; uint8_t x; uint8_t y; };
 struct LavaDef { uint8_t room; uint8_t x; uint8_t y;
                  uint8_t widthTiles; uint8_t heightTiles; };
@@ -203,7 +204,7 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 19;
 inline constexpr PlatformDef kPlatforms[] = {
-    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0},
 };
 inline constexpr int kPlatformCount = 0;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -616,10 +617,10 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 34;
 inline constexpr PlatformDef kPlatforms[] = {
-    {1, 139, 4, 7, 1, 13, 1, 8, 0, 0, 0, 255},
-    {1, 139, 4, 13, 1, 13, 1, 8, 0, 0, 0, 255},
-    {1, 154, 4, 1, 1, 13, -1, 8, 0, 0, 0, 255},
-    {1, 154, 4, 9, 1, 13, -1, 8, 0, 0, 0, 255},
+    {1, 139, 4, 7, 1, 13, 1, 8, 0, 0, 0, 255, 0},
+    {1, 139, 4, 13, 1, 13, 1, 8, 0, 0, 0, 255, 0},
+    {1, 154, 4, 1, 1, 13, -1, 8, 0, 0, 0, 255, 0},
+    {1, 154, 4, 9, 1, 13, -1, 8, 0, 0, 0, 255, 0},
 };
 inline constexpr int kPlatformCount = 4;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -726,10 +727,10 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 23;
 inline constexpr PlatformDef kPlatforms[] = {
-    {0, 55, 3, 6, 1, 13, 1, 8, 0, 0, 0, 255},
-    {0, 86, 3, 8, 8, 8, -1, 8, 1, 83, 86, 255},
-    {0, 94, 3, 9, 9, 9, -1, 8, 1, 91, 94, 255},
-    {0, 131, 3, 6, 6, 6, -1, 8, 1, 128, 131, 255},
+    {0, 55, 3, 6, 1, 13, 1, 8, 0, 0, 0, 255, 0},
+    {0, 86, 3, 8, 8, 8, -1, 8, 1, 83, 86, 255, 0},
+    {0, 94, 3, 9, 9, 9, -1, 8, 1, 91, 94, 255, 0},
+    {0, 131, 3, 6, 6, 6, -1, 8, 1, 128, 131, 255, 0},
 };
 inline constexpr int kPlatformCount = 4;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -810,7 +811,7 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 0;
 inline constexpr PlatformDef kPlatforms[] = {
-    {0, 138, 2, 6, 6, 6, -1, 8, 1, 135, 138, 255},
+    {0, 138, 2, 6, 6, 6, -1, 8, 1, 135, 138, 255, 0},
 };
 inline constexpr int kPlatformCount = 1;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -1110,7 +1111,7 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 60;
 inline constexpr PlatformDef kPlatforms[] = {
-    {1, 16, 3, 10, 10, 10, 1, 16, 4, 16, 80, 255},
+    {1, 16, 3, 10, 10, 10, 1, 16, 4, 16, 80, 255, 0},
 };
 inline constexpr int kPlatformCount = 1;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -1252,7 +1253,7 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 28;
 inline constexpr PlatformDef kPlatforms[] = {
-    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0},
 };
 inline constexpr int kPlatformCount = 0;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -1363,7 +1364,7 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 35;
 inline constexpr PlatformDef kPlatforms[] = {
-    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0},
 };
 inline constexpr int kPlatformCount = 0;
 inline constexpr TrampolineDef kTrampolines[] = {
@@ -1443,9 +1444,9 @@ inline constexpr CoinDef kCoins[] = {
 };
 inline constexpr int kCoinCount = 6;
 inline constexpr PlatformDef kPlatforms[] = {
-    {0, 85, 2, 10, 1, 13, -1, 8, 0, 0, 0, 255},
-    {0, 88, 2, 10, 1, 13, 1, 8, 0, 0, 0, 255},
-    {0, 138, 2, 6, 6, 6, -1, 8, 1, 135, 138, 255},
+    {0, 85, 2, 10, 1, 13, -1, 8, 0, 0, 0, 255, 8},
+    {0, 88, 2, 10, 1, 13, 1, 8, 0, 0, 0, 255, 8},
+    {0, 138, 2, 6, 6, 6, -1, 8, 1, 135, 138, 255, 0},
 };
 inline constexpr int kPlatformCount = 3;
 inline constexpr TrampolineDef kTrampolines[] = {

@@ -6677,22 +6677,28 @@ void test_world24_layout_blocks_and_hazards(void) {
     TEST_ASSERT_EQUAL_INT(3, w.platformCount);
     const Platform& up = w.platforms[0];
     TEST_ASSERT_TRUE(up.kind == PlatformKind::Vertical);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 85.0f * 16.0f, up.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 85.0f * 16.0f + 8.0f, up.x);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f * 16.0f, up.y);
     TEST_ASSERT_EQUAL_INT(32, up.w);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f * 16.0f, up.minY);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f, up.maxY);
     TEST_ASSERT_TRUE(up.dir < 0);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, up.speed);
+    // Centred on the rope at col 86 (the rope line sits at x 86*16 + 8).
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 86.0f * 16.0f + 8.0f,
+                             up.x + static_cast<float>(up.w) * 0.5f);
     const Platform& dn = w.platforms[1];
     TEST_ASSERT_TRUE(dn.kind == PlatformKind::Vertical);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 88.0f * 16.0f, dn.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 88.0f * 16.0f + 8.0f, dn.x);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f * 16.0f, dn.y);
     TEST_ASSERT_EQUAL_INT(32, dn.w);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f * 16.0f, dn.minY);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f, dn.maxY);
     TEST_ASSERT_TRUE(dn.dir > 0);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, dn.speed);
+    // Centred on the rope at col 89 (x 89*16 + 8).
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 89.0f * 16.0f + 8.0f,
+                             dn.x + static_cast<float>(dn.w) * 0.5f);
     const Platform& p = w.platforms[2];
     TEST_ASSERT_TRUE(p.kind == PlatformKind::Horizontal);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 138.0f * 16.0f, p.x);
