@@ -424,7 +424,7 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
@@ -973,6 +973,26 @@ Verified:
   walk frames advance by distance (hero at 32..80 px), run/jump poses in air
   and on ground, idle and big-hero slide start render with the same feet
   baseline as before.
+- Player pose verification and host coverage: `assets/PlayerPoses.h` holds the
+  engine-free pose enum, small/big bank frame enums and frame counts, the
+  `kFrameDistancePx` distance index and `resolvePoseFrame` ->
+  `PoseFrameSelection{ big, spriteIndex, flipX, footY }`, so the new
+  `test/test_player_pose` suite pins selected bank/index, foot baseline,
+  mirroring, Dead/Crouch bank forcing and distance wrapping without pulling
+  the engine or renderer headers; `PlayerSprites.{h,cpp}` only binds the
+  selected index to `kMarioSmall`/`kMarioBig`. New bench scenarios cover the
+  previously code-only poses: `anim` runs small and big reversals (skid
+  frames) then adds lava under the big hero for the dying pose, and `climb`
+  replays the vine script switching to the big hero on the block before
+  holding Up. `pio test -e host_test`: 103/103 PASS (`test_player_pose` adds
+  2 tests); `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all
+  SUCCESS (ESP32 RAM 62,332 B = 19.0 %, Flash 601,649 B / 602,009 B =
+  45.9/45.9 %); 31 existing bench scenarios keep their final states and
+  `anim` (238.28/115.74 h=31 big=1) / `climb` (130.00/-18.00 h=31 big=1) show
+  zero frames over 16.7 ms. Captures inspected: small and big skid frames
+  (frames 88/188, mirrored left), small-bank Dead frame on the ground and
+  mid-air even while `big=1` (frames 230/255), and big climb frames
+  (frames 300/340, alternating).
 - `pio run -e native` builds; the native window runs (`--level 1-2` / `--level
   1-3` starts World 1-2 / 1-3) and screen captures show the HUD, tilemap, hero
   and sprites rendering with the expected palette.

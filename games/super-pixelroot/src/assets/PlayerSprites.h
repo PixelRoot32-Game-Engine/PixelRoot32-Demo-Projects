@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "assets/PlayerPoses.h"
 #include "assets/SpriteBank.h"
 
 namespace superpixelroot::assets::player_sprites {
@@ -26,30 +27,12 @@ struct PlayerFrame {
     int footY = 16;
 };
 
-/// Logical animation poses; the scene resolves game state to one of these.
-enum class PlayerPose : uint8_t {
-    Idle, Walk, Run, Skid, Jump, Crouch, Climb, Dead
-};
-
-/**
- * Ground distance (world pixels) between two consecutive walk/run frames.
- *
- * The rules layer accumulates `rules::PlayerState::animDistance` from |vx|
- * while the hero moves on the ground; the scene derives the frame index from
- * that distance instead of wall time. The cycle is therefore locked to the
- * ground the hero actually covers: 8 px/frame matches the old cadence at top
- * walk (1.5 px/tick -> 9 px) and top run (2.5 px/tick -> 7.5 px) while making
- * foot-skate impossible at crawl, walk or run speed.
- */
-inline constexpr float kFrameDistancePx = 8.0f;
-
-/// Frame index in [0, kRunFrames) for a ground distance in pixels.
-uint8_t distanceFrameIndex(float animDistance);
-
 /**
  * Frame `frame` of `pose` for the small or big hero, mirrored for left.
  * Out-of-range indices wrap. Dead always uses the small bank (SMB1 dying is
  * small) and Crouch always uses the big bank (only the big hero can crouch).
+ * The pose table and selection logic live in the engine-free PlayerPoses.h;
+ * this wrapper only binds the selected bank index to its Sprite4bpp.
  */
 PlayerFrame frameFor(PlayerPose pose, bool big, bool facingRight,
                      uint8_t frame);

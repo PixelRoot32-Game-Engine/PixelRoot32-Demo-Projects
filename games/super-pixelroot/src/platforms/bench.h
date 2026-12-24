@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14); default 1-1
@@ -80,6 +80,11 @@
 //   vine      1-1 start: a vine block at (8,11) is bumped, grows a beanstalk
 //             to the top, carried up to Coin Heaven, collects coins and
 //             falls off the cloud gap back to the vine block
+//   climb     same vine script as `vine`, switching to the big hero while on
+//             the block so the big climb frames are drawn on the way up
+//   anim      1-1 start: run right, reverse to skid (small), switch to the
+//             big hero, run/reverse (big skid), then lava under the hero for
+//             the dying pose
 //   pause     1-1 start with the timer at 99 (hurry-up tempo path): runs
 //             right, presses Start at frame 10 to pause with inputs held
 //             (nothing moves), releases/unpauses with Start at frame 50 and
@@ -152,6 +157,16 @@ void applyMidRun(const std::string& scenario, int frame,
                  superpixelroot::SuperPixelrootScene& scene) {
     if (scenario == "boss" && frame == 140) scene.debugGrabAxe();
     if (scenario == "ending" && frame == 50) scene.debugGrabAxe();
+    if (scenario == "anim" && frame == 120) scene.debugSetPlayerBig(true);
+    if (scenario == "anim" && frame == 215) {
+        // Surround the big hero with lava so the dying animation draws the
+        // small-bank Dead frame while still on screen (the camera never
+        // scrolls back, so stage the hazard at the hero's current column).
+        const int tx = static_cast<int>(
+            scene.worldState().player.x / 16.0f);
+        scene.debugAddLava(tx, 12, 3, 3);
+    }
+    if (scenario == "climb" && frame == 260) scene.debugSetPlayerBig(true);
 }
 
 void applyScript(const std::string& scenario, int frame, InputState& in) {
@@ -209,7 +224,7 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "bulletbill") {
         return;  // the cannon fires on its own while the hero stands nearby
     }
-    if (scenario == "vine") {
+    if (scenario == "vine" || scenario == "climb") {
         // Walk under the vine block at col 8, bump it, step left, jump onto
         // the block top and hold Up to climb as the beanstalk grows; once in
         // Coin Heaven walk right over the coins and off the cloud gap.
@@ -220,6 +235,16 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         if (frame >= 190 && frame < 202) in.right = true;
         if (frame >= 270 && frame < 600) in.up = true;
         if (frame >= 620) in.right = true;
+        return;
+    }
+    if (scenario == "anim") {
+        // 1-1 start: run right to top speed then reverse to skid (small);
+        // switch to the big hero and repeat; the death staging happens in
+        // applyMidRun so the lava only appears under the hero at the end.
+        if (frame >= 30 && frame < 80) { in.right = true; in.run = true; }
+        if (frame >= 80 && frame < 104) { in.left = true; in.run = true; }
+        if (frame >= 130 && frame < 180) { in.right = true; in.run = true; }
+        if (frame >= 180 && frame < 204) { in.left = true; in.run = true; }
         return;
     }
     if (scenario == "water") {
@@ -354,6 +379,8 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "lakitu") return 280;
     if (scenario == "bulletbill") return 110;
     if (scenario == "vine") return 820;
+    if (scenario == "climb") return 430;
+    if (scenario == "anim") return 280;
     if (scenario == "pause") return 80;
     return 900;
 }
@@ -672,13 +699,16 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugAddCannon(14, 12, 1);
-    } else if (scenario == "vine") {
+    } else if (scenario == "vine" || scenario == "climb") {
         // 1-1 start: a vine block at col 8, row 11 is reachable from the
         // ground; the hero bumps it, climbs the grown beanstalk to Coin
         // Heaven, collects coins and drops off the cloud gap back to the room.
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugAddVineBlock(8, 11);
+    } else if (scenario == "anim") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
     } else if (scenario == "water") {
         // 1-2 underground room with swim mode on: gray and red swimming
         // Cheep-cheeps plus a Blooper in the open water around the hero.

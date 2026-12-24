@@ -25,6 +25,8 @@
 
 #include "platforms/PlatformDefaults.h"
 
+#include "assets/PlayerPoses.h"
+
 #ifdef PIXELROOT32_ENABLE_4BPP_SPRITES
 
 #include <graphics/Renderer.h>
@@ -41,30 +43,16 @@
 namespace superpixelroot::assets {
 
 using pixelroot32::graphics::Sprite4bpp;
+using namespace player_sprites;
 
 #define PR32_SPRITE(arr, map, w, h) \
     { reinterpret_cast<const uint8_t*>(arr), (map), (w), (h), 16 }
 
-inline constexpr uint8_t kIdleFrames = 2;
-inline constexpr uint8_t kWalkFrames = 4;
-inline constexpr uint8_t kRunFrames = 4;
-inline constexpr uint8_t kJumpFrames = 4;
-inline constexpr uint8_t kClimbFrames = 2;
 inline constexpr uint8_t kGoombaWalkFrames = 4;
 inline constexpr uint8_t kKoopaWalkFrames = 4;
 inline constexpr uint8_t kShellSpinFrames = 4;
 inline constexpr uint8_t kCoinSpinFrames = 4;
 
-enum SmallFrame : uint8_t {
-    kSmallIdle0 = 0, kSmallIdle1,
-    kSmallWalk0, kSmallWalk1, kSmallWalk2, kSmallWalk3,
-    kSmallRun0, kSmallRun1, kSmallRun2, kSmallRun3,
-    kSmallSkid,
-    kSmallJump0, kSmallJump1, kSmallJump2, kSmallJump3,
-    kSmallDead,
-    kSmallClimb0, kSmallClimb1,
-    kSmallFrameCount
-};
 inline const Sprite4bpp kMarioSmall[kSmallFrameCount] = {
     PR32_SPRITE(MARIO_S_idle0_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
     PR32_SPRITE(MARIO_S_idle1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
@@ -86,16 +74,6 @@ inline const Sprite4bpp kMarioSmall[kSmallFrameCount] = {
     PR32_SPRITE(MARIO_S_climb1_4BPP, MARIO_S_PALETTE_MAPPING, 16, 16),
 };
 
-enum BigFrame : uint8_t {
-    kBigIdle0 = 0, kBigIdle1,
-    kBigWalk0, kBigWalk1, kBigWalk2, kBigWalk3,
-    kBigRun0, kBigRun1, kBigRun2, kBigRun3,
-    kBigSkid,
-    kBigJump0, kBigJump1, kBigJump2, kBigJump3,
-    kBigCrouch,
-    kBigClimb0, kBigClimb1,
-    kBigFrameCount
-};
 inline const Sprite4bpp kMarioBig[kBigFrameCount] = {
     PR32_SPRITE(MARIO_B_idle0_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
     PR32_SPRITE(MARIO_B_idle1_4BPP, MARIO_B_PALETTE_MAPPING, 16, 32),
