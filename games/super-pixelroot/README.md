@@ -1,6 +1,6 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1, 2-2, 2-3 and 2-4** for the PixelRoot32
+Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1, 2-2, 2-3, 2-4, 3-1, 3-2, 3-3 and 3-4** for the PixelRoot32
 Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
@@ -33,11 +33,31 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   `L_CastleArea3`/`E_CastleArea3` (the shared 2-4/5-4 castle: gray bricks, one
   power-up `?` block at (23,3), 6 open coins, two rope lifts on white ropes,
   4 lava pools, 6 fire bars, 2 Podoboos, the bridge/axe/Bowser and the
-  retainer); castle levels 1-4 and 2-4 use the flat gray `castle_brick` tile
-  (index 71, appended after 1-3) and 2-4 appends one flat white rope tile
-  after 2-3 (tileset 84 cells; the owner's ToolSuite tile edits are encoded in
-  the generator and preserved).
-  `level_1_1`, `level_1_2`, `level_2_1` and `level_2_2` also carry a `foreground` layer
+  retainer); castle levels 1-4, 2-4 and 3-4 use the flat gray `castle_brick`
+  tile (index 71, appended after 1-3) and 2-4 appended one flat white rope
+  tile after 2-3 (index 83);
+  `level_3_1` is a 210x30 three-room scene from SMB1
+  `L_GroundArea5`/`E_GroundArea5` (main 210x15 overworld), `L_GroundArea21`
+  Coin Heaven (96x15 black-backdrop sub-room, page 6) and our shared
+  `L_UndergroundArea3` page 4 bonus room (16x15), reusing the 2-1
+  trees/fences, cloud floor/cloud blocks, bridges, water crest, pipe and
+  flagpole art;
+  `level_3_2` is a 219x15 one-room night overworld ground scene from SMB1
+  `L_GroundArea22`/`E_GroundArea22` (black backdrop, trees/fences, three
+  pits, two short castles);
+  `level_3_3` is a 163x15 one-room night athletic scene from SMB1
+  `L_GroundArea1`/`E_GroundArea1` (tree ledges, 6 horizontal lifts, 1 flimsy
+  lift, 2 balance pairs with pulleys, start/end ground) and appends the last
+  two flat tiles to the shared tileset: `pulley_bar` (index 84, non-solid
+  wheel-bar line) and `pulley_wheel` (index 85, non-solid wheel dot);
+  `level_3_4` is a 160x15 one-room castle scene from SMB1
+  `L_CastleArea4`/`E_CastleArea4` (gray bricks, three `?` blocks, 3 coins,
+  4 opening pits, 6 lava pools, 9 short slow fire bars, 6 Podoboos, lift,
+  bridge/axe/Bzzy-Bowser and retainer) and appends no tiles; tileset 86
+  cells; the owner's ToolSuite tile edits are encoded in the generator and
+  preserved.
+  `level_1_1`, `level_1_2`, `level_2_1`, `level_2_2`, `level_3_1` and
+  `level_3_2` also carry a `foreground` layer
   holding only the interactive pipes (pipes the hero enters or where a Piranha
   Plant emerges); the scene draws it after the actors so the hero and Piranha
   Plants are clipped behind the pipe art. Decorative pipes stay in `background`
@@ -66,7 +86,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
 
 ```
 .pio\build\native\program.exe --viewer                # starts World 1-1
-.pio\build\native\program.exe --viewer --level 2-4    # or 1-1 / 1-2 / 1-3 / 1-4 / 2-1 / 2-2 / 2-3
+.pio\build\native\program.exe --viewer --level 3-4    # or 1-1..1-4 / 2-1..2-4 / 3-1..3-3
 ```
 
 `--viewer` (alias `--inspect`) freezes the world (no timer, enemy AI or
@@ -79,7 +99,7 @@ without playing. A yellow line at the bottom shows
 |---|---|
 | Left / Right | Pan the camera (hold X to pan fast) |
 | Up / Down | Previous / next room of the level (wraps; 1-room levels ignore it) |
-| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 2-4 -> 1-1), always room 1 |
+| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 2-4 -> 3-1 -> 3-2 -> 3-3 -> 3-4 -> 1-1), always room 1 |
 
 ## Game flow (single player)
 
@@ -87,15 +107,17 @@ without playing. A yellow line at the bottom shows
   `PRESS START`); no 2-player/Luigi/Select mode.
 - Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
   `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
-  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 2-4 (keeping the hero's
-  power form), and clearing 2-4 (the last implemented level, axe/bridge) returns to the title.
+  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 2-4 -> 3-1 -> 3-2 ->
+  3-3 -> 3-4 (keeping the hero's power form), and clearing 3-4 (the last implemented level,
+  axe/bridge) returns to the title.
 - Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
   On the title, Start begins a new game and A+Start (Z+Enter) continues from
   the start of the saved world; both reset score, coins and lives to 3.
 - SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96, 1-3 page 4 col 65 (the
   island under the `CHECK POINT` label), 2-1 page 6 col 96, 2-2 page 5
-  col 80, 2-3 page 7 col 112 (second tree ledge); 1-4 and 2-4 have none
-  (castle levels, SMB1 halfway page 0).
+  col 80, 2-3 page 7 col 112 (second tree ledge), 3-1 page 6 col 96, 3-2 page
+  6 col 96, 3-3 page 4 col 65; 1-4, 2-4 and 3-4 have none (castle levels, SMB1
+  halfway page 0).
   Once the camera reaches
   that page, a lost life respawns at the left edge of the checkpoint page
   (same room, small hero); before it, the room restarts at its start. Dying in
@@ -112,6 +134,9 @@ without playing. A yellow line at the bottom shows
   right at 1 px/tick and stops at `maxX` without wrapping). Reader carries the
   rider on both axes; the scene feeds the engine platform actors the per-tick
   displacement. `RoomTheme::Athletic` exists (same sky palette).
+  `RoomTheme::Night` (value 5, black backdrop, Overworld BGM, excluded from
+  the sky themes) was added for World 3-1 Coin Heaven, 3-2 and 3-3; the
+  platform capacity is `kMaxPlatforms = 12` (3-3 has 11 lifts).
 - Koopa Paratroopas: green hops continuously along the ground; red hovers
   32 px up/down in place. Stomping either removes the wings and turns it into
   a green Koopa Troopa (next stomp shells it); fireballs would kill them as
@@ -175,8 +200,9 @@ without playing. A yellow line at the bottom shows
   BUTTON B`, `TO SELECT A WORLD`) and waits on the last line; a fresh B press
   returns to the title and sets `hardModeUnlocked()`. The title then shows
   the world selector: B cycles `WORLD 1`..`WORLD 8`, and a game started from
-  the title runs with `hardMode()` true. Worlds 1 and 2 have authored levels:
-  selecting world 2 starts at 2-1, while worlds 3-8 still fall back to 1-1;
+  the title runs with `hardMode()` true. Worlds 1, 2 and 3 have authored
+  levels: selecting world 2 starts at 2-1 and world 3 at 3-1, while worlds
+  4-8 still fall back to 1-1;
   the Hard Mode rules are in the Buzzy Beetle / Hard Mode bullet below. Scene: `drawCastleMessage`
   (Retainer or Princess, line reveal).
 - Underwater (S6/S10): `RoomTheme::Underwater` (blue water backdrop like the
@@ -460,6 +486,10 @@ pio run -e native
 .pio\build\native\program.exe --level 2-2  # start World 2-2 directly
 .pio\build\native\program.exe --level 2-3  # start World 2-3 directly
 .pio\build\native\program.exe --level 2-4  # start World 2-4 directly
+.pio\build\native\program.exe --level 3-1  # start World 3-1 directly
+.pio\build\native\program.exe --level 3-2  # start World 3-2 directly
+.pio\build\native\program.exe --level 3-3  # start World 3-3 directly
+.pio\build\native\program.exe --level 3-4  # start World 3-4 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -470,20 +500,25 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, w21, w22, w23, w24, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, w21, w22, w23, w24, w31, w32, w33, w34, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs four suites (119 cases): `test_rules_physics` (SMB constants and
+`host_test` runs four suites (125 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, World 1-3
 layout/objects/enemy table/platforms/checkpoint/flagpole/title, World 1-4
 layout/blocks/hidden coin blocks/lava/fire bars/lift/flame stream/boss gate/
 axe-message-to-title, World 2-3 layout/coins/airborne Cheep frenzy/checkpoint/
 flagpole-to-2-4-card, World 2-4 layout/EmptyBlocks/Podoboos/fire bars/rope
-lifts/boss/axe/retainer/title/return, flame stream/boss gate, moving
+lifts/boss/axe/retainer/title/return, World 3-1 rooms/blocks/coins/warps/
+vine/checkpoint/flagpole-to-3-2-card, World 3-2 Night layout/36 enemies/pit
+terrain/flagpole-to-3-3-card, World 3-3 Night layout/coins/7 enemies/11 lifts
+(horizontal/flimsy/balance+links)/flagpole-to-3-4-card, World 3-4 layout/
+EmptyBlocks/4 opening pits/6 lava pools/6 Podoboos/9 fire bars/lift/Buzzy
+Bowser/axe/retainer/title, flame stream/boss gate, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
 platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
@@ -1039,6 +1074,163 @@ keeping score, coins, lives and power form:
   with both lifts, coin chamber, bridge wall, bridge Bowser + axe capture,
   bridge collapse, retainer message and title return.
 
+## World 3-1 (210x30 scene: main 210x15 + Coin Heaven 96x15 + underground bonus 16x15)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 3-1.png` decoded by
+  `_ref/tools/gen_tilemap_3_1.py` into scene `level_3_1` and by
+  `gen_level_data.py` into `level_data::level_3_1`; cross-checked against
+  SMB1 `L_GroundArea5`/`E_GroundArea5` (main), `L_GroundArea21` Coin Heaven
+  (page 6) and the shared `L_UndergroundArea3` page 4 bonus room. Header
+  `$52 $31`: terrain control 1, background scenery 3 (trees/fences), 400-second
+  timer. Three Rooms: main `(0,0,210,15)` Overworld, Coin Heaven
+  `(0,15,96,15)` Athletic sub-room rendered with the Night theme (black
+  backdrop), underground bonus `(96,15,16,15)` Underground sub-room. No new
+  tiles are appended; the scene reuses the 2-1 trees/fences/cloud floor/cloud
+  blocks, 2-2 wave/crest water, 2-3 bridge rail/deck, pipe, hard block, `?`,
+  coin, brick, flagpole and castle art.
+- Terrain: ground rows 13..14 across cols 0..209 except the holes at cols
+  45..47, 128..131, 142..143 and 177..179; water pools cols 77..84 and 86..87
+  (non-solid rows 13..14, flat crest row 12); bridge over the first pool
+  (non-solid rail row 8, solid deck row 9, cols 77..84); hard pillars col 85
+  rows 9..12, col 88 rows 9..12, col 89 rows 11..12, col 174 rows 10..12,
+  col 175 rows 7..12; staircases cols 73..76 (heights 1..4), cols 136..141
+  (1..6) and cols 183..191 capped at 8 (cols 190,191 row 5); five vertical
+  pipes at (32,10) h3, (38,9) h4 warp, (57,10) h3, (67,11) h2 and (103,9) h4
+  (all in the foreground layer with the bonus exit pipe mouth); flagpole col
+  200 (ball row 2, base row 12), tall start castle col 0, short end castle col
+  204. Spawn col 2 feet row 13; checkpoint page 6 col 96.
+- Blocks/coins: 89 block entries (54 in the main room): 6 coin `?` blocks at
+  (16,9), (19,8), (113,5), (151,5), (156,5), (151,9) and 3 power `?` blocks at
+  (22,8), (117,5), (156,9); 45 main bricks (42 plain + StarBrick (90,5) +
+  VineBrick (131,5) + TenCoinBrick (167,9)); one hidden 1-Up block at (82,5)
+  (not in the solid grid); 35 bonus-room bricks (34 plain + PowerBrick at
+  (5,5)); no main-room open coins. 64 coins: 12 in the bonus room
+  ((7,3),(8,3),(6,4)..(9,4),(6,6),(9,6),(5,7),(10,7),(4,8),(11,8)) and 52 in
+  Coin Heaven (row 6 cols 15..30 and 34..49, row 5 cols 53..59 and 71..80, row
+  11 cols 85..87). Jumping board at (126,11).
+- Sub-rooms: Coin Heaven (room 1) is 96x15, solid cloud floor row 13 cols
+  0..3 and 5..82 (hole at col 4, no row 14), 12 solid cloud blocks at (32,8),
+  (51,7), (51,8), (61,7), (61,8), (67,6), (68,6), (71,6), (73,6), (75,6),
+  (77,6), (79,6), the room-1 RightPlatform `$2a` at (16,10) (3 tiles, 1
+  px/tick, stops at col 96), no enemies. Underground bonus (room 2) is 16x15,
+  floor rows 13..14, wall col 0 rows 2..12, 35 bricks + 12 coins in the SMB1
+  brick cluster layout, exit pipe cells local cols 13..15 rows 11..12 with
+  shaft col 15 rows 2..10.
+- Enemies: 33 entries in the main room: 14 Goombas (singles 37,139,140; group
+  triples at 56, 85 row 9, 157; pair at 97), 7 green Koopas (65, 101, 149,
+  152, 170, 188, 191), 5 green Paratroopas (25, 28, 165, 168, 171), 2 Hammer
+  Bros at (113,9) and (116,13), 5 Piranha Plants on pipes (32,10), (38,9),
+  (57,10), (67,11), (103,9).
+- Warps/flow: pipe (38,9) DownOnPipe -> bonus room 2 DropFromTop col 2; bonus
+  exit (13,11) RightIntoMouth -> main room 0 EmergeStanding at col 68 feet row
+  11; VineBrick (131,5) -> Coin Heaven room 1 DropFromTop col 2; falling off
+  the Coin Heaven cloud returns to the main room at page 10 (col 160 + 40 px,
+  `coinHeavenExitX=160`, `coinHeavenRoom=1`). Clearing 3-1 (flagpole col 200)
+  advances to World 3-2 behind the `WORLD 3-2` card keeping the hero's power
+  form; `--level 3-1`/`31`; viewer Enter cycles 2-4 -> 3-1 -> 3-2; bench `w31`
+  stages start blocks, staircase+bridge, water pillar, brick rows + Hammer
+  Bros, spring/vine, block columns, ten-coin brick + pillars, end staircase,
+  flagpole/castle, then the bonus room and Coin Heaven.
+
+## World 3-2 (219x15 night ground level, MarioWiki NES map + SMB1 L_GroundArea22)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 3-2.png` decoded by
+  `_ref/tools/gen_tilemap_3_2.py` into scene `level_3_2` and by
+  `gen_level_data.py` into `level_data::level_3_2`; SMB1 `L_GroundArea22` /
+  `E_GroundArea22`, header `$96 $31`: 300-second timer, background scenery 3
+  (trees/fences), background colour control 6 = black backdrop
+  (`RoomTheme::Night`), Overworld BGM. One 219x15 room; no tiles appended.
+- Terrain: ground rows 13..14 with 2-tile pits at cols 80..81, 123..124 and
+  128..129; hard pillars (49,12), (60,10..12), (75,11..12), (79,11..12),
+  (126,11..12); staircase cols 192..200 capped at 8 (cols 199,200 row 5);
+  flagpole col 209 (ball row 2, base row 12); short start castle col 0 and
+  short end castle col 213. Spawn col 2 feet row 13; checkpoint page 6
+  col 96.
+- Blocks/coins: 4 blocks — power `?` at (60,6), StarBrick (77,5), TenCoinBrick
+  (77,9), plain brick (126,6); 7 coins at (55..57,9) and (168..171,6); one
+  pipe at (169,10) h3 with a Piranha Plant; no hidden blocks or trampolines.
+- Enemies (36 entries = `kMaxEnemies`): 15 Goombas (triples at 27, 74, 122,
+  182, 191), 19 green Koopas (singles 17, 66, 78, 111, 134, 175; triples 36,
+  143, 165; pairs 46, 153), 1 green Paratroopa at 92, 1 Piranha Plant at
+  (169,10).
+- Flow: flagpole col 209 -> `WORLD 3-3` card; `--level 3-2`/`32`; bench `w32`
+  stages the stone post + `?` block, star/ten-coin bricks, the two pits +
+  brick stack, the coins + Piranha pipe and the end staircase/flagpole/castle.
+
+## World 3-3 (163x15 night athletic level, MarioWiki NES map + SMB1 L_GroundArea1)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 3-3.png` decoded by
+  `_ref/tools/gen_tilemap_3_3.py` into scene `level_3_3` and by
+  `gen_level_data.py` into `level_data::level_3_3`; SMB1 `L_GroundArea1` /
+  `E_GroundArea1`, header `$94 $11`: 300-second timer, background scenery 1
+  clouds, background colour control 4 = black backdrop (`RoomTheme::Night`),
+  Overworld BGM. One 163x15 room. The shared tileset appends its last two
+  flat tiles: `pulley_bar` (index 84, non-solid pulley bar line) and
+  `pulley_wheel` (index 85, non-solid pulley wheel dot); tileset 86 cells.
+- Terrain: start ground cols 0..15 and end ground cols 144..162 (rows
+  13..14), open sky between; 20 tree ledges with a solid green cap row and
+  non-solid tall shafts down to row 14: (18,10,5), (22,7,6), (30,13,3),
+  (36,12,7), (43,9,4), (46,11,10), (47,7,6), (55,3,4), (65,7,3), (65,13,16),
+  (69,7,3), (73,7,3), (77,4,3), (84,11,4), (97,9,3), (104,5,4), (107,11,5),
+  (108,7,3), (116,13,3), (119,10,12); one power-up `?` block at (49,3); 22
+  open coins; start short castle col 0, end tall castle col 156, flagpole col
+  151 (ball row 2, base row 12). Spawn col 2 feet row 13; checkpoint page 4
+  col 65.
+- Lifts (11 = `kMaxPlatforms` 12): six `$28` horizontal lifts (3 tiles wide,
+  3-tile left window, 0.5 px/tick, start left): (30,4), (33,8), (94,9),
+  (96,5), (103,11), (132,6); one `$29` flimsy lift at (60,6) (3 tiles, falls
+  once stood on); two `$24` balance pairs linked by platform index: A (81,6)
+  <-> B (88,8) with travel rows 5..9, and A (136,5) <-> B (140,8) with travel
+  rows 5..8. Pulley tiles at row 2 over cols 82..89 and 137..141; the scene
+  draws the 2 px white vertical ropes dynamically in `drawPlatforms` from the
+  pulley bar to each balance platform top (the rope tile 83 stays in the
+  generator meta only).
+- Enemies: 7 entries — Goomba (26,7), red Koopas (52,7), (54,11), (73,13),
+  (124,10), (126,10), red Paratroopa (114,6). No hidden blocks.
+- Flow: flagpole col 151 -> `WORLD 3-4` card; `--level 3-3`/`33`; bench `w33`
+  stages the first ledge, high `?`-block ledge, long ledge + towers, the first
+  pulley with the balance pair (hero rides the left platform), the high coin
+  ledge, the right end of the Koopa ledge, the end-ground pulley/flagpole and
+  the flagpole/castle view.
+
+## World 3-4 (160x15 castle level, MarioWiki NES map + SMB1 L_CastleArea4 / E_CastleArea4)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 3-4.png` decoded by
+  `_ref/tools/gen_tilemap_3_4.py` into scene `level_3_4` and by
+  `gen_level_data.py` into `level_data::level_3_4`; SMB1 `L_CastleArea4` /
+  `E_CastleArea4`, area `$63`, header `$9b $07`: 300-second timer, Castle
+  room (black backdrop, Castle BGM), no foreground layer. One 160x15 room;
+  734 brick cells; the reference sheet matches the SMB1 solid prediction
+  exactly (0 diffs). The shared gray `castle_brick` tile (index 71) is reused;
+  no tiles appended.
+- Terrain/objects: 3-row brick ceiling rows 2..4; start stairs (cols 0..2 rows
+  7..9); 4 opening pits (cols 16..17, 21..22, 26..27, 31..32 rows 13..14,
+  blank non-lava); 6 lava pools rows 13..14 at cols 46..47, 88..89, 96..98,
+  102..104, 108..110 and 128..140; 9 SMB1 EmptyBlocks as permanent hard
+  terrain at (19,11), (24,11), (29,11), (54,5), (54,11), (64,5), (64,11),
+  (80,5), (80,11); 3 `?` blocks at (42..44,9) with the middle one a power-up
+  (outer two are coins); 3 open coins at (81..83,6); bridge wall blocks
+  cols 53..55 / 63..65 / 79..81 row 12 and the long wall cols 118..127;
+  bridge span cols 128..140 row 10 over the lava; axe pillar col 141 rows
+  9..12 with the axe at (141,8); hanging ledge cols 142..143 rows 3..5;
+  col-bricks cols 132..133 rows 3..5; retainer at col 153. Spawn col 2 feet
+  row 7; no checkpoint/flagpole/castles.
+- Hazards/lifts: 9 short slow fire bars: six `$1d` counter-clockwise at
+  (19,11), (24,11), (29,11), (54,5), (64,5), (80,11) and three `$1b` clockwise
+  at (54,11), (64,11), (80,5); 6 Podoboos at cols 16, 26 (over the opening
+  pits) and 88, 97, 103, 109 (lava surface row 13); one 2-tile horizontal lift
+  `$28` at (138,6) with window cols 135..138 (0.5 px/tick, starts left);
+  standalone Bowser's Flame stream from col 103 (`flameSpawnX=103`).
+- Boss/flow: boss room `world=3` (fake Bowser = Buzzy Beetle, `fakeKind=3`)
+  at col 135 feet row 10 on the 13-tile bridge cols 128..140 row 10; axe at
+  (141,8); retainer col 153. Touching the axe collapses the bridge, drops
+  Bowser, plays the 3-line retainer message and returns to the title with the
+  run reset (3-4 is the last implemented level); `--level 3-4`/`34`; bench
+  `w34` stages the opening pits + fire bars, the `?` row + first lava pool,
+  the double fire-bar pillars, the coins + pillar, the Podoboo platforms, the
+  triple lava pools, the bridge wall, the bridge + Buzzy Bowser + axe and the
+  axe grab/bridge collapse/retainer message/title return.
+
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
 `src/rules/Levels.{h,cpp}` (`LevelDef`: ordered rooms with theme, size, solid
@@ -1061,7 +1253,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`, `level_2_1_meta.json`, `level_2_2_meta.json`, `level_2_3_meta.json`, `level_2_4_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}`, `superpixelroot_level_2_1.{h,cpp}`, `superpixelroot_level_2_2.{h,cpp}`, `superpixelroot_level_2_3.{h,cpp}`, `superpixelroot_level_2_4.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`, `level_2_1_meta.json`, `level_2_2_meta.json`, `level_2_3_meta.json`, `level_2_4_meta.json`, `level_3_1_meta.json`, `level_3_2_meta.json`, `level_3_3_meta.json`, `level_3_4_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}`, `superpixelroot_level_2_1.{h,cpp}`, `superpixelroot_level_2_2.{h,cpp}`, `superpixelroot_level_2_3.{h,cpp}`, `superpixelroot_level_2_4.{h,cpp}`, `superpixelroot_level_3_1.{h,cpp}`, `superpixelroot_level_3_2.{h,cpp}`, `superpixelroot_level_3_3.{h,cpp}`, `superpixelroot_level_3_4.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, underwater, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -1184,7 +1376,7 @@ based.
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
 (`src/assets/SpritePalette.h`); tilemap background colours use the 4bpp tilemap
-palette exported with each scene (shared by the 1-1, 1-2, 1-3, 1-4, 2-1 and 2-2 art), installed
+palette exported with each scene (shared by the 1-1..3-4 art), installed
 once by each level's `init()`.
 
 ## Verification and known limitations
@@ -1393,6 +1585,59 @@ Verified:
   bridge collapsing, 830 Bowser falling, 980 retainer message, 1020 title;
   viewer `--level 2-4` capture `VIEW 2-4 R1/1 COL 2/160`). Verification is
   bench captures + host tests only; no human playthrough of 2-4 yet.
+- World 3 (3-1, 3-2, 3-3, 3-4): `_ref/tools/gen_tilemap_3_1.py`..`_3_4.py`
+  decode the SMB1 areas into scenes `level_3_1` (210x30, three rooms)..
+  `level_3_4` (160x15) and `gen_level_data.py` emits `level_data::level_3_1`..
+  `level_3_4`; the shared tileset grows from 84 to **86 cells** (last two
+  tiles appended by 3-3: `pulley_bar` 84, `pulley_wheel` 85; 3-1/3-2/3-4
+  append none; the earlier generated scene files stay byte-identical).
+  Engine additions: `RoomTheme::Night` (black backdrop, Overworld BGM, not a
+  sky theme), `kMaxPlatforms` 8->12, `kMaxFireBars` 8->12, `LevelId`
+  World31..World34 (`Count = 12`), `nextLevel`/`advanceLevel` 2-4 -> 3-1 ->
+  3-2 -> 3-3 -> 3-4 -> title, world-select 3 -> 3-1, scene `LevelVisuals`
+  entries, dynamic Balance-rope drawing in `drawPlatforms`, native/bench
+  `--level 3-1..3-4`/`31..34` and bench scenarios `w31`..`w34`.
+  `pio test -e host_test`: **125/125 PASS** (6 new tests:
+  `test_world31_layout_blocks_and_rooms`,
+  `test_world31_warps_beanstalk_and_checkpoint`,
+  `test_world31_flagpole_advances_to_world32`,
+  `test_world32_layout_enemies_and_flow`,
+  `test_world33_layout_enemies_and_platforms`,
+  `test_world34_layout_hazards_and_boss_flow`; updated 2-4 retainer flow to
+  the WORLD 3-1 card and nextLevel 2-4 -> 3-1). `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS: ESP32 RAM
+  64,732 B = 19.8 % (+464 B), Flash 778,501 B ST7789 / 778,865 B ILI9341 =
+  59.4 % (+80,596 B over 2-4). Bench (zero frames over 16.7 ms in all):
+  `w31` 1100 frames mean 257 us max 428 us, final level=8 room=1 px=34.00
+  py=193.00 (Coin Heaven) after the start blocks, staircase+bridge, water
+  pillar, brick rows + Hammer Bros, spring/vine, block columns, ten-coin +
+  pillars, end staircase, flagpole/castle, bonus room and Coin Heaven;
+  `w32` 760 frames mean 253 max 474, final level=9 room=0 px=3042.00
+  py=192.99 (end staircase); `w33` 1000 frames mean 189 max 335, final
+  level=10 room=0 px=2370.00 py=192.99 score=400 coins=2 (flagpole/castle
+  view); `w34` 1100 frames mean 214 max 662, final level=11 room=0
+  px=2114.00 py=145.00 (title after the retainer message). Regressions `w24`
+  (2114.00/145.00), `w23` (3714.80/193.00 score 11000), `w14`
+  (452.00/280.25) and `idle` (34.00/192.99) unchanged with zero slow frames;
+  bench RAM World=12,344 B, SceneTotal=24,424 B. Bench captures inspected
+  (`%TEMP%\opencode\w3shots5\w31.png`: 130 start blocks, 210 staircase +
+  bridge, 300 pillar/bridge/Goombas, 390 brick rows + Hammer Bros, 480
+  jumping board + steps/vine brick, 580 block columns, 680 ten-coin brick +
+  pillars, 760 end staircase, 880 flagpole/castle, 1000 underground bonus,
+  1090 Coin Heaven; `w3shots6\w32.png`: 140 post + `?` + coins, 250 bricks
+  + posts, 360 pit + brick stack, 480 coins + Piranha pipe, 630/750 end
+  staircase/castle; `w3shots4\w33.png`: 130 first ledge + Goomba, 230 high
+  `?`/coin ledge, 330 long ledge + towers + pulley, 430 first pulley +
+  balance pair with hero riding, 530 high coin ledge, 630 Koopa ledge +
+  second pulley, 730 end pulley + flagpole, 830/990 flagpole/castle;
+  `w3shots2\w34.png`: 130 opening pits/fire bars, 230 `?` row + lava, 330
+  double fire-bar pillars, 430 coins + pillar, 530 Podoboo platforms, 630
+  triple lava pools, 730 bridge wall, 830 bridge + Buzzy Bowser + lift +
+  axe, 900 bridge collapsing/Bowser falling). The staged bench scenarios
+  clear the room's walkers at the first teleport so the teleports stay
+  deterministic (the enemy tables are covered by the host tests and the
+  first 100 scripted frames). Verification is bench captures + host tests
+  only; no human playthrough of World 3 yet.
 - Player animation adoption (iso tilemap demo pattern): `assets/PlayerSprites.{h,cpp}`
   wraps the Mario banks into `PlayerFrame{ sprite, flipX, footY }` tables and
   `drawPlayer` resolves poses instead of the old duplicated small/big
@@ -1722,6 +1967,17 @@ Known limitations / not verified:
   `FlameYPosData` cycle; the small vertical lifts use the port's 0.5 px/tick
   wrap model (rows 1..13); the hard-mode-only `$4x` fire bars and Podoboos
   are not loaded; ESP32 was built but not flashed with this build.
+- World 3 (3-1..3-4) is covered by host tests/bench captures, not a human
+  playthrough: `w31`..`w34` stage each landmark and clear the room walkers at
+  the first teleport so the staged teleports stay deterministic (enemy tables
+  and warp/flow logic are covered by the host tests and the first 100
+  scripted frames); 3-3's balance ropes are drawn dynamically by the scene
+  between the pulley bar and each platform top (the rope tile is only used in
+  the generator meta); `kMaxEnemies` is exactly 36 in 3-2 and `kMaxPlatforms`
+  is exactly 12 for 3-3's 11 lifts; 3-3's conveyor of `$28` horizontal lifts
+  uses the same constant-speed 3-tile-left-window wrap model as earlier
+  levels; hard-mode-only enemy entries are not loaded; ESP32 was built but
+  not flashed with this build.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
   overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
   bonus-room bodies/draw and the exit pipe back were verified from a direct
@@ -1733,10 +1989,11 @@ Known limitations / not verified:
 - General SMB1 fidelity batch (T1-T19): World 1-3 authors the athletic
   lift and red Koopa/Paratroopa systems; World 1-4 authors the castle hazards
   and boss room (lava pools, fire bars, hidden coin blocks, bridge/axe,
-  retainer message); Flimsy/Balance platforms, trampolines, underwater rooms,
-  cannons, vine blocks and Coin Heaven warps still have no authored level data
-  (covered by the host tests plus the dedicated bench scenarios/captures
-  above). Podoboos are placed in 2-4 (two over the first pool); none in 1-4
+  retainer message); trampolines, underwater rooms, cannons and vine blocks
+  still have no authored level data (covered by the host tests plus the
+  dedicated bench scenarios/captures above); Flimsy/Balance platforms are now
+  authored in 3-3 and the Right platform in 2-1/3-1. Podoboos are placed in
+  2-4 (two over the first pool), 3-4 (six) and 1-4 (none)
   (hard-mode-only entries skipped). Hurry-up is a 1.5x tempo factor on the area music
   (SMB1 uses a separate short loop), pause is rules-level only in
   `Phase::Playing` with no overlay or saved state, audio (including the
