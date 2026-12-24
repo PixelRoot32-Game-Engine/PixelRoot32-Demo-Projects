@@ -1,0 +1,25 @@
+{
+ "brick": 71,
+ "pipe_tl": 21,
+ "pipe_tr": 22,
+ "pipe_bl": 29,
+ "pipe_br": 30,
+ "loops": [
+  76,
+  140
+ ],
+ "bridge": [
+  160,
+  10,
+  13
+ ],
+ "axe": [
+  173,
+  8
+ ],
+ "chain": [
+  172,
+  9
+ ],
+ "retainer": 185
+}

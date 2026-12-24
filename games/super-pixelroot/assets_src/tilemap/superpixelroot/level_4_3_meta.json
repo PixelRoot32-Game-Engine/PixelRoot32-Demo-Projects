@@ -1,0 +1,17 @@
+{
+ "question": 11,
+ "hard": 13,
+ "coin": 47,
+ "ground_top": 59,
+ "ground_body": 42,
+ "cap": [
+  86,
+  87,
+  88
+ ],
+ "stem_top": 89,
+ "stem_body": 90,
+ "pulley_bar": 84,
+ "pulley_wheel": 85,
+ "castle_wall": 12
+}
