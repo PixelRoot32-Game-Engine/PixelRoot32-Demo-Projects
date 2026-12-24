@@ -582,7 +582,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     engineMovedPlayer_ = false;
     pendingWarp_ = 0xFF;
     timeTick_ = 0;
-    timeLeft = kInitialTime;
+    timeLeft = d.timeLimit;
     paused = false;
     freezeTick_ = false;
     checkpointReached_ = false;
@@ -688,6 +688,8 @@ void World::advanceLevel() {
     if (level == LevelId::World11) {
         // Next level keeps the hero's power form, behind the WORLD card.
         startLevelWithCard(LevelId::World12, true);
+    } else if (level == LevelId::World12) {
+        startLevelWithCard(LevelId::World13, true);
     } else {
         // Last level implemented so far: back to the title, keeping the
         // session Hard Mode unlock / world selection.

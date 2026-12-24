@@ -17,7 +17,7 @@ namespace superpixelroot::rules {
  * `LevelDef` entry here.
  */
 
-enum class LevelId : uint8_t { World11 = 0, World12 = 1, Count = 2 };
+enum class LevelId : uint8_t { World11 = 0, World12 = 1, World13 = 2, Count = 3 };
 
 enum class RoomTheme : uint8_t {
     Overworld = 0, Underground = 1, Athletic = 2, Castle = 3, Underwater = 4
@@ -119,6 +119,8 @@ struct LevelDef {
     int bossX, bossY;                          ///< spawn column, feet tile row
     int axeX, axeY;                            ///< axe tile
     int bridgeX, bridgeY, bridgeWidth;         ///< bridge span in tiles
+    /// SMB1 level time limit in seconds (400 for 1-1/1-2, 300 for 1-3).
+    uint16_t timeLimit;
 };
 
 const LevelDef& levelDef(LevelId id);

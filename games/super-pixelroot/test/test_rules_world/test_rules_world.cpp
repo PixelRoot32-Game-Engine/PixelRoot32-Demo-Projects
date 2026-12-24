@@ -932,7 +932,7 @@ void test_world12_pipe_b_coin_room_and_pipe_c_back(void) {
                              w.player.x + static_cast<float>(w.player.width) * 0.5f);
 }
 
-void test_world12_pipe_d_to_end_flagpole_and_new_game(void) {
+void test_world12_pipe_d_to_end_flagpole_and_world13_card(void) {
     World w;
     w.debugStartInRoom(LevelId::World12, 1);
     TEST_ASSERT_EQUAL_UINT8(1, w.room);
@@ -968,22 +968,209 @@ void test_world12_pipe_d_to_end_flagpole_and_new_game(void) {
     }
     TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
 
-    // Start after the last implemented level returns to the title screen.
+    // Clearing 1-2 advances behind the WORLD 1-3 card, keeping the hero.
     InputState start;
     start.start = true;
-    w.debugStep(start);
-    TEST_ASSERT_TRUE(w.phase == Phase::Title);
-    // Start on the title announces WORLD 1-1 and begins 1-1 fresh.
-    w.debugStep(InputState{});   // release Start
+    w.player.big = true;
     w.debugStep(start);
     TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
-    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World11);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World13);
     stepN(w, World::kWorldCardTicks);
-    TEST_ASSERT_TRUE(w.level == LevelId::World11);
+    TEST_ASSERT_TRUE(w.level == LevelId::World13);
     TEST_ASSERT_EQUAL_UINT8(0, w.room);
     TEST_ASSERT_TRUE(w.phase == Phase::Playing);
-    TEST_ASSERT_EQUAL_UINT32(0, w.score);
-    TEST_ASSERT_EQUAL_UINT8(3, w.lives);
+    TEST_ASSERT_TRUE(w.player.big);
+}
+
+void test_world13_layout_blocks_and_coins(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World13);
+    TEST_ASSERT_TRUE(w.level == LevelId::World13);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("1-3", w.def().label);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Athletic);
+    TEST_ASSERT_EQUAL_UINT16(300, w.timeLeft);
+    TEST_ASSERT_EQUAL_INT(164, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(15, w.mapHeight());
+
+    // One power-up ? block at (59,10); 23 open coins; no hidden blocks.
+    TEST_ASSERT_EQUAL_INT(1, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(59, w.blocks[0].tx);
+    TEST_ASSERT_EQUAL_INT(10, w.blocks[0].ty);
+    TEST_ASSERT_TRUE(w.blocks[0].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.findBlock(59, 10) >= 0);
+    TEST_ASSERT_EQUAL_INT(23, w.coinCount);
+    TEST_ASSERT_EQUAL_INT(0, w.def().hiddenBlockCount);
+
+    // Terrain: start/end ground, the gap, an island top + shaft, hard block.
+    TEST_ASSERT_TRUE(w.isCellSolid(0, 13));
+    TEST_ASSERT_TRUE(w.isCellSolid(15, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(16, 13));   // gap after the start ground
+    TEST_ASSERT_TRUE(w.isCellSolid(129, 13));   // end ground starts at col 129
+    TEST_ASSERT_TRUE(w.isCellSolid(163, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(40, 4));     // tall island top row
+    TEST_ASSERT_FALSE(w.isCellSolid(40, 5));    // top overhang, shaft is 41..45
+    TEST_ASSERT_TRUE(w.isCellSolid(41, 5));
+    TEST_ASSERT_TRUE(w.isCellSolid(45, 14));    // shaft reaches the room bottom
+    TEST_ASSERT_TRUE(w.isCellSolid(59, 10));    // ? block tile
+    TEST_ASSERT_TRUE(w.isCellSolid(140, 10));   // hard-block pyramid
+
+    // Decorative map art is not solid: castle wall, flagpole, cloud.
+    TEST_ASSERT_FALSE(w.isCellSolid(2, 9));
+    TEST_ASSERT_FALSE(w.isCellSolid(152, 5));
+    TEST_ASSERT_FALSE(w.isCellSolid(18, 2));
+
+    // 1-1/1-2 keep the 400-second limit.
+    World a;
+    a.debugStartInLevel(LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT16(400, a.timeLeft);
+    World b;
+    b.debugStartInLevel(LevelId::World12);
+    TEST_ASSERT_EQUAL_UINT16(400, b.timeLeft);
+}
+
+void test_world13_enemy_table_matches_original(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World13);
+    TEST_ASSERT_EQUAL_INT(8, w.enemyCount);
+    int goombas = 0, reds = 0, paras = 0;
+    bool goomba80 = false;
+    bool koopa30 = false;
+    bool para74 = false;
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        if (e.type == EnemyType::Goomba) ++goombas;
+        if (e.type == EnemyType::RedKoopa) ++reds;
+        if (e.type == EnemyType::ParatroopaRed) ++paras;
+        if (e.type == EnemyType::Goomba && e.spawnX == 80 &&
+            e.spawnFeetRow == 5) {
+            goomba80 = true;
+        }
+        if (e.type == EnemyType::RedKoopa && e.spawnX == 30 &&
+            e.spawnFeetRow == 5) {
+            koopa30 = true;
+        }
+        if (e.type == EnemyType::ParatroopaRed && e.spawnX == 74 &&
+            e.spawnFeetRow == 5) {
+            para74 = true;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(3, goombas);
+    TEST_ASSERT_EQUAL_INT(3, reds);
+    TEST_ASSERT_EQUAL_INT(2, paras);
+    TEST_ASSERT_TRUE(goomba80);
+    TEST_ASSERT_TRUE(koopa30);
+    TEST_ASSERT_TRUE(para74);
+}
+
+void test_world13_platforms_move_and_wrap(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World13);
+    TEST_ASSERT_EQUAL_INT(4, w.platformCount);
+
+    // Platform 0: vertical lift at col 55 row 6, rows 1..13, starts down.
+    const Platform& v = w.platforms[0];
+    TEST_ASSERT_TRUE(v.kind == PlatformKind::Vertical);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 55.0f * 16.0f, v.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f, v.y);
+    TEST_ASSERT_EQUAL_INT(48, v.w);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f * 16.0f, v.minY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f, v.maxY);
+    TEST_ASSERT_TRUE(v.dir > 0);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, v.speed);
+
+    // Platforms 1..3: horizontal lifts, 3 tiles wide, 3-tile window left.
+    struct Expect { int x, row; };
+    const Expect exp[3] = {{86, 8}, {94, 9}, {131, 6}};
+    for (int i = 0; i < 3; ++i) {
+        const Platform& p = w.platforms[1 + i];
+        TEST_ASSERT_TRUE(p.kind == PlatformKind::Horizontal);
+        TEST_ASSERT_EQUAL_INT(48, p.w);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, static_cast<float>(exp[i].x) * 16.0f,
+                                 p.x);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, static_cast<float>(exp[i].row) * 16.0f,
+                                 p.y);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                                 static_cast<float>(exp[i].x - 3) * 16.0f,
+                                 p.minX);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                                 static_cast<float>(exp[i].x) * 16.0f,
+                                 p.maxX);
+        TEST_ASSERT_TRUE(p.dir < 0);
+    }
+
+    // One tick moves the vertical lift down and the horizontal ones left.
+    w.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f + 0.5f, w.platforms[0].y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 86.0f * 16.0f - 0.5f, w.platforms[1].x);
+
+    // Horizontal lift wraps to its start column after crossing minX.
+    World h;
+    h.debugStartInLevel(LevelId::World13);
+    stepN(h, 96);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 83.0f * 16.0f, h.platforms[1].x);
+    h.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 86.0f * 16.0f, h.platforms[1].x);
+
+    // Vertical lift wraps from maxY to minY.
+    World q;
+    q.debugStartInLevel(LevelId::World13);
+    stepN(q, 224);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f, q.platforms[0].y);
+    q.debugStep(InputState{});
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f * 16.0f, q.platforms[0].y);
+
+    // Rules-side carrying: standing on a horizontal lift moves with it.
+    World c;
+    c.debugStartInLevel(LevelId::World13);
+    const float px = c.platforms[1].x;
+    c.teleportPlayerFeet(px + 24.0f, c.platforms[1].y);
+    c.player.onGround = true;
+    const float startX = c.player.x;
+    stepN(c, 4);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, startX - 2.0f, c.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, px - 2.0f, c.platforms[1].x);
+}
+
+void test_world13_checkpoint_flagpole_and_title(void) {
+    // Checkpoint page 4: the safe island under the CHECK POINT label (col 65).
+    World w;
+    w.debugStartInLevel(LevelId::World13);
+    w.teleportPlayerFeet(78.0f * 16.0f, 6.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.cameraX >= 65.0f * 16.0f);
+    w.hurtPlayerForTest();
+    for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_EQUAL_UINT8(2, w.lives);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 65.0f * 16.0f + 2.0f, w.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+
+    // Flagpole at col 152; 1-3 is the last level, so clear returns to title.
+    World f;
+    f.debugStartInLevel(LevelId::World13);
+    f.player.x = 152.0f * 16.0f + 8.0f - static_cast<float>(f.player.width);
+    f.player.y = 150.0f;
+    f.player.onGround = false;
+    f.debugStep(InputState{});
+    TEST_ASSERT_TRUE(f.phase == Phase::FlagSlide);
+    int guard = 0;
+    while (f.phase != Phase::LevelComplete && guard++ < 1200) {
+        f.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(f.phase == Phase::LevelComplete);
+    InputState start;
+    start.start = true;
+    f.debugStep(start);
+    TEST_ASSERT_TRUE(f.phase == Phase::Title);
+    f.debugStep(InputState{});
+    f.debugStep(start);
+    TEST_ASSERT_TRUE(f.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(f.cardLevel() == LevelId::World11);
 }
 
 void test_world12_moving_platforms_move_and_carry(void) {
@@ -2427,7 +2614,8 @@ void test_level_spawns_are_clear(void) {
     // body column for small and big hero, free cells to the right, and solid
     // ground under the feet. (Walking from the spawn is an engine-driven path
     // covered by the bench `walk --level 1-2` / `walk --level 1-1` runs.)
-    const LevelId levels[] = {LevelId::World11, LevelId::World12};
+    const LevelId levels[] = {LevelId::World11, LevelId::World12,
+                              LevelId::World13};
     for (LevelId id : levels) {
         World w;
         w.debugStartInLevel(id);
@@ -4801,7 +4989,11 @@ int main(int, char**) {
     RUN_TEST(test_world12_start_pipe_a_to_underground);
     RUN_TEST(test_world12_intro_is_autonomous);
     RUN_TEST(test_world12_pipe_b_coin_room_and_pipe_c_back);
-    RUN_TEST(test_world12_pipe_d_to_end_flagpole_and_new_game);
+    RUN_TEST(test_world12_pipe_d_to_end_flagpole_and_world13_card);
+    RUN_TEST(test_world13_layout_blocks_and_coins);
+    RUN_TEST(test_world13_enemy_table_matches_original);
+    RUN_TEST(test_world13_platforms_move_and_wrap);
+    RUN_TEST(test_world13_checkpoint_flagpole_and_title);
     RUN_TEST(test_world12_moving_platforms_move_and_carry);
     RUN_TEST(test_world12_brick_break_marks_revision);
     RUN_TEST(test_world12_block_contents_match_original);

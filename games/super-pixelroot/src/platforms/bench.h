@@ -10,10 +10,10 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | w13 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
 //                 (default: runjump)
 //   frames        frame count override
-//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13); default 1-1
 //   --room <n>    with --level, start in a room of that level (default 0)
 //   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
@@ -35,6 +35,7 @@
 //             walls and enemies ahead (soak test of the whole play loop)
 //   w12       start in World 1-2: run right into the start pipe, then run/jump
 //             through the underground room (warps, platforms, enemies)
+//   w13       start in World 1-3: run/jump right across the sky islands
 //   underground  start directly in the 1-2 underground room (densest room)
 //   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
 //             gap), crouch-slides under it and stands up after; must pass x=896
@@ -284,9 +285,9 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "fireworks") {
         return;
     }
-    if (scenario == "w12" || scenario == "underground") {
+    if (scenario == "w12" || scenario == "w13" || scenario == "underground") {
         // Run right and pulse jumps: crosses the start pipe warp into the
-        // underground room and exercises warps, platforms and enemies.
+        // underground room (w12) or the World 1-3 islands (w13).
         in.right = true;
         in.run = true;
         in.jump = (frame % 48) < 12;
@@ -305,6 +306,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "full") return 1200;
     if (scenario == "auto") return 3600;
     if (scenario == "w12") return 1200;
+    if (scenario == "w13") return 900;
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
@@ -511,6 +513,8 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInBonusRoom();
     } else if (scenario == "w12") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World12);
+    } else if (scenario == "w13") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World13);
     } else if (scenario == "underground") {
         superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
     } else if (scenario == "slide" || scenario == "crawl") {
@@ -644,8 +648,10 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugSetTimeLeft(99);
     } else if (!levelArg.empty()) {
+        const bool world13 = (levelArg == "1-3" || levelArg == "13" || levelArg == "3");
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
-        const auto id = world12 ? superpixelroot::rules::LevelId::World12
+        const auto id = world13 ? superpixelroot::rules::LevelId::World13
+                      : world12 ? superpixelroot::rules::LevelId::World12
                                 : superpixelroot::rules::LevelId::World11;
         if (roomArg >= 0) {
             superPixelrootScene.debugStartInRoom(id, static_cast<uint8_t>(roomArg));

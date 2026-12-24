@@ -33,6 +33,7 @@
 #include "generated/audio/smb_sfx.h"
 #include "generated/tilemaps/superpixelroot_level_1_1.h"
 #include "generated/tilemaps/superpixelroot_level_1_2.h"
+#include "generated/tilemaps/superpixelroot_level_1_3.h"
 
 namespace pr32 = pixelroot32;
 
@@ -103,6 +104,13 @@ const LevelVisuals kLevelVisuals[] = {
         &level_1_2::behavior_layers[0],
         &level_1_2::init,
         192 * 45,
+    },
+    {
+        &level_1_3::background,
+        &level_1_3::SUPERPIXELROOT_LEVEL_1_3_ROOM_LAYER,
+        &level_1_3::behavior_layers[0],
+        &level_1_3::init,
+        164 * 15,
     },
 };
 

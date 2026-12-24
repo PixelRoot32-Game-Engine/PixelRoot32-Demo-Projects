@@ -1,6 +1,6 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. Worlds 1-1 and 1-2** for the PixelRoot32
+Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2 and 1-3** for the PixelRoot32
 Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
@@ -11,7 +11,10 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   scene per level and one shared tileset: `level_1_1` is a 211×30 scene placed
   as in the reference sheet (overworld rows 0..14, bonus room at cols 48..63
   rows 15..29, declared as Room 1), `level_1_2` is a 192×45 scene holding four
-  Rooms (start overworld, underground, coin room, end overworld).
+  Rooms (start overworld, underground, coin room, end overworld);
+  `level_1_3` is a 164x15 one-room athletic sky scene (MarioWiki NES map +
+  SMB1 `L_GroundArea7`/`E_GroundArea7`: 17 green-topped islands, 4 lifts,
+  hard-block pyramid, one power-up `?` block, flagpole and start/end castles).
 - Engine physics (`PIXELROOT32_ENABLE_PHYSICS=1`): SMB movement and collision run
   through `KinematicActor::moveAndSlide` against merged static tile bodies;
   World 1-2's vertical moving platforms are one-way `KinematicActor` floors whose
@@ -38,11 +41,13 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `PRESS START`); no 2-player/Luigi/Select mode.
 - Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
   `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
-  for the next level; clearing the last implemented level returns to the title.
+  for the next level: 1-1 -> 1-2 -> 1-3 (keeping the hero's power form), and
+  clearing 1-3 (the last implemented level) returns to the title.
 - Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
   On the title, Start begins a new game and A+Start (Z+Enter) continues from
   the start of the saved world; both reset score, coins and lives to 3.
-- SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96. Once the camera reaches
+- SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96, 1-3 page 4 col 65 (the
+  island under the `CHECK POINT` label). Once the camera reaches
   that page, a lost life respawns at the left edge of the checkpoint page
   (same room, small hero); before it, the room restarts at its start. Dying in
   a 1-2 room keeps that room (underground/end) instead of replaying the intro.
@@ -319,8 +324,10 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   engine physics are skipped and the scene pauses/resumes the MusicPlayer;
   the `pause` bench scenario runs right, holds inputs through a pause
   (frames 10..49) and resumes at frame 50.
-- No level uses the new kinds/enemies/trampolines/castle hazards/boss room
-  /underwater rooms/cannons/vine blocks yet (the Coin Heaven sub-rooms and
+- World 1-3 uses the Horizontal lift kind, red Koopas, red Paratroopas and its
+  own 300 s timer; Flimsy/Balance platforms, trampolines, castle hazards/boss
+  room, underwater rooms, cannons, vine blocks and `VineTop` warps still have no
+  authored level data (the Coin Heaven sub-rooms and
   their `VineTop` warps exist in both levels, but no authored block triggers
   them); they are covered by host tests
   (`test_athletic_platform_kinds`,
@@ -352,6 +359,10 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_item_release_direction_always_right`,
   `test_smb1_player_and_enemy_hurtboxes`,
   `test_broken_brick_does_not_swallow_corner_bump`,
+  `test_world13_layout_blocks_and_coins`,
+  `test_world13_enemy_table_matches_original`,
+  `test_world13_platforms_move_and_wrap`,
+  `test_world13_checkpoint_flagpole_and_title`,
   `test_enemy_scoring_table_for_fireball_block_and_star`,
   `test_stomp_chain_and_shell_bulldozer_chain`,
   `test_hurry_up_threshold_and_time_up_kills_big_hero`,
@@ -373,6 +384,7 @@ cd games/super-pixelroot
 pio run -e native
 .pio\build\native\program.exe              # World 1-1
 .pio\build\native\program.exe --level 1-2  # start World 1-2 directly
+.pio\build\native\program.exe --level 1-3  # start World 1-3 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -383,15 +395,16 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, w13, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (89 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (95 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
-fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
+fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, World 1-3
+layout/objects/enemy table/platforms/checkpoint/flagpole/title, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
 platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
@@ -592,8 +605,42 @@ keeping score, coins, lives and power form:
   hard-block staircase, flagpole and castle. The warp-zone area at the right
   end shows `WELCOME TO WARP ZONE!` with pipes 4/3/2 and their digits; those
   three pipes are geometry only (no worlds to warp to yet).
-- Clearing 1-2 starts a fresh game on 1-1. Death restarts the current level
-  from its start room. HUD shows `WORLD 1-2`.
+- Clearing 1-2 advances to World 1-3 behind the `WORLD 1-3` card (hero form kept);
+  clearing 1-3 returns to the title. Death restarts the current level from its
+  start room / checkpoint. HUD shows `WORLD 1-2` or `WORLD 1-3`.
+
+## World 1-3 (164x15 athletic sky level, MarioWiki NES map + SMB1 L_GroundArea7)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 1-3.png` (MarioWiki NES
+  map, 2624x240 = 164x15 tiles) decoded by `_ref/tools/gen_tilemap_1_3.py` into
+  the `level_1_3` ToolSuite scene (one 164x15 room) and `level_data.h`
+  namespace `level_1_3`; HUD glyphs, the `CHECK POINT` label and enemy/lift
+  sprites are stripped from the tilemap. Flat style: green-topped maroon-shaft
+  islands, existing ground/hard-block/`?`/coin/cloud/castle/flagpole art.
+- Layout: start ground cols 0..15 rows 13..14, end ground cols 129..163 rows
+  13..14, 17 island tops (row: cols): 4:40..46, 5:26..30, 5:60..63, 6:76..81,
+  7:104..111, 8:35..39, 9:24..31, 9:70..72, 9:116..119, 9:122..125, 11:98..101,
+  12:18..21, 12:32..34, 13:50..53, 13:59..63, 13:65..69, 13:113..115; 37-tile
+  hard-block pyramid (cols 138..152 rows 5..12); flagpole col 152 rows 2..12;
+  start castle cols 0..4 rows 8..12; end castle cols 155..163 rows 2..12.
+- Objects: one power-up `?` block at (59,10) (`BlockKind::QuestionPower`, no
+  bricks/hidden blocks/warps); 23 coins at the MarioWiki/SMB1 positions
+  (37,2),(38,2),(27..29,4),(60..63,4),(93,94,4),(97,98,4),(85,86,5),(120,121,5),
+  (50,51,6),(33,11),(113..115,12). Spawn col 6 on the start ground.
+- Enemies (SMB1 `E_GroundArea7`; 3 Goombas, 3 red Koopas, 2 red Paratroopas):
+  Goombas (44,4),(46,4) on the tall island and (80,5) one tile above its island;
+  red Koopas (30,5),(110,7),(133,13); red Paratroopas (74,5),(114,6). The
+  hard-mode-only `$17` frenzy entries are not loaded.
+- Moving platforms: vertical lift A at col 55 (3 tiles wide, starts row 6,
+  rows 1..13 wrap, moves down) and horizontal lifts B/C/D at cols 86/94/131
+  (row 8/9/6, 3 tiles wide, constant 0.5 px/tick, `Horizontal` wrap over the
+  3-tile window `x-3..x`, moving left) -- the SMB1 `XMovingPlatform` 52.5 px
+  left/right sweep approximated by the port's wrap model; drawn by the scene.
+- Checkpoint: `checkpointX = 65` (SMB1 page 4; the island under the `CHECK
+  POINT` label, because col 64 is a one-tile gap). `flagRoom=0`,
+  `flagpoleX=152`, `flagpoleTopY=2`, `flagpoleBaseY=12`, `castleX=157` (door
+  centre col 159), `castleY=8`. Time limit 300 s (`LevelDef::timeLimit`).
+  Music: Overworld theme, Athletic sky backdrop.
 
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
@@ -617,7 +664,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, underwater, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -657,7 +704,7 @@ enemy spawns, coin cells, moving platforms, decorative texts).
 The authoring scripts and owner references live in the local, git-ignored
 `_ref/` folder. `_ref/tools/build_assets.py` only authors the inputs
 (`assets_src/` project files + the three `src/assets/` headers) through Python
-generators (`gen_tilemap.py` + `gen_tilemap_1_2.py`, `hero_art.py`,
+generators (`gen_tilemap.py` + `gen_tilemap_1_2.py` + `gen_tilemap_1_3.py`, `hero_art.py`,
 `enemy_item_art.py`, `gen_sprites.py`, `gen_font.py`, `gen_music.py`,
 `gen_sfx.py`, `gen_level_data.py`) and `pr32-assetgen tilemap-save`
 (spec → `.pr32scene.bin`);
@@ -727,19 +774,38 @@ Sizes and proportions follow the NES reference sheets:
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
 (`src/assets/SpritePalette.h`); tilemap background colours use the 4bpp tilemap
-palette exported with each scene (10 colours + transparency, shared by the 1-1
-and 1-2 art), installed once by each level's `init()`.
+palette exported with each scene (shared by the 1-1, 1-2 and 1-3 art), installed
+once by each level's `init()`.
 
 ## Verification and known limitations
 
 Verified:
 
-- `pio run -e native` builds; the native window runs (`--level 1-2` starts
-  World 1-2) and screen captures show the HUD, tilemap, hero and sprites
-  rendering with the expected palette.
-- `pio test -e host_test`: 91/91 cases pass (including World 1-2 pipe A/B/C/D
+- World 1-3: `_ref/NES - Super Mario Bros - Stages - World 1-3.png` decoded by
+  `_ref/tools/gen_tilemap_1_3.py` into the 164x15 `level_1_3` scene and by
+  `gen_level_data.py` into `level_1_3` (1 power-up `?` at (59,10), 23 coins,
+  8 enemies, 4 platforms, 300 s limit, checkpoint col 65). `pio test -e
+  host_test`: 95/95 PASS (`test_world13_layout_blocks_and_coins`,
+  `test_world13_enemy_table_matches_original`,
+  `test_world13_platforms_move_and_wrap`,
+  `test_world13_checkpoint_flagpole_and_title`, plus
+  `test_level_spawns_are_clear` and the 1-2 -> 1-3 card test); `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM 62,220 B
+  = 19.0 %, Flash 561,429 B / 561,805 B = 42.8/42.9 %); all 28 bench scenarios
+  (27 existing + `w13`) ran with zero frames over 16.7 ms; the 27 existing final
+  states are unchanged; `w13` ends at level=2 room=0 px=388.83 py=280.75 (dies
+  on the sky islands, soak). Bench captures inspected
+  (`%TEMP%\opencode\w13_f150.png`: start castle, ground and first island;
+  `w13_qblock.png`: `?` block, 4-coin island, vertical lift; `w13_lifts.png`:
+  hero carried left on a horizontal lift; `w13_end.png`: flagpole, base block
+  and end castle).
+- `pio run -e native` builds; the native window runs (`--level 1-2` / `--level
+  1-3` starts World 1-2 / 1-3) and screen captures show the HUD, tilemap, hero
+  and sprites rendering with the expected palette.
+- `pio test -e host_test`: 95/95 cases pass (including World 1-3 layout/objects/
+  enemy table/platforms/checkpoint/flagpole/title, World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
-  revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
+  revision, 1-2 flagpole/clear, 1-1 -> 1-2 -> 1-3 progression and 1-3 -> title,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
   block contents, enemy table/pair spawn, Starman brick/invincibility, bonus
   room bricks and fireworks; the 1-2 fidelity batch: ? row and item bricks
@@ -1006,6 +1072,12 @@ Known limitations / not verified:
   (the sprite overlaps the pipe mouth while rising/sinking) and stay hidden
   while the hero is on/over the pipe (best-effort SMB1 rule); the coin room
   has no enemies (SMB1 bonus room page 2 has none).
+- World 1-3 is covered by host tests/bench captures, not a human playthrough:
+  the scripted `w13` bench run dies on the sky islands (soak), and the flagpole
+  completion is proven in the host tests plus the end-area teleport capture; the
+  horizontal lifts use the port's constant-speed wrap model (the SMB1
+  `XMovingPlatform` 52.5 px left/right sweep approximated by a 3-tile window),
+  and the hard-mode-only `$17` frenzy entries are not loaded.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
   overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
   bonus-room bodies/draw and the exit pipe back were verified from a direct
@@ -1014,18 +1086,18 @@ Known limitations / not verified:
   captured from a direct room start and the start pipe A -> underground path
   runs in the `w12` bench scenario), game over/restart; a full human
   playthrough is still recommended.
-- General SMB1 fidelity batch (T1–T19): no authored 1-1/1-2 level data uses
-  the new systems yet (athletic platforms, trampolines, castle hazards/boss
-  room, underwater rooms, new enemies, cannons, vine blocks, Coin Heaven
-  warps); they are covered by the host tests plus the dedicated bench
-  scenarios/captures above. Hurry-up is a 1.5x tempo factor on the area music
+- General SMB1 fidelity batch (T1–T19): World 1-3 now authors the athletic
+  lift and red Koopa/Paratroopa systems; Flimsy/Balance platforms,
+  trampolines, castle hazards/boss room, underwater rooms, cannons, vine
+  blocks and Coin Heaven warps still have no authored level data; they are
+  covered by the host tests plus the dedicated bench scenarios/captures above. Hurry-up is a 1.5x tempo factor on the area music
   (SMB1 uses a separate short loop), pause is rules-level only in
   `Phase::Playing` with no overlay or saved state, audio (including the
   new tracks, hurry-up tempo and pause SFX) was not auditioned by ear, and
   no full human playthrough of the batch was done.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
   engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 19.0%
-  (62,188 B), Flash 41.9/42.0% (549,825 B ST7789 / 550,201 B ILI9341) on the
+  (62,220 B), Flash 42.8/42.9% (561,429 B ST7789 / 561,805 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black

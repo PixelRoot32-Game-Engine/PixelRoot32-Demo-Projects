@@ -81,6 +81,7 @@ const LevelDef kLevel11 = {
     0, 198, 2, 12, 202, 8,
     false, 80, 2,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
+    400,
 };
 
 // ---------------------------------------------------------------------------
@@ -136,16 +137,60 @@ const LevelDef kLevel12 = {
     3, 22, 2, 12, 26, 8,
     true, 96, 4,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
+    400,
+};
+
+// ---------------------------------------------------------------------------
+// World 1-3: one 164x15 athletic room (MarioWiki NES map + SMB1
+// L_GroundArea7/E_GroundArea7). Platforming islands over the sky, 4 lifts,
+// one power-up ? block, checkpoint page 4, 300-second timer, flagpole col 152.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms13[] = {
+    {RoomTheme::Athletic, 164, 15, ld::level_1_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel13 = {
+    "1-3",
+    kRooms13, 1,
+    0, 6, 13,
+    ld::level_1_3::kBlocks, ld::level_1_3::kBlockCount,
+    ld::level_1_3::kHiddenBlocks, ld::level_1_3::kHiddenBlocksCount,
+    ld::level_1_3::kEnemies, ld::level_1_3::kEnemyCount,
+    ld::level_1_3::kCoins, ld::level_1_3::kCoinCount,
+    nullptr, 0,
+    ld::level_1_3::kPlatforms, ld::level_1_3::kPlatformCount,
+    ld::level_1_3::kTrampolines, ld::level_1_3::kTrampolineCount,
+    ld::level_1_3::kLava, ld::level_1_3::kLavaCount,
+    ld::level_1_3::kFireBars, ld::level_1_3::kFireBarCount,
+    ld::level_1_3::kPodoboos, ld::level_1_3::kPodobooCount,
+    ld::level_1_3::kCurrents, ld::level_1_3::kCurrentCount,
+    ld::level_1_3::kCorals, ld::level_1_3::kCoralCount,
+    ld::level_1_3::kCannons, ld::level_1_3::kCannonCount,
+    ld::level_1_3::kTexts, ld::level_1_3::kTextCount,
+    nullptr, 0,
+    0, 152, 2, 12, 157, 8,
+    false, 65, -1,
+    1, -1, 0, 0, 0, 0, 0, 0, 0,
+    300,
 };
 
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
-    return (id == LevelId::World12) ? kLevel12 : kLevel11;
+    switch (id) {
+        case LevelId::World12: return kLevel12;
+        case LevelId::World13: return kLevel13;
+        default: return kLevel11;
+    }
 }
 
 LevelId nextLevel(LevelId id) {
-    return (id == LevelId::World11) ? LevelId::World12 : LevelId::World11;
+    switch (id) {
+        case LevelId::World11: return LevelId::World12;
+        case LevelId::World12: return LevelId::World13;
+        default: return LevelId::World11;
+    }
 }
 
 }  // namespace superpixelroot::rules
