@@ -1357,10 +1357,14 @@ void World::handleCeilingBump() {
     const int c0 = static_cast<int>(std::floor((player.x + 1.0f) / 16.0f));
     const int c1 = static_cast<int>(std::floor((player.x + static_cast<float>(player.width) - 1.0f) / 16.0f));
     for (int c = c0; c <= c1; ++c) {
-        if (findBlock(c, row) >= 0) {
-            bumpBlockAt(c, row);
-            return;
-        }
+        const int bi = findBlock(c, row);
+        if (bi < 0) continue;
+        // A broken brick is no longer solid: the head passed through it and
+        // hit the next overlapping column (e.g. the corner of a neighbouring
+        // brick). Skip it instead of consuming the bump with a no-op.
+        if (blocks[bi].state == BlockState::Broken) continue;
+        bumpBlockAt(c, row);
+        return;
     }
 }
 

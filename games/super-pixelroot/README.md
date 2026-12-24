@@ -285,6 +285,12 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   bullets' 14x14/14x24 sizes describe the movement/sprite boxes, unchanged.
   Bowser, Bowser flames and hammers keep their previous boxes for now
   (visual-anchor verification pending).
+- Bump column selection: `handleCeilingBump` walks the columns the hero's
+  12 px box overlaps and bumps the first block that is not `Broken`. A
+  broken brick is no longer solid, so jumping with the head at the corner of
+  a neighbouring brick skips the empty tile instead of consuming the bump on
+  a no-op. `test_broken_brick_does_not_swallow_corner_bump` pins the 1-2
+  2-row brick block case (break (84,8), then bump the corner of (85,8)).
 - Combat scoring and shell bulldozer chain (S8): the enemy point table
   (`enemyPoints`, SMB1 FloateyNum values) awards Goomba / Koopa / Red Koopa /
   Buzzy 100, Piranha Plant / Cheep-cheep (red and gray) / Blooper / Bullet
@@ -345,6 +351,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_single_active_item_replaces_previous`,
   `test_item_release_direction_always_right`,
   `test_smb1_player_and_enemy_hurtboxes`,
+  `test_broken_brick_does_not_swallow_corner_bump`,
   `test_enemy_scoring_table_for_fireball_block_and_star`,
   `test_stomp_chain_and_shell_bulldozer_chain`,
   `test_hurry_up_threshold_and_time_up_kills_big_hero`,
@@ -730,7 +737,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 90/90 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 91/91 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -887,6 +894,13 @@ Verified:
   (299.89/259.25), `bonus` (1794.61/192.99 s2400 c11) and `auto` (level1/room1
   204.05/281.74 s17350 c1) changed vs T19, all other scenario end states are
   identical.
+- Broken-brick corner bump fix: `pio test -e host_test` 91/91 PASS
+  (`test_broken_brick_does_not_swallow_corner_bump`, RED before the
+  `BlockState::Broken` skip in `handleCeilingBump`); `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM
+  62,188 B = 19.0 %, Flash 549,825 B / 550,201 B = 41.9/42.0 %); all 27 bench
+  scenarios kept the same final states as the hurtbox run with zero frames
+  over 16.7 ms.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`, `pause`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
@@ -1011,7 +1025,7 @@ Known limitations / not verified:
   no full human playthrough of the batch was done.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
   engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 19.0%
-  (62,188 B), Flash 41.9/42.0% (549,813 B ST7789 / 550,189 B ILI9341) on the
+  (62,188 B), Flash 41.9/42.0% (549,825 B ST7789 / 550,201 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black

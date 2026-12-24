@@ -168,6 +168,33 @@ void test_small_bumps_brick_big_breaks_brick(void) {
     TEST_ASSERT_FALSE(w.isCellSolid(20, 9));
 }
 
+void test_broken_brick_does_not_swallow_corner_bump(void) {
+    World w;
+    w.newGame();
+    w.debugStartInRoom(LevelId::World12, 1);
+    w.enemyCount = 0;
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+
+    // The lower-left brick of the 2-row block (col 84, row 8) is broken
+    // first. The hero then stands under the left corner of the remaining
+    // lower row: the 12 px box spans col 84 (empty) and col 85 (brick).
+    w.bumpBlockAt(84, 8);
+    const int lower = w.findBlock(84, 8);
+    TEST_ASSERT_TRUE(lower >= 0);
+    TEST_ASSERT_TRUE(w.blocks[lower].state == BlockState::Broken);
+    const int corner = w.findBlock(85, 8);
+    TEST_ASSERT_TRUE(corner >= 0);
+    TEST_ASSERT_TRUE(w.blocks[corner].state == BlockState::Active);
+    const uint32_t scoreBefore = w.score;
+
+    w.afterPlayerMove(1352.0f, 144.0f, false, true, false);
+
+    TEST_ASSERT_TRUE(w.blocks[corner].state == BlockState::Broken);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::BrickBreak));
+    TEST_ASSERT_EQUAL_UINT32(scoreBefore + 50, w.score);
+}
+
 void test_powerup_block_spawns_mushroom_and_grows(void) {
     World w;
     w.newGame();
@@ -4752,6 +4779,7 @@ int main(int, char**) {
     RUN_TEST(test_map_solidity_queries);
     RUN_TEST(test_question_coin_block_bump);
     RUN_TEST(test_small_bumps_brick_big_breaks_brick);
+    RUN_TEST(test_broken_brick_does_not_swallow_corner_bump);
     RUN_TEST(test_powerup_block_spawns_mushroom_and_grows);
     RUN_TEST(test_powerup_block_gives_fire_flower_when_big);
     RUN_TEST(test_hidden_one_up_block);
