@@ -128,7 +128,7 @@ private:
     static constexpr int kMaxBridgeTiles = 32;
     static constexpr int kMaxCoralBodies = rules::World::kMaxCorals;
     static constexpr int kMaxMaskBytes = (192 * 45 + 7) / 8;   // largest level map
-    static constexpr int kMaxBrokenBytes = (237 * 15 + 7) / 8; // largest room grid (2-3)
+    static constexpr int kMaxBrokenBytes = (240 * 15 + 7) / 8; // largest room grid (4-1)
     static constexpr int kLayerPlayer = 1;    // bit 0
     static constexpr int kLayerTiles = 16;    // bit 4 (TileCollisionBuilder convention)
 

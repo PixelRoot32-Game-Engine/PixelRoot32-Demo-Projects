@@ -20,7 +20,8 @@ namespace superpixelroot::rules {
 enum class LevelId : uint8_t {
     World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4,
     World22 = 5, World23 = 6, World24 = 7, World31 = 8, World32 = 9,
-    World33 = 10, World34 = 11, Count = 12
+    World33 = 10, World34 = 11, World41 = 12, World42 = 13, World43 = 14,
+    World44 = 15, Count = 16
 };
 
 enum class RoomTheme : uint8_t {
@@ -63,6 +64,19 @@ struct WarpDef {
     WarpArrival arrival;
     uint8_t toX;          ///< drop column (DropFromTop) or pipe centre tile (EmergeStanding)
     uint8_t toFeetY;      ///< feet tile row (EmergeStanding)
+};
+
+/// SMB1 loop command (World 4-4): when the hero crosses the trigger tile
+/// column while standing on the surface whose top solid row is `reqFeetRow`,
+/// the loop is passed; otherwise he is sent back to `destTileX` standing on
+/// `destFeetRow`, and the room's blocks/enemies/hazards reload (SMB1
+/// ExecGameLoopback: four pages back).
+struct LoopDef {
+    uint8_t room;
+    uint8_t triggerTileX;
+    uint8_t reqFeetRow;
+    uint8_t destTileX;
+    uint8_t destFeetRow;
 };
 
 struct LevelDef {
@@ -149,6 +163,9 @@ struct LevelDef {
     int flyingFrenzyRoom = -1;
     int flyingFrenzyStartX = 0;
     int flyingFrenzyStopX = -1;
+    /// SMB1 loop commands (World 4-4 maze): empty for every other level.
+    const LoopDef* loops = nullptr;
+    int loopCount = 0;
 };
 
 const LevelDef& levelDef(LevelId id);

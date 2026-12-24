@@ -576,6 +576,212 @@ const LevelDef kLevel34 = {
     -1, -1, 0, 0,
 };
 
+// ---------------------------------------------------------------------------
+// World 4-1: room 0 main (240x15 Overworld, SMB1 L_GroundArea3) + room 1
+// bonus (16x15 Underground sub-room, L_UndergroundArea3 page 6). 400 s;
+// 6 holes; 2 hard pillars (cols 103, 189); 9-col staircase at 208; flagpole
+// 225; start castle col 0 (tall) with foreground wall cols 0..6; end castle
+// col 229; pipes (21,10),(116,9),(132,9 warp),(163,11); 20 ? (2 power) + 2
+// plain bricks + 1 ten-coin brick; hidden 1-Up (92,5); 34 coins; 3 Lakitu +
+// 4 Piranha Plants; checkpoint page 6 (col 96).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms41[] = {
+    {RoomTheme::Overworld, 240, 15, ld::level_4_1::kRoomSolid0, false},
+    {RoomTheme::Underground, 16, 15, ld::level_4_1::kRoomSolid1, true},
+};
+
+const WarpDef kWarps41[] = {
+    // Main warp pipe (cols 132..133, top row 9): press Down -> drop into the
+    // bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 132, 9, 0, 1, WarpArrival::DropFromTop, 2, 0},
+    // Bonus exit mouth (cols 13..15, rows 11..12): walk right -> emerge on
+    // the main return pipe (cols 163..164, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding,
+     164, 11},
+};
+
+const LevelDef kLevel41 = {
+    "4-1",
+    kRooms41, 2,
+    0, 2, 13,
+    ld::level_4_1::kBlocks, ld::level_4_1::kBlockCount,
+    ld::level_4_1::kHiddenBlocks, ld::level_4_1::kHiddenBlocksCount,
+    ld::level_4_1::kEnemies, ld::level_4_1::kEnemyCount,
+    ld::level_4_1::kCoins, ld::level_4_1::kCoinCount,
+    nullptr, 0,
+    ld::level_4_1::kPlatforms, ld::level_4_1::kPlatformCount,
+    ld::level_4_1::kTrampolines, ld::level_4_1::kTrampolineCount,
+    ld::level_4_1::kLava, ld::level_4_1::kLavaCount,
+    ld::level_4_1::kFireBars, ld::level_4_1::kFireBarCount,
+    ld::level_4_1::kPodoboos, ld::level_4_1::kPodobooCount,
+    ld::level_4_1::kCurrents, ld::level_4_1::kCurrentCount,
+    ld::level_4_1::kCorals, ld::level_4_1::kCoralCount,
+    ld::level_4_1::kCannons, ld::level_4_1::kCannonCount,
+    ld::level_4_1::kTexts, ld::level_4_1::kTextCount,
+    kWarps41, 2,
+    0, 225, 2, 12, 229, 8,
+    false, 96, -1,
+    4, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 4-2: room 0 start intro (16x15 Overworld, copied from 1-2), room 1
+// main underground (224x15, SMB1 L_UndergroundArea2), room 2 warp zone
+// (64x15 Athletic, L_GroundArea16, 8 mushroom ledges + 3 decorative warp
+// pipes), room 3 bonus coin room (16x15 Underground sub-room, page 8), room 4
+// ending (32x15 Overworld sub-room, 1-1 cols 176..207). 400 s; 7 lifts; 10
+// pipes with Piranha Plants; 7 ? + 49 bricks + 4 hidden coin blocks in the
+// main, 25 bricks + 1 ten-coin in the bonus; 42 coins; 23 main enemies +
+// ending Piranha; checkpoint page 6 (col 96).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms42[] = {
+    {RoomTheme::Overworld, 16, 15, ld::level_4_2::kRoomSolid0, false},
+    {RoomTheme::Underground, 224, 15, ld::level_4_2::kRoomSolid1, false},
+    {RoomTheme::Athletic, 64, 15, ld::level_4_2::kRoomSolid2, false},
+    {RoomTheme::Underground, 16, 15, ld::level_4_2::kRoomSolid3, true},
+    {RoomTheme::Overworld, 32, 15, ld::level_4_2::kRoomSolid4, true},
+};
+
+const WarpDef kWarps42[] = {
+    // Start intro pipe mouth (cols 10..12, rows 11..12): auto-walk right ->
+    // drop into the underground at column 2.
+    {0, WarpTrigger::RightIntoMouth, 10, 11, 2, 1, WarpArrival::DropFromTop,
+     2, 0},
+    // Main beanstalk brick (64,5): climb off the top -> warp zone (col 2).
+    {1, WarpTrigger::VineTop, 0, 0, 0, 2, WarpArrival::DropFromTop, 2, 0},
+    // Main warp pipe (cols 84..85, top row 10): press Down -> bonus room.
+    {1, WarpTrigger::DownOnPipe, 84, 10, 0, 3, WarpArrival::DropFromTop, 2, 0},
+    // Bonus exit pipe: walk right -> emerge on the raised floor (cols
+    // 185..190 row 10) just left of the sideways exit pipe mouth (col 187).
+    {3, WarpTrigger::RightIntoMouth, 13, 11, 2, 1, WarpArrival::EmergeStanding,
+     186, 10},
+    // Main final pipe (cols 214..215, top row 10): press Down -> emerge on
+    // the ending room's pipe (cols 3..4, top row 11).
+    {1, WarpTrigger::DownOnPipe, 214, 10, 0, 4, WarpArrival::EmergeStanding,
+     4, 11},
+};
+
+const LevelDef kLevel42 = {
+    "4-2",
+    kRooms42, 5,
+    0, 6, 13,
+    ld::level_4_2::kBlocks, ld::level_4_2::kBlockCount,
+    ld::level_4_2::kHiddenBlocks, ld::level_4_2::kHiddenBlocksCount,
+    ld::level_4_2::kEnemies, ld::level_4_2::kEnemyCount,
+    ld::level_4_2::kCoins, ld::level_4_2::kCoinCount,
+    nullptr, 0,
+    ld::level_4_2::kPlatforms, ld::level_4_2::kPlatformCount,
+    ld::level_4_2::kTrampolines, ld::level_4_2::kTrampolineCount,
+    ld::level_4_2::kLava, ld::level_4_2::kLavaCount,
+    ld::level_4_2::kFireBars, ld::level_4_2::kFireBarCount,
+    ld::level_4_2::kPodoboos, ld::level_4_2::kPodobooCount,
+    ld::level_4_2::kCurrents, ld::level_4_2::kCurrentCount,
+    ld::level_4_2::kCorals, ld::level_4_2::kCoralCount,
+    ld::level_4_2::kCannons, ld::level_4_2::kCannonCount,
+    ld::level_4_2::kTexts, ld::level_4_2::kTextCount,
+    kWarps42, 5,
+    4, 22, 2, 12, 26, 8,
+    true, 96, -1,
+    4, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 4-3: one 159x15 athletic room (clouds, MushroomLedge, SMB1
+// L_GroundArea13). Start ground cols 0..14, end ground cols 141..158, 20
+// mushroom ledges, 4 pulleys (row 2) driving 4 balance pairs + 3 vertical
+// lifts, 1 power-up ? at (43,2), 27 coins, 5 red Koopas + 1 red Paratroopa,
+// flagpole 147, short start castle col 0, tall end castle col 152 with the
+// foreground wall cols 150..158, checkpoint page 4 (col 65), 300-second
+// timer.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms43[] = {
+    {RoomTheme::Athletic, 159, 15, ld::level_4_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel43 = {
+    "4-3",
+    kRooms43, 1,
+    0, 2, 13,
+    ld::level_4_3::kBlocks, ld::level_4_3::kBlockCount,
+    ld::level_4_3::kHiddenBlocks, ld::level_4_3::kHiddenBlocksCount,
+    ld::level_4_3::kEnemies, ld::level_4_3::kEnemyCount,
+    ld::level_4_3::kCoins, ld::level_4_3::kCoinCount,
+    nullptr, 0,
+    ld::level_4_3::kPlatforms, ld::level_4_3::kPlatformCount,
+    ld::level_4_3::kTrampolines, ld::level_4_3::kTrampolineCount,
+    ld::level_4_3::kLava, ld::level_4_3::kLavaCount,
+    ld::level_4_3::kFireBars, ld::level_4_3::kFireBarCount,
+    ld::level_4_3::kPodoboos, ld::level_4_3::kPodobooCount,
+    ld::level_4_3::kCurrents, ld::level_4_3::kCurrentCount,
+    ld::level_4_3::kCorals, ld::level_4_3::kCoralCount,
+    ld::level_4_3::kCannons, ld::level_4_3::kCannonCount,
+    ld::level_4_3::kTexts, ld::level_4_3::kTextCount,
+    nullptr, 0,
+    0, 147, 2, 12, 152, 8,
+    false, 65, -1,
+    4, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 4-4: one 192x15 castle room (SMB1 L_CastleArea2 / E_CastleArea2, area
+// `$61`). The maze fortress with two loop commands (LoopDef): loop 1 at
+// col 74 (stand on the row-6 plateau or go back to col 14 / map marker A),
+// loop 2 at col 142 (stand on the row-13 tunnel floor or go back to col 81 /
+// map marker B). 944 gray brick cells; 1 decorative vertical pipe at (40,10)
+// with a Piranha Plant; 5 lava pools (cols 7-8, 11-12, 88-89, 91-94 and
+// 160..172 under the bridge); 4 short slow clockwise fire bars at
+// (53,6),(60,9),(115,6),(122,10); 1 Podoboo (col 165); Bowser's Flame stream
+// from col 132; fake Bowser (world 4: Spiny) at (167,10) on the 13-tile
+// bridge cols 160..172 row 10; axe (173,8), chain (172,9), retainer message;
+// no blocks, no coins, no checkpoint; 400-second timer.
+// ---------------------------------------------------------------------------
+
+const LoopDef kLoops44[] = {
+    {0, 74, 6, 14, 10},
+    {0, 142, 13, 81, 13},
+};
+
+const RoomDef kRooms44[] = {
+    {RoomTheme::Castle, 192, 15, ld::level_4_4::kRoomSolid0, false},
+};
+
+const LevelDef kLevel44 = {
+    "4-4",
+    kRooms44, 1,
+    0, 2, 7,
+    ld::level_4_4::kBlocks, ld::level_4_4::kBlockCount,
+    ld::level_4_4::kHiddenBlocks, ld::level_4_4::kHiddenBlocksCount,
+    ld::level_4_4::kEnemies, ld::level_4_4::kEnemyCount,
+    ld::level_4_4::kCoins, ld::level_4_4::kCoinCount,
+    nullptr, 0,
+    ld::level_4_4::kPlatforms, ld::level_4_4::kPlatformCount,
+    ld::level_4_4::kTrampolines, ld::level_4_4::kTrampolineCount,
+    ld::level_4_4::kLava, ld::level_4_4::kLavaCount,
+    ld::level_4_4::kFireBars, ld::level_4_4::kFireBarCount,
+    ld::level_4_4::kPodoboos, ld::level_4_4::kPodobooCount,
+    ld::level_4_4::kCurrents, ld::level_4_4::kCurrentCount,
+    ld::level_4_4::kCorals, ld::level_4_4::kCoralCount,
+    ld::level_4_4::kCannons, ld::level_4_4::kCannonCount,
+    ld::level_4_4::kTexts, ld::level_4_4::kTextCount,
+    nullptr, 0,
+    -1, 0, 0, 0, 0, 0,
+    false, -1, -1,
+    4, 0, 167, 10, 173, 8, 160, 10, 13,
+    400, 132,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    kLoops44, 2,
+};
+
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
@@ -591,6 +797,10 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World32: return kLevel32;
         case LevelId::World33: return kLevel33;
         case LevelId::World34: return kLevel34;
+        case LevelId::World41: return kLevel41;
+        case LevelId::World42: return kLevel42;
+        case LevelId::World43: return kLevel43;
+        case LevelId::World44: return kLevel44;
         default: return kLevel11;
     }
 }
@@ -608,6 +818,10 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World31: return LevelId::World32;
         case LevelId::World32: return LevelId::World33;
         case LevelId::World33: return LevelId::World34;
+        case LevelId::World34: return LevelId::World41;
+        case LevelId::World41: return LevelId::World42;
+        case LevelId::World42: return LevelId::World43;
+        case LevelId::World43: return LevelId::World44;
         default: return LevelId::World11;
     }
 }

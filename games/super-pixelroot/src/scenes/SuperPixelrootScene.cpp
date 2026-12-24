@@ -44,6 +44,10 @@
 #include "generated/tilemaps/superpixelroot_level_3_2.h"
 #include "generated/tilemaps/superpixelroot_level_3_3.h"
 #include "generated/tilemaps/superpixelroot_level_3_4.h"
+#include "generated/tilemaps/superpixelroot_level_4_1.h"
+#include "generated/tilemaps/superpixelroot_level_4_2.h"
+#include "generated/tilemaps/superpixelroot_level_4_3.h"
+#include "generated/tilemaps/superpixelroot_level_4_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -220,6 +224,50 @@ const LevelVisuals kLevelVisuals[] = {
         &level_3_4::behavior_layers[0],
         &level_3_4::init,
         160 * 15,
+    },
+    {
+        // World 4-1: main 240x15 + underground bonus 16x15 in one 240x30
+        // scene; foreground holds the 4 Piranha pipes and the bonus exit
+        // pipe mouth.
+        &level_4_1::background,
+        &level_4_1::foreground,
+        &level_4_1::SUPERPIXELROOT_LEVEL_4_1_ROOM_LAYER,
+        &level_4_1::behavior_layers[0],
+        &level_4_1::init,
+        240 * 30,
+    },
+    {
+        // World 4-2: start intro 16x15 + underground 224x15 + warp zone
+        // 64x15 + bonus 16x15 + ending 32x15 in one 224x30 scene; foreground
+        // holds the pipes the hero enters.
+        &level_4_2::background,
+        &level_4_2::foreground,
+        &level_4_2::SUPERPIXELROOT_LEVEL_4_2_ROOM_LAYER,
+        &level_4_2::behavior_layers[0],
+        &level_4_2::init,
+        224 * 30,
+    },
+    {
+        // World 4-3: one 159x15 athletic room (mushroom ledges, pulleys,
+        // ? block, coins, flagpole, castles and end wall; lifts are drawn
+        // dynamically).
+        &level_4_3::background,
+        nullptr,
+        &level_4_3::SUPERPIXELROOT_LEVEL_4_3_ROOM_LAYER,
+        &level_4_3::behavior_layers[0],
+        &level_4_3::init,
+        159 * 15,
+    },
+    {
+        // World 4-4: one 192x15 castle maze room (gray bricks + the deco
+        // pipe; lava, fire bars, Podoboos, Bowser bridge/axe drawn
+        // dynamically by the scene).
+        &level_4_4::background,
+        nullptr,
+        &level_4_4::SUPERPIXELROOT_LEVEL_4_4_ROOM_LAYER,
+        &level_4_4::behavior_layers[0],
+        &level_4_4::init,
+        192 * 15,
     },
 };
 
@@ -443,7 +491,7 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     const int h = static_cast<int>(room.rows);
     if (layer.data == nullptr || w <= 0 || h <= 0) return;
     if (colStart < 0 || rowStart < 0 || colStart + w > layerW || rowStart + h > layerH) return;
-    if (w > 237 || h > 255) return;
+    if (w > 240 || h > 255) return;
 
     // Broken bricks are excluded so the player can walk through them; every
     // other solid cell (including active bricks and interactive blocks) is
@@ -467,7 +515,7 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     // while the whole width stays solid. Fewer StaticActor bodies means fewer
     // entries scanned by every collision query (the engine's checkCollision is
     // a linear scan over the collision system's entity list).
-    uint8_t coverEnd[237];
+    uint8_t coverEnd[240];
     std::memset(coverEnd, 0, sizeof(coverEnd));
     for (int y = 0; y < h; ++y) {
         int x = 0;
@@ -1012,7 +1060,7 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> 1-2 -> ... -> 3-3 -> 3-4 -> 1-1),
+    // it). Start: next level (1-1 -> 1-2 -> ... -> 4-3 -> 4-4 -> 1-1),
     // always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
@@ -1039,6 +1087,10 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World31) ? rules::LevelId::World32
             : (world.level == rules::LevelId::World32) ? rules::LevelId::World33
             : (world.level == rules::LevelId::World33) ? rules::LevelId::World34
+            : (world.level == rules::LevelId::World34) ? rules::LevelId::World41
+            : (world.level == rules::LevelId::World41) ? rules::LevelId::World42
+            : (world.level == rules::LevelId::World42) ? rules::LevelId::World43
+            : (world.level == rules::LevelId::World43) ? rules::LevelId::World44
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }

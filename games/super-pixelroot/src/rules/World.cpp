@@ -605,6 +605,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     paused = false;
     freezeTick_ = false;
     checkpointReached_ = false;
+    for (int i = 0; i < kMaxLoops; ++i) loopArmed_[i] = true;
     underwaterOverride_ = false;
     inCurrent_ = false;
     phase = Phase::Playing;
@@ -731,8 +732,18 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World33, true);
     } else if (level == LevelId::World33) {
         startLevelWithCard(LevelId::World34, true);
+    } else if (level == LevelId::World34) {
+        // World 3-4's retainer message moves on to World 4-1, keeping the
+        // hero's power form.
+        startLevelWithCard(LevelId::World41, true);
+    } else if (level == LevelId::World41) {
+        startLevelWithCard(LevelId::World42, true);
+    } else if (level == LevelId::World42) {
+        startLevelWithCard(LevelId::World43, true);
+    } else if (level == LevelId::World43) {
+        startLevelWithCard(LevelId::World44, true);
     } else {
-        // Last level implemented so far (World 3-4): back to the title,
+        // Last level implemented so far (World 4-4): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
@@ -3004,6 +3015,57 @@ void World::updateCamera() {
 // Level triggers
 // ---------------------------------------------------------------------------
 
+void World::handleLoops() {
+    const LevelDef& d = def();
+    for (int i = 0; i < d.loopCount && i < kMaxLoops; ++i) {
+        const LoopDef& lp = d.loops[i];
+        if (lp.room != room) continue;
+        const float trigger = static_cast<float>(lp.triggerTileX) * 16.0f;
+        const float cx = player.x + static_cast<float>(player.width) * 0.5f;
+        if (cx < trigger - 8.0f) {
+            loopArmed_[i] = true;
+            continue;
+        }
+        if (!loopArmed_[i] || cx < trigger) continue;
+        loopArmed_[i] = false;
+        const float feet = player.y + static_cast<float>(player.height);
+        const bool onSpot = player.onGround &&
+            std::fabs(feet - static_cast<float>(lp.reqFeetRow) * 16.0f) <= 1.5f;
+        if (onSpot) continue;   // the hero took the correct path
+        // SMB1 ExecGameLoopback: four pages back to the loop start (standing
+        // on the destination surface) and reload the room's objects/hazards
+        // (KillAllEnemies + area reload).
+        loopArmed_[i] = true;
+        const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
+        player.height = standH;
+        player.crouching = false;
+        player.skidding = false;
+        player.climbing = false;
+        player.x = static_cast<float>(lp.destTileX) * 16.0f + 8.0f -
+                   static_cast<float>(player.width) * 0.5f;
+        player.y = static_cast<float>(lp.destFeetRow) * 16.0f -
+                   static_cast<float>(standH);
+        player.vx = 0.0f;
+        player.vy = 0.0f;
+        player.onGround = true;
+        player.animTicks = 0;
+        player.animDistance = 0.0f;
+        const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
+        float cam = player.x + static_cast<float>(player.width) * 0.5f -
+                    kCameraAnchor;
+        if (cam < 0.0f) cam = 0.0f;
+        if (cam > maxCam) cam = maxCam;
+        cameraX = cam;
+        buildBlocks(room);
+        buildEnemies(room);
+        buildFireBars(room);
+        buildPodoboos(room);
+        buildBossRoom(room);
+        emitSfx(Sfx::Pipe);
+        return;
+    }
+}
+
 void World::handleFlagpole() {
     if (flagGrabbed_) return;
     const LevelDef& d = def();
@@ -3013,7 +3075,7 @@ void World::handleFlagpole() {
     // tile's bottom edge (ground top), not its top edge.
     const float baseTop = static_cast<float>(d.flagpoleBaseY + 1) * 16.0f;
     const float topY = static_cast<float>(d.flagpoleTopY) * 16.0f;
-    if (player.x + static_cast<float>(player.width) < poleX - 4.0f) return;
+    if (player.x + static_cast<float>(player.width) < poleX - 8.5f) return;
     if (player.x > poleX + 16.0f) return;
     if (player.y >= baseTop || player.y + static_cast<float>(player.height) <= topY) return;
 
@@ -3951,6 +4013,8 @@ void World::endTick() {
     if (player.onGround) stompChain = 0;
 
     updateCamera();
+    handleLoops();
+    if (phase != Phase::Playing) return;
 
     // SMB1 halfway page: reaching it sets the checkpoint for the next life.
     if (!checkpointReached_ && def().checkpointX >= 0 &&

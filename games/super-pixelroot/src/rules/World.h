@@ -427,6 +427,7 @@ public:
     static constexpr int kMaxTrampolines = 4;
     static constexpr int kMaxLava = 8;
     static constexpr int kMaxFireBars = 12;
+static constexpr int kMaxLoops = 4;  ///< SMB1 loop commands per level (4-4 has 2)
     static constexpr int kMaxPodoboos = 8;
     static constexpr int kMaxFlames = 4;
     static constexpr int kMaxHammers = 4;
@@ -966,6 +967,9 @@ private:
     uint8_t vineReturnRoom_ = 0;
     uint8_t vineReturnTx_ = 0;
     uint8_t vineReturnBlockTy_ = 0;
+    /// World 4-4 loop commands: armed once the hero is left of the trigger
+    /// column (re-armed on every loop-back).
+    bool loopArmed_[kMaxLoops] = {};
 
     // --- Setup ------------------------------------------------------------
     void startLevel(LevelId id, bool keepPlayerPower);
@@ -1007,6 +1011,7 @@ private:
     void handleCeilingBump();
     void handleFlagpole();
     void handleWarps();
+    void handleLoops();
     bool standingOnPlatform(const Platform& p) const;
     bool canShiftPlayerX(float dx) const;
     void stepPlatforms();
