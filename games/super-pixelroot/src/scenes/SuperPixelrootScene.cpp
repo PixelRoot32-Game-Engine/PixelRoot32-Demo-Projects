@@ -84,6 +84,9 @@ inline int rnd(float v) {
 // matches the rules layer's room order (Levels.cpp).
 struct LevelVisuals {
     pr32::graphics::TileMap4bpp* tilemap;
+    // Pipe-only layer drawn after the actors so the hero and Piranha Plants
+    // are clipped behind the interactive pipes (nullptr = none).
+    pr32::graphics::TileMap4bpp* foreground;
     const pr32::gameplay::RoomLayer* roomLayer;
     const pr32::physics::TileBehaviorLayer* behaviorLayer;
     void (*initTilemap)();
@@ -93,6 +96,7 @@ struct LevelVisuals {
 const LevelVisuals kLevelVisuals[] = {
     {
         &level_1_1::background,
+        &level_1_1::foreground,
         &level_1_1::SUPERPIXELROOT_LEVEL_1_1_ROOM_LAYER,
         &level_1_1::behavior_layers[0],
         &level_1_1::init,
@@ -100,6 +104,7 @@ const LevelVisuals kLevelVisuals[] = {
     },
     {
         &level_1_2::background,
+        &level_1_2::foreground,
         &level_1_2::SUPERPIXELROOT_LEVEL_1_2_ROOM_LAYER,
         &level_1_2::behavior_layers[0],
         &level_1_2::init,
@@ -107,6 +112,7 @@ const LevelVisuals kLevelVisuals[] = {
     },
     {
         &level_1_3::background,
+        nullptr,
         &level_1_3::SUPERPIXELROOT_LEVEL_1_3_ROOM_LAYER,
         &level_1_3::behavior_layers[0],
         &level_1_3::init,
@@ -1170,6 +1176,20 @@ void SuperPixelrootScene::draw(pr32::graphics::Renderer& renderer) {
     drawBoss(renderer);
     drawHammers(renderer);
     drawPlayer(renderer);
+    {
+        // Foreground pipe layer: redraw the interactive pipes (warp mouths /
+        // Piranha pipes) after every actor so the hero entering a pipe and a
+        // Piranha Plant rising from one are clipped behind the pipe art.
+        const LevelVisuals& vis = visualsFor(world.level);
+        const uint8_t roomIdx = world.room;
+        if (vis.foreground != nullptr && roomIdx < vis.roomLayer->roomCount) {
+            const auto& room = vis.roomLayer->rooms[roomIdx];
+            renderer.drawTileMap(*vis.foreground,
+                                 -static_cast<int>(room.originCol) * 16,
+                                 -static_cast<int>(room.originRow) * 16,
+                                 pr32::graphics::LayerType::Static);
+        }
+    }
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.playerUs += profileMicros() - profMark;
     profMark = profileMicros();

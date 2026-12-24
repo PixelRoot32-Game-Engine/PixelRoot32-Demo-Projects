@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | w13 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
+//   scenario      idle | walk | runjump | pipe | bonus | full | auto | w12 | w13 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13); default 1-1
@@ -28,6 +28,8 @@
 //   idle      no input
 //   walk      Right held
 //   runjump   Right + Run (B) held, Jump (A) pulsed 12 of every 48 frames
+//   pipe      start on the 1-1 down pipe (57,9) and press Down: the hero
+//             sinks into the pipe (foreground pipe layer clips him)
 //   bonus     start in the 1-1 bonus room, run onto the pipe, step into the
 //             gap, exit pipe to the overworld, then run/jump
 //   full      idle 60 -> walk 120 -> runjump for the rest
@@ -244,6 +246,12 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.right = true;
         return;
     }
+    if (scenario == "pipe") {
+        // Stand on the 1-1 warp pipe and hold Down: the hero sinks into the
+        // pipe while the foreground pipe layer clips him behind its art.
+        if (frame >= 2) in.down = true;
+        return;
+    }
     if (scenario == "bonus") {
         // Start in the bonus room: run right onto the brick block and the
         // exit pipe, step left off the pipe into the gap (falls to the
@@ -302,6 +310,7 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
 int defaultFrames(const std::string& scenario) {
     if (scenario == "idle") return 300;
     if (scenario == "walk") return 300;
+    if (scenario == "pipe") return 45;
     if (scenario == "bonus") return 600;
     if (scenario == "full") return 1200;
     if (scenario == "auto") return 3600;
@@ -511,6 +520,11 @@ int main(int argc, char* argv[]) {
     engine.setScene(&superPixelrootScene);
     if (scenario == "bonus") {
         superPixelrootScene.debugStartInBonusRoom();
+    } else if (scenario == "pipe") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugTeleportPlayer(57.0f * 16.0f + 2.0f,
+                                                9.0f * 16.0f);
     } else if (scenario == "w12") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World12);
     } else if (scenario == "w13") {

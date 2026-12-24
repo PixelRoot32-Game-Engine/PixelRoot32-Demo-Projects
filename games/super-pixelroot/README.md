@@ -15,6 +15,11 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   `level_1_3` is a 164x15 one-room athletic sky scene (MarioWiki NES map +
   SMB1 `L_GroundArea7`/`E_GroundArea7`: 17 green-topped islands, 4 lifts,
   hard-block pyramid, one power-up `?` block, flagpole and start/end castles).
+  `level_1_1` and `level_1_2` also carry a `foreground` layer holding only the
+  interactive pipes (pipes the hero enters or where a Piranha Plant emerges);
+  the scene draws it after the actors so the hero and Piranha Plants are clipped
+  behind the pipe art. Decorative pipes stay in `background` (rule noted in the
+  local `_ref/HANDOFF.md` for future pipe levels).
 - Engine physics (`PIXELROOT32_ENABLE_PHYSICS=1`): SMB movement and collision run
   through `KinematicActor::moveAndSlide` against merged static tile bodies;
   World 1-2's vertical moving platforms are one-way `KinematicActor` floors whose
@@ -395,7 +400,7 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, w13, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, bonus, full, auto, w12, w13, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
@@ -560,6 +565,11 @@ that many bursts at 500 points each), 100-coin extra life, death and lives,
 `COURSE CLEAR!` / `GAME OVER` overlays, HUD (`MARIO`, score, coins, `WORLD 1-1`,
 `TIME`, lives) and the NES-style sound profile (`Nes`).
 
+Interactive pipes: the 1-1 down pipe at (57,9) and the bonus-room exit mouth
+are in the scene's `foreground` layer, drawn after the actors, so the hero's
+body is clipped behind the pipe art while he sinks or walks in; the other
+pipes (including the overworld return pipe) stay `background`-only.
+
 World 1-2 (underground) continues from 1-1 after `COURSE CLEAR!` + Start,
 keeping score, coins, lives and power form:
 
@@ -605,6 +615,12 @@ keeping score, coins, lives and power form:
   hard-block staircase, flagpole and castle. The warp-zone area at the right
   end shows `WELCOME TO WARP ZONE!` with pipes 4/3/2 and their digits; those
   three pipes are geometry only (no worlds to warp to yet).
+- Foreground pipe layer: the start pipe A mouth, underground pipe B, the tall
+  pipe at (109,9), pipe C, the pipe D mouth, the coin-room exit mouth and the
+  end-room pipe D are in the scene's `foreground` layer, drawn after the actors,
+  so the hero entering the side pipes and the four Piranha Plants rising/sinking
+  are clipped behind the pipe art; the warp-zone pipes and other decorative
+  pipes stay `background`-only.
 - Clearing 1-2 advances to World 1-3 behind the `WORLD 1-3` card (hero form kept);
   clearing 1-3 returns to the title. Death restarts the current level from its
   start room / checkpoint. HUD shows `WORLD 1-2` or `WORLD 1-3`.
@@ -783,6 +799,20 @@ once by each level's `init()`.
 
 Verified:
 
+- Foreground pipe layers (`level_1_1`, `level_1_2`): `gen_tilemap.py` /
+  `gen_tilemap_1_2.py` append a `foreground` ToolSuite layer with the full art
+  of the interactive pipes (1-1: 23 cells in 2 pipes; 1-2: 69 cells in 7 pipes;
+  decorative pipes excluded), and `SuperPixelrootScene::draw` redraws that layer
+  after `drawPlayer` (before the HUD). `pio test -e host_test`: 95/95 PASS;
+  `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32
+  RAM 62,284 B = 19.0 %, Flash 591,533 B / 591,893 B = 45.1/45.2 %); all 29
+  bench scenarios (28 existing + new `pipe`) zero frames over 16.7 ms and the 28
+  existing final states unchanged. Captures inspected: `pipe_f10.png` (hero on
+  the 1-1 pipe top) vs `pipe_f16.png` (only his cap above the rim while
+  sinking; body clipped behind the foreground pipe); `w12_f63.png` (hero half
+  entered into the 1-2 start pipe mouth, right half clipped behind the pipe
+  art); `piranha_f88.png` / `piranha_f92.png` (Piranha Plants on pipes B and
+  (109,9) peeking above the rim, stems clipped behind the pipe top).
 - World 1-3: `_ref/NES - Super Mario Bros - Stages - World 1-3.png` decoded by
   `_ref/tools/gen_tilemap_1_3.py` into the 164x15 `level_1_3` scene and by
   `gen_level_data.py` into `level_1_3` (1 power-up `?` at (59,10), 23 coins,
@@ -1071,9 +1101,9 @@ Known limitations / not verified:
 - World 1-2 fidelity batch (item ? / brick contents, coin-room 17th coin and
   ten-coin brick, exact enemy table/groups/end room, red Koopa ledge turn,
   Piranha Plants) is covered by the host tests and bench captures, not by a
-  human playthrough; Piranha Plants are not drawn clipped inside the pipe
-  (the sprite overlaps the pipe mouth while rising/sinking) and stay hidden
-  while the hero is on/over the pipe (best-effort SMB1 rule); the coin room
+  human playthrough; Piranha Plants are now clipped behind the pipe art by the
+  foreground pipe layer and stay hidden while the hero is on/over the pipe
+  (best-effort SMB1 rule); the coin room
   has no enemies (SMB1 bonus room page 2 has none).
 - World 1-3 is covered by host tests/bench captures, not a human playthrough:
   the scripted `w13` bench run dies on the sky islands (soak), and the flagpole
@@ -1100,7 +1130,7 @@ Known limitations / not verified:
   no full human playthrough of the batch was done.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
   engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 19.0%
-  (62,220 B), Flash 42.8/42.9% (561,429 B ST7789 / 561,805 B ILI9341) on the
+  (62,284 B), Flash 45.1/45.2% (591,533 B ST7789 / 591,893 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black
