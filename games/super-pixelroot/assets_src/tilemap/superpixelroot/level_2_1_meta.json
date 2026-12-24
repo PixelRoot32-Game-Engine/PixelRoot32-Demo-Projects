@@ -2,11 +2,11 @@
  "question": 11,
  "brick": 12,
  "hard": 13,
- "coin": 49,
+ "coin": 47,
  "castle_wall": 26,
- "ground_top": 61,
- "floor_top": 64,
- "cloud_block": 73,
+ "ground_top": 59,
+ "floor_top": 62,
+ "cloud_block": 71,
  "pipeseeds": [
   [
    46,

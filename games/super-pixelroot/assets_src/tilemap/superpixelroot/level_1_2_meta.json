@@ -2,11 +2,11 @@
  "question": 11,
  "hard": 13,
  "brick": 12,
- "coin": 49,
- "ground_top": 61,
- "ground_body": 44,
- "ground_body_accent": 63,
- "floor_top": 64,
- "floor_body": 60,
- "floor_body_accent": 66
+ "coin": 47,
+ "ground_top": 59,
+ "ground_body": 42,
+ "ground_body_accent": 61,
+ "floor_top": 62,
+ "floor_body": 58,
+ "floor_body_accent": 64
 }
