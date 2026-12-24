@@ -484,7 +484,7 @@ void test_goomba_stomp_bounces_and_scores(void) {
     g.dir = -1;
     g.vy = 0.0f;
     w.player.x = g.x;
-    w.player.y = g.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = g.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
 
@@ -568,7 +568,7 @@ void test_koopa_stomp_to_shell_kick_and_shell_kills(void) {
     k.dir = -1;
     k.vy = 0.0f;
     w.player.x = k.x;
-    w.player.y = k.y - static_cast<float>(w.player.height) + 4.0f;
+    w.player.y = k.y - static_cast<float>(w.player.height) + 12.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -1627,7 +1627,7 @@ void test_paratroopas_hop_hover_and_lose_wings(void) {
         e.dir = -1;
         e.vy = 0.0f;
         w.player.x = e.x;
-        w.player.y = e.y - static_cast<float>(w.player.height) + 4.0f;
+        w.player.y = e.y - static_cast<float>(w.player.height) + 12.0f;
         w.player.vy = 1.0f;
         w.player.onGround = false;
         w.debugStep(InputState{});
@@ -1635,7 +1635,7 @@ void test_paratroopas_hop_hover_and_lose_wings(void) {
         TEST_ASSERT_TRUE(e.state == EnemyState::Walk);
         TEST_ASSERT_TRUE(w.player.vy < 0.0f);
         w.player.x = e.x;
-        w.player.y = e.y - static_cast<float>(w.player.height) + 4.0f;
+        w.player.y = e.y - static_cast<float>(w.player.height) + 12.0f;
         w.player.vy = 1.0f;
         w.player.onGround = false;
         w.debugStep(InputState{});
@@ -1667,7 +1667,7 @@ void test_paratroopas_hop_hover_and_lose_wings(void) {
         e.animTicks = 0;
         e.y = 100.0f;
         w.player.x = e.x;
-        w.player.y = e.y - static_cast<float>(w.player.height) + 4.0f;
+        w.player.y = e.y - static_cast<float>(w.player.height) + 12.0f;
         w.player.vy = 1.0f;
         w.player.onGround = false;
         w.debugStep(InputState{});
@@ -2582,7 +2582,7 @@ void test_underwater_no_stomp(void) {
     Enemy& g = setupGoomba(w);
     w.debugSetUnderwater(true);
     w.player.x = g.x;
-    w.player.y = g.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = g.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -2595,7 +2595,7 @@ void test_underwater_no_stomp(void) {
     dry.newGame();
     Enemy& d = setupGoomba(dry);
     dry.player.x = d.x;
-    dry.player.y = d.y - static_cast<float>(dry.player.height) + 3.0f;
+    dry.player.y = d.y - static_cast<float>(dry.player.height) + 8.0f;
     dry.player.vy = 1.0f;
     dry.player.onGround = false;
     dry.debugStep(InputState{});
@@ -2609,7 +2609,7 @@ void test_underwater_no_stomp(void) {
     s.debugSetUnderwater(true);
     s.player.starTicks = 120;
     s.player.x = se.x;
-    s.player.y = se.y - static_cast<float>(s.player.height) + 3.0f;
+    s.player.y = se.y - static_cast<float>(s.player.height) + 8.0f;
     s.player.vy = 1.0f;
     s.player.onGround = false;
     s.debugStep(InputState{});
@@ -2783,7 +2783,7 @@ void test_cheep_red_leaps_from_below_screen(void) {
     victim.vx = 0.0f;
     victim.vy = 0.0f;
     w.player.x = victim.x;
-    w.player.y = victim.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = victim.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -2943,7 +2943,7 @@ void test_buzzy_beetle_shell_and_fire_immunity(void) {
     w.newGame();
     Enemy& b = placeBuzzy(w);
     w.player.x = b.x;
-    w.player.y = b.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = b.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -2963,7 +2963,7 @@ void test_buzzy_beetle_shell_and_fire_immunity(void) {
 
     // Stomping the moving shell stops it again.
     w.player.x = b.x;
-    w.player.y = b.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = b.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -3345,7 +3345,7 @@ void test_hammer_bro_pair_stomp_and_hard_mode(void) {
     sw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
     Enemy& sb = addStandingHammerBro(sw, 100.0f, 13.0f * 16.0f);
     sw.player.x = sb.x;
-    sw.player.y = sb.y - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.y = sb.y - static_cast<float>(sw.player.height) + 8.0f;
     sw.player.vy = 1.0f;
     sw.player.onGround = false;
     sw.debugStep(InputState{});
@@ -3562,7 +3562,7 @@ void test_spiny_egg_hatches_and_spiny_rules(void) {
     sw.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
     Enemy& s = addSpinyAt(sw, 100.0f, 13.0f * 16.0f - 14.0f);
     sw.player.x = s.x;
-    sw.player.y = s.y - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.y = s.y - static_cast<float>(sw.player.height) + 8.0f;
     sw.player.vy = 1.0f;
     sw.player.onGround = false;
     sw.debugStep(InputState{});
@@ -3751,7 +3751,7 @@ void test_bullet_bill_fireball_immunity_stomp_and_despawn(void) {
     sw.enemyCount = 0;
     Enemy& sb = addBulletBillAt(sw, 100.0f, 193.0f, -1);
     sw.player.x = 100.0f;
-    sw.player.y = 193.0f - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.y = 193.0f - static_cast<float>(sw.player.height) + 8.0f;
     sw.player.vy = 1.0f;
     sw.player.onGround = false;
     sw.debugStep(InputState{});
@@ -4081,7 +4081,10 @@ void test_single_active_item_replaces_previous(void) {
     TEST_ASSERT_EQUAL_INT(1, active);
 }
 
-void test_item_release_direction_away_from_hero(void) {
+void test_item_release_direction_always_right(void) {
+    // SMB1 GrowThePowerUp: the item always starts moving right, independent of
+    // the hero's side (only a wall reverses it later); SMB3 is the game where
+    // the hit side chooses the direction.
     // Hero left of the block: the Mushroom leaves to the right.
     World w;
     w.newGame();
@@ -4099,7 +4102,7 @@ void test_item_release_direction_away_from_hero(void) {
     stepN(w, 4);
     TEST_ASSERT_TRUE(item->x > leftX);
 
-    // Hero right of the block: the Mushroom leaves to the left.
+    // Hero right of the block: SMB1 still starts the Mushroom to the right.
     w.teleportPlayerFeet(79.0f * 16.0f, 13.0f * 16.0f);
     w.bumpBlockAt(78, 9);
     item = nullptr;
@@ -4111,11 +4114,11 @@ void test_item_release_direction_away_from_hero(void) {
     const float rightX = item->x;
     stepN(w, 14);
     TEST_ASSERT_EQUAL_UINT8(0, item->emerge);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, -0.5f, item->vx);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, item->vx);
     stepN(w, 4);
-    TEST_ASSERT_TRUE(item->x < rightX);
+    TEST_ASSERT_TRUE(item->x > rightX);
 
-    // Hero centred under the block: the default direction is right (1-Up).
+    // Hero centred under the block: also right (1-Up).
     // A fresh world keeps the non-scrolling camera from clamping the hero.
     World wc;
     wc.newGame();
@@ -4155,7 +4158,7 @@ void test_item_release_direction_away_from_hero(void) {
     stepN(w, 4);
     TEST_ASSERT_FLOAT_WITHIN(0.01f, flowerX, item->x);
 
-    // The Starman also leaves away from the hero (hero to the right).
+    // The Starman also starts right even when the hero stands to its right.
     w.player.big = false;
     w.player.height = kPlayerSmallHeight;
     w.teleportPlayerFeet(103.0f * 16.0f, 13.0f * 16.0f);
@@ -4169,9 +4172,156 @@ void test_item_release_direction_away_from_hero(void) {
     const float starX = item->x;
     stepN(w, 14);
     TEST_ASSERT_EQUAL_UINT8(0, item->emerge);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, -0.5f, item->vx);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, item->vx);
     stepN(w, 4);
-    TEST_ASSERT_TRUE(item->x < starX);
+    TEST_ASSERT_TRUE(item->x > starX);
+}
+
+void test_smb1_player_and_enemy_hurtboxes(void) {
+    // SMB1 BoundBoxCtrlData boxes give the player an advantage over the
+    // sprite-sized boxes: small hero 10 x 12, big hero 12 x 24 (8 px head and
+    // 7 px top clearance), crouching 12 x 12; Goomba/Koopa/Hammer Bro boxes
+    // are compact too. The movement/tile boxes are unchanged.
+    auto placeGoomba = [](World& w, float x, float feetY) -> Enemy& {
+        w.enemyCount = 1;
+        Enemy& g = w.enemies[0];
+        g = Enemy{};
+        g.type = EnemyType::Goomba;
+        g.state = EnemyState::Walk;
+        g.spawned = true;
+        g.w = 14;
+        g.h = 14;
+        g.x = x;
+        g.y = feetY - 14.0f;
+        g.dir = 1;  // moves right, away from the hero on the left
+        return g;
+    };
+    auto placeKoopa = [](World& w, float x, float feetY) -> Enemy& {
+        w.enemyCount = 1;
+        Enemy& k = w.enemies[0];
+        k = Enemy{};
+        k.type = EnemyType::Koopa;
+        k.state = EnemyState::Walk;
+        k.spawned = true;
+        k.w = 14;
+        k.h = 24;
+        k.x = x;
+        k.y = feetY - 24.0f;
+        k.dir = 1;
+        return k;
+    };
+
+    // Small hero: the 10 px hurtbox leaves a 1 px gap where the old 12 px
+    // body box touched the Goomba's 10 x 6 hurtbox (whose left edge is
+    // x+2.5 after the Goomba's 0.5 px move).
+    {
+        World w;
+        w.newGame();
+        placeGoomba(w, 100.0f, 208.0f);
+        w.teleportPlayerFeet(112.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    }
+    {
+        World w;
+        w.newGame();
+        placeGoomba(w, 100.0f, 208.0f);
+        w.teleportPlayerFeet(110.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Dying);
+    }
+
+    // Big hero: the hurtbox starts 24 px above the feet (feet-24 = 184 on
+    // flat ground), so a Goomba box at y 176..182 does not hurt the 8 px top
+    // clearance the movement box (177..208) would have touched.
+    {
+        World w;
+        w.newGame();
+        placeGoomba(w, 100.0f, 186.0f);
+        w.player.big = true;
+        w.player.height = kPlayerBigHeight;
+        w.teleportPlayerFeet(100.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    }
+    {
+        World w;
+        w.newGame();
+        placeGoomba(w, 100.0f, 194.0f);
+        w.player.big = true;
+        w.player.height = kPlayerBigHeight;
+        w.teleportPlayerFeet(100.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Shrinking);
+    }
+
+    // Big crouching: the 12 px tall box (196..208) misses the same low
+    // Goomba box that hits the 24 px standing box.
+    {
+        World w;
+        w.newGame();
+        placeGoomba(w, 100.0f, 198.0f);
+        w.player.big = true;
+        w.player.crouching = true;
+        w.player.height = kPlayerCrouchHeight;
+        w.teleportPlayerFeet(100.0f, 208.0f);
+        w.player.onGround = true;
+        InputState down;
+        down.down = true;
+        w.debugStep(down);
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+        TEST_ASSERT_TRUE(w.player.big);
+        TEST_ASSERT_TRUE(w.player.crouching);
+    }
+
+    // Koopa control-3 hurtbox is 12 x 12 (x+1..x+13): a small hero at x=113
+    // is safe, at x=111 is hurt.
+    {
+        World w;
+        w.newGame();
+        placeKoopa(w, 100.0f, 208.0f);
+        w.teleportPlayerFeet(113.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    }
+    {
+        World w;
+        w.newGame();
+        placeKoopa(w, 100.0f, 208.0f);
+        w.teleportPlayerFeet(111.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Dying);
+    }
+
+    // Hammer Bro control-11 hurtbox is 8 px wide (x+3..x+11): safe at x=112.
+    {
+        World w;
+        w.newGame();
+        w.enemyCount = 1;
+        Enemy& h = w.enemies[0];
+        h = Enemy{};
+        h.type = EnemyType::HammerBro;
+        h.state = EnemyState::Walk;
+        h.spawned = true;
+        h.w = 14;
+        h.h = 24;
+        h.x = 100.0f;
+        h.y = 208.0f - 24.0f;
+        h.dir = 1;
+        h.hammerJumpTimer = 0x80;
+        h.hammerThrowTimer = 0x80;
+        h.hammerWalkTimer = World::kHammerBroWalkTicks;
+        w.teleportPlayerFeet(112.0f, 208.0f);
+        w.player.onGround = true;
+        w.debugStep(InputState{});
+        TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    }
 }
 
 void test_enemy_scoring_table_for_fireball_block_and_star(void) {
@@ -4225,7 +4375,7 @@ void test_enemy_scoring_table_for_fireball_block_and_star(void) {
         w.fireballs[0].w = 8;
         w.fireballs[0].h = 8;
         w.fireballs[0].x = e.x + 3.0f;
-        w.fireballs[0].y = e.y + 3.0f;
+        w.fireballs[0].y = e.y + static_cast<float>(e.h) - 8.0f;
         w.fireballs[0].vx = 0.0f;
         w.fireballs[0].vy = 0.0f;
         w.debugStep(InputState{});
@@ -4308,7 +4458,7 @@ void test_enemy_scoring_table_for_fireball_block_and_star(void) {
     sg.dir = -1;
     sw.player.starTicks = 60;
     sw.player.x = sg.x;
-    sw.player.y = sg.y - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.y = sg.y - static_cast<float>(sw.player.height) + 8.0f;
     sw.player.vy = 1.0f;
     sw.player.onGround = false;
     sw.debugStep(InputState{});
@@ -4346,7 +4496,7 @@ void test_stomp_chain_and_shell_bulldozer_chain(void) {
     g1.y = 13.0f * 16.0f - 14.0f;
     g1.dir = -1;
     w.player.x = g1.x;
-    w.player.y = g1.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = g1.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -4365,7 +4515,7 @@ void test_stomp_chain_and_shell_bulldozer_chain(void) {
     g2.y = 13.0f * 16.0f - 14.0f;
     g2.dir = -1;
     w.player.x = g2.x;
-    w.player.y = g2.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.y = g2.y - static_cast<float>(w.player.height) + 8.0f;
     w.player.vy = 1.0f;
     w.player.onGround = false;
     w.debugStep(InputState{});
@@ -4395,7 +4545,7 @@ void test_stomp_chain_and_shell_bulldozer_chain(void) {
     para.y = 13.0f * 16.0f - 24.0f;
     para.dir = -1;
     pw.player.x = para.x;
-    pw.player.y = para.y - static_cast<float>(pw.player.height) + 3.0f;
+    pw.player.y = para.y - static_cast<float>(pw.player.height) + 12.0f;
     pw.player.vy = 1.0f;
     pw.player.onGround = false;
     pw.debugStep(InputState{});
@@ -4479,7 +4629,7 @@ void test_stomp_chain_and_shell_bulldozer_chain(void) {
     rs.y = 13.0f * 16.0f - 14.0f;
     rs.dir = -1;
     rs.shellChain = 3;
-    rw.teleportPlayerFeet(rs.x - 10.0f, 13.0f * 16.0f);
+    rw.teleportPlayerFeet(rs.x - 8.0f, 13.0f * 16.0f);
     rw.player.onGround = true;
     rw.debugStep(InputState{});
     TEST_ASSERT_TRUE(rs.state == EnemyState::ShellMoving);
@@ -4664,7 +4814,8 @@ int main(int, char**) {
     RUN_TEST(test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven);
     RUN_TEST(test_vine_edge_cases_and_world12_coin_heaven);
     RUN_TEST(test_single_active_item_replaces_previous);
-    RUN_TEST(test_item_release_direction_away_from_hero);
+    RUN_TEST(test_item_release_direction_always_right);
+    RUN_TEST(test_smb1_player_and_enemy_hurtboxes);
     RUN_TEST(test_enemy_scoring_table_for_fireball_block_and_star);
     RUN_TEST(test_stomp_chain_and_shell_bulldozer_chain);
     RUN_TEST(test_hurry_up_threshold_and_time_up_kills_big_hero);

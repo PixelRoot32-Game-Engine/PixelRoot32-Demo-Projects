@@ -270,10 +270,21 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   a new Mushroom / Fire Flower / 1-Up / Starman removes the previous one;
   coins are not items and are unaffected. The item still rises 1 px/tick
   for `h` ticks (`emerge`); on the release tick a Mushroom, 1-Up or Starman
-  takes its horizontal speed `kItemSpeed` (0.5 px/tick) away from the hero
-  (hero centre right of the item -> moves left; left of or centred on it ->
-  moves right, the SMB1 default). Fire Flowers stay where they rose
-  (`vx = 0`, `moving = false`).
+  takes `kItemSpeed` (0.5 px/tick) to the right (SMB1 `GrowThePowerUp` always
+  starts right; only a wall reverses it). It does not depend on the hero's
+  side (the SMB3 rule). Fire Flowers stay where they rose (`vx = 0`,
+  `moving = false`).
+- SMB1 hurtboxes (`BoundBoxCtrlData`, disassembly `$E1FD`): damage, stomp,
+  item pickup and hazards use SMB1's compact, feet-anchored boxes instead of
+  the movement boxes. Hero: 10x12 small (1 px inset each side, 12 px tall at
+  the feet), 12x24 big standing (8 px head clearance) and 12x12 big crouching;
+  `moveAndSlide`/tile clearance keep `kPlayerWidth=12` and heights 15/31/15.
+  Enemies: Goomba/Cheep/Blooper/Spiny/Piranha/Bullet Bill 10x6 (bottom 4 px
+  above the feet), Koopa/Paratroopa/Buzzy/Lakitu 12x12 (bottom 3 px above),
+  Hammer Bro 8x24; power-ups 12x12; the player fireball stays 8x8. Earlier
+  bullets' 14x14/14x24 sizes describe the movement/sprite boxes, unchanged.
+  Bowser, Bowser flames and hammers keep their previous boxes for now
+  (visual-anchor verification pending).
 - Combat scoring and shell bulldozer chain (S8): the enemy point table
   (`enemyPoints`, SMB1 FloateyNum values) awards Goomba / Koopa / Red Koopa /
   Buzzy 100, Piranha Plant / Cheep-cheep (red and gray) / Blooper / Bullet
@@ -332,7 +343,8 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven`,
   `test_vine_edge_cases_and_world12_coin_heaven`,
   `test_single_active_item_replaces_previous`,
-  `test_item_release_direction_away_from_hero`,
+  `test_item_release_direction_always_right`,
+  `test_smb1_player_and_enemy_hurtboxes`,
   `test_enemy_scoring_table_for_fireball_block_and_star`,
   `test_stomp_chain_and_shell_bulldozer_chain`,
   `test_hurry_up_threshold_and_time_up_kills_big_hero`,
@@ -411,9 +423,11 @@ awards a coin and score, falling past y=256 returns to the main room on top
 of the used vine block with the vine restored, and normal-room pit death is
 unchanged), and items (a coin block leaves the active item in place,
 releasing a new power-up removes the previous one so one item stays active,
-Mushroom/1-Up/Starman move away from the hero on release — left of the block
--> right, right of the block -> left, centred -> right — and the Fire Flower
-stays put with zero horizontal speed), and combat scoring (fireball kills
+Mushroom/1-Up/Starman start moving right on release (also with the hero to
+the right; a wall reverses them) and the Fire Flower stays put with zero
+horizontal speed), and SMB1 hurtboxes (small hero 10x12, big 12x24, crouch
+12x12; Goomba 10x6; Koopa 12x12; Hammer Bro 8x24; the movement boxes are
+unchanged; `test_smb1_player_and_enemy_hurtboxes`), and combat scoring (fireball kills
 award the table: Goomba 100, Koopa 100, Piranha 200, Cheep 200, Blooper 200,
 Spiny and egg 200, Lakitu 200, Paratroopa 400, Hammer Bro 1000; Buzzy and
 Bullet Bill spend the fireball with no score and live; block bumps award Koopa
@@ -489,8 +503,9 @@ scenario (1-1 and 1-2; `w12` and `underground` run at update 13-16 us, draw
 moving the canvas to 240×240, `idle`/`runjump`/`full` still end in the same
 state (positions, score, coins). With the SMB1 enemy activation rule (screen
 right edge + 48 px, pairs at the screen edge) `walk` now meets the first Goomba
-at 296.89/268.24 (death slide) and `bonus` exits to the overworld with score
-2000 and 10 coins (the `?` coin at col 170 is reached). `star` and `fireworks`
+at 299.89/259.25 (death slide) and `bonus` exits to the overworld with score
+2400 and 11 coins under the SMB1 hurtboxes (was 296.89/268.24 and 2000/10
+before them). `star` and `fireworks`
 are the 1-1 fidelity scenarios (see Verification). The `--realtime --window` mode
 mimics the stock `Engine::run` vsync loop for comparison; the game work itself
 stays under 0.5 ms, so the vsync spikes it reports come from the OS window
@@ -558,7 +573,7 @@ keeping score, coins, lives and power form:
   emerge while the hero stands on/over the pipe, cannot be stomped, hurt on
   contact and die to a fireball or Starman.
 - Big Mario crouch-slide (SMB style): holding Down while big crouches to a
-  15 px hitbox (same as small); a run keeps its momentum and coasts under the
+  15 px collision height (same as small); a run keeps its momentum and coasts under the
   2-tile brick overhang at cols 54..55 (`kCrouchSlideDecel`, ~4 tiles of slide
   from full run), and holding a direction crawls at `kMaxCrawlSpeed` (0.75
   px/frame) so a low gap can never trap him. Releasing Down under a one-tile
@@ -715,7 +730,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 89/89 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 90/90 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -806,9 +821,10 @@ Verified:
   back onto its vine block; items: one active item at a time — a coin block
   leaves the active item in place, bumping a second power-up block removes the
   previous item (active count stays 1, the new type wins), and released
-  Mushroom/1-Up/Starman move away from the hero (left of the block -> right,
-  right of the block -> left, centred -> right) while the Fire Flower stays
-  stationary; combat scoring: fireball kills award Goomba 100, Koopa 100,
+  Mushroom/1-Up/Starman always start to the right (SMB1; a wall reverses
+  them) while the Fire Flower stays stationary; SMB1 hurtboxes (small hero
+  10x12, big 12x24, crouch 12x12, Goomba 10x6, Koopa 12x12, Hammer Bro 8x24,
+  movement boxes unchanged); combat scoring: fireball kills award Goomba 100, Koopa 100,
   Piranha Plant 200, Cheep-cheep 200, Blooper 200, Spiny/egg 200, Lakitu 200,
   Paratroopa 400, Hammer Bro 1000 while Buzzy and Bullet Bill spend the
   fireball with no score and survive, block bumps award Koopa 100 and Hammer
@@ -862,6 +878,15 @@ Verified:
   60.0 fps per second after the startup frame, intervals 15.0-18.7 ms,
   `long>20ms=0`, `ticks[0..5]=0/61/0/0/0/0`; before the fix: 53-58 fps,
   16-24 long frames/s, ticks ~16/14/23 across 0/1/2.
+- SMB1 hurtboxes and power-up direction: `pio test -e host_test` 90/90 PASS
+  (`test_item_release_direction_always_right`, `test_smb1_player_and_enemy_hurtboxes`,
+  and the existing contact/stomp tests re-anchored to the compact boxes);
+  `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS
+  (ESP32 RAM 62,188 B = 19.0 %, Flash 549,813 B / 550,189 B = 41.9/42.0 %);
+  all 27 bench scenarios ran with zero frames over 16.7 ms; only `walk`
+  (299.89/259.25), `bonus` (1794.61/192.99 s2400 c11) and `auto` (level1/room1
+  204.05/281.74 s17350 c1) changed vs T19, all other scenario end states are
+  identical.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`, `pause`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
@@ -986,7 +1011,7 @@ Known limitations / not verified:
   no full human playthrough of the batch was done.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
   engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 19.0%
-  (62,188 B), Flash 41.9% (549,245 B ST7789 / 549,733 B ILI9341) on the
+  (62,188 B), Flash 41.9/42.0% (549,813 B ST7789 / 550,189 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black

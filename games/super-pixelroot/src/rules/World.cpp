@@ -42,6 +42,70 @@ bool aabb(float ax, float ay, int aw, int ah, float bx, float by, int bw, int bh
            ay < by + static_cast<float>(bh) && ay + static_cast<float>(ah) > by;
 }
 
+/**
+ * SMB1 hurtbox rectangle (BoundBoxCtrlData, disassembly $E1FD). The port keeps
+ * the movement/tile boxes unchanged and uses these smaller rectangles only
+ * for player contact, stomp, item pickup and hazards, matching the SMB1
+ * player-advantage boxes:
+ *   control 0 big standing  12 x 24  (offsets 2, 8, 14, 32)
+ *   control 1 small         10 x 12  (offsets 3, 20, 13, 32)
+ *   control 2 big crouching 12 x 12  (offsets 2, 20, 14, 32)
+ */
+struct HurtBox {
+    float x = 0.0f;
+    float y = 0.0f;
+    int w = 0;
+    int h = 0;
+};
+
+HurtBox playerHurtBox(const PlayerState& p) {
+    const float feet = p.y + static_cast<float>(p.height);
+    if (p.big) {
+        if (p.crouching) return {p.x, feet - 12.0f, 12, 12};
+        return {p.x, feet - 24.0f, 12, 24};
+    }
+    // Small: 10 wide centered on the 12 px movement box, 12 tall at the feet.
+    return {p.x + 1.0f, feet - 12.0f, 10, 12};
+}
+
+HurtBox enemyHurtBox(const Enemy& e) {
+    const float cx = e.x + static_cast<float>(e.w) * 0.5f;
+    const float feet = e.y + static_cast<float>(e.h);
+    switch (e.type) {
+        case EnemyType::HammerBro:
+            // SMB1 control 11: 8 x 24, offsets (4, 4, 12, 28).
+            return {cx - 4.0f, feet - 20.0f, 8, 24};
+        case EnemyType::Koopa:
+        case EnemyType::RedKoopa:
+        case EnemyType::ParatroopaGreen:
+        case EnemyType::ParatroopaRed:
+        case EnemyType::Buzzy:
+        case EnemyType::Lakitu:
+            // SMB1 control 3: 12 x 12, bottom 3 px above the feet.
+            return {cx - 6.0f, feet - 15.0f, 12, 12};
+        case EnemyType::Goomba:
+        case EnemyType::CheepRed:
+        case EnemyType::CheepGray:
+        case EnemyType::Blooper:
+        case EnemyType::Spiny:
+        case EnemyType::PiranhaPlant:
+        case EnemyType::BulletBill:
+            // SMB1 control 9 SmallBBox: 10 x 6, bottom 4 px above the feet.
+            return {cx - 5.0f, feet - 10.0f, 10, 6};
+    }
+    return {e.x, e.y, e.w, e.h};
+}
+
+HurtBox itemHurtBox(const Item& it) {
+    // SMB1 control 3: 12 x 12, bottom 3 px above the 16 px item sprite feet.
+    const float feet = it.y + static_cast<float>(it.h);
+    return {it.x, feet - 15.0f, 12, 12};
+}
+
+bool overlapsHurt(const HurtBox& a, const HurtBox& b) {
+    return aabb(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
+}
+
 /// S8 enemy point table: the base award for defeating the enemy by fireball,
 /// block bump or Starman, and the fixed award for non-chain stomps
 /// (Cheep-cheep/Blooper/Lakitu/Bullet Bill/Paratroopa/Hammer Bro). The
@@ -797,7 +861,7 @@ int World::findBlock(int tx, int ty) const {
 }
 
 bool World::overlapPlayer(float x, float y, int w, int h) const {
-    return aabb(player.x, player.y, player.width, player.height, x, y, w, h);
+    return overlapsHurt(playerHurtBox(player), {x, y, w, h});
 }
 
 void World::teleportPlayerFeet(float x, float feetY) {
@@ -1093,8 +1157,8 @@ void World::spawnItem(ItemType type, int tx, int ty) {
     it.h = 14;
     it.x = static_cast<float>(tx) * 16.0f + 2.0f;
     it.y = static_cast<float>(ty) * 16.0f;
-    // The release direction is decided when the item finishes emerging
-    // (S9: Mushroom/1-Up/Star travel away from the hero).
+    // SMB1 SetupPowerUp / GrowThePowerUp: the item rises first; movement is
+    // enabled when the emergence finishes (stepItems starts it moving right).
     it.vx = 0.0f;
     it.vy = 0.0f;
     it.emerge = static_cast<uint8_t>(it.h);
@@ -1673,7 +1737,7 @@ void World::stepEnemies() {
                 Enemy& o = enemies[j];
                 if (o.state != EnemyState::Walk && o.state != EnemyState::ShellIdle) continue;
                 if (o.type == EnemyType::Lakitu) continue;  // SMB1 EnemiesCollision skips Lakitu
-                if (aabb(e.x, e.y, e.w, e.h, o.x, o.y, o.w, o.h)) {
+                if (overlapsHurt(enemyHurtBox(e), enemyHurtBox(o))) {
                     o.state = EnemyState::Dead;
                     // SMB1 ProcEnemyCollisions: ShellChainCounter + control 4
                     // awards 500, 800, 1000, 2000, 4000, 5000, 8000, then 1-UP
@@ -2273,7 +2337,7 @@ void World::stepFireballs() {
             Enemy& e = enemies[i];
             if (e.state != EnemyState::Walk && e.state != EnemyState::Piranha) continue;
             if (e.type == EnemyType::PiranhaPlant && e.emerge < 8) continue;
-            if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
+            if (overlapsHurt({f.x, f.y, f.w, f.h}, enemyHurtBox(e))) {
                 if (e.type == EnemyType::Buzzy ||
                     e.type == EnemyType::BulletBill) {
                     // SMB1 HandleEnemyFBallCol: Buzzy Beetles and Bullet Bills
@@ -2366,13 +2430,11 @@ void World::stepItems() {
                     it.moving = false;
                     it.vx = 0.0f;
                 } else {
-                    // S9: released Mushroom/1-Up/Starman move away from the
-                    // hero (centred under the block defaults to the right).
-                    const float heroCenter =
-                        player.x + static_cast<float>(player.width) * 0.5f;
-                    const float itemCenter =
-                        it.x + static_cast<float>(it.w) * 0.5f;
-                    it.vx = (heroCenter > itemCenter) ? -kItemSpeed : kItemSpeed;
+                    // SMB1 GrowThePowerUp: the item always starts moving right
+                    // ($10 speed, moving direction 1); only a wall reverses it
+                    // later in EnemyToBGCollisionDet. It does not depend on
+                    // the hero's side or on where the block was hit.
+                    it.vx = kItemSpeed;
                 }
             }
             continue;
@@ -2396,7 +2458,8 @@ void World::stepItems() {
                 continue;
             }
         }
-        if (phase == Phase::Playing && overlapPlayer(it.x, it.y, it.w, it.h)) {
+        if (phase == Phase::Playing &&
+            overlapsHurt(playerHurtBox(player), itemHurtBox(it))) {
             collectItem(it);
             if (phase != Phase::Playing) return;
         }
@@ -2409,7 +2472,8 @@ void World::stepCoins() {
         if (c.room != room || c.collected) continue;
         const float cx = static_cast<float>(c.tx) * 16.0f;
         const float cy = static_cast<float>(c.ty) * 16.0f;
-        if (overlapPlayer(cx, cy, 16, 16)) {
+        if (aabb(player.x, player.y, player.width, player.height,
+                 cx, cy, 16, 16)) {
             c.collected = true;
             addCoin();
             addScorePopup(200, cx + 8.0f, cy);
@@ -2484,7 +2548,8 @@ void World::stepPlayerEnemyInteractions() {
         }
         // A hidden (or barely peeking) Piranha Plant inside its pipe is safe.
         if (e.state == EnemyState::Piranha && e.emerge < 8) continue;
-        if (!overlapPlayer(e.x, e.y, e.w, e.h)) continue;
+        const HurtBox eBox = enemyHurtBox(e);
+        if (!overlapsHurt(playerHurtBox(player), eBox)) continue;
 
         // Invincible (Starman): enemies die on contact, the hero takes no hit.
         if (player.starTicks > 0) {
@@ -2525,8 +2590,10 @@ void World::stepPlayerEnemyInteractions() {
             continue;
         }
 
+        const float playerFeet =
+            player.y + static_cast<float>(player.height);
         const bool stomp = player.vy > 0.05f &&
-            ((player.y + static_cast<float>(player.height)) - e.y) <= 10.0f;
+            (playerFeet - eBox.y) <= 10.0f;
 
         if (e.state == EnemyState::Walk) {
             if (stomp) {
