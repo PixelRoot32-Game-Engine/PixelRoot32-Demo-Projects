@@ -30,12 +30,13 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   block, 35 coins, flagpole and castles), appending two flat bridge rail/deck
   tiles after 2-2;
   `level_2_4` is a 160x15 one-room castle scene from SMB1
-  `L_CastleArea3`/`E_CastleArea3` (the shared 2-4/5-4 castle: bricks, one
+  `L_CastleArea3`/`E_CastleArea3` (the shared 2-4/5-4 castle: gray bricks, one
   power-up `?` block at (23,3), 6 open coins, two rope lifts on white ropes,
   4 lava pools, 6 fire bars, 2 Podoboos, the bridge/axe/Bowser and the
-  retainer), appending one flat white rope tile after 2-3 (tileset 83 cells;
-  the owner's ToolSuite tile edits are encoded in the generator and
-  preserved).
+  retainer); castle levels 1-4 and 2-4 use the flat gray `castle_brick` tile
+  (index 71, appended after 1-3) and 2-4 appends one flat white rope tile
+  after 2-3 (tileset 84 cells; the owner's ToolSuite tile edits are encoded in
+  the generator and preserved).
   `level_1_1`, `level_1_2`, `level_2_1` and `level_2_2` also carry a `foreground` layer
   holding only the interactive pipes (pipes the hero enters or where a Piranha
   Plant emerges); the scene draws it after the actors so the hero and Piranha
@@ -742,9 +743,12 @@ keeping score, coins, lives and power form:
   the `level_1_4` ToolSuite scene (one 160x15 room) and `level_data.h`
   namespace `level_1_4`; HUD glyphs, fire-bar flames, hidden-block dashes, the
   lift, bridge, axe/chain, Bowser, Toad and lava are stripped from the tilemap
-  (the scene draws them). Flat style reuses the shared tileset by content with
-  no new tiles: gray castle bricks -> `brick_tile()`, brown EmptyBlocks ->
-  `hard_block_tile()`, `?` -> `question_tile()`.
+  (the scene draws them). Flat style reuses the shared tileset by content:
+  gray castle bricks -> the flat gray `castle_brick_tile()` (index 71, gray
+  mid `#868686` faces on cloud-gray `#4D4C4C` mortar, appended once after
+  1-3 and shared with 2-4; overworld bricks stay maroon/crimson), brown
+  EmptyBlocks -> `hard_block_tile()` (kept maroon/crimson as the flat special
+  block), `?` -> `question_tile()`.
 - Layout: ceiling row 2 full width; start stairs rows 7..9 (cols 0..2, 0..3,
   0..4); floors rows 10..12 cols 0..12, 15..25, pillar 29..31, raised corridor
   35..103, pillars 116..119, 123..127 and 141..143; base rows 13..14 cols 0..12,
@@ -973,12 +977,14 @@ keeping score, coins, lives and power form:
   castle, area `$62`, header `$9b $07`: foreground 3 "castle over water"
   lava foreground, terrain control 7, background scenery 0, 300-second timer).
   One 160x15 Castle room, black backdrop, Castle BGM, no foreground layer.
-  The shared tileset reuses the flat brick (12), hard block (13), `?` (11) and
-  coin (47) art and appends one flat tile after 2-3: `rope` (index 82,
-  non-solid 2 px white vertical line at x 7..8); tileset 83 cells. All owner
-  ToolSuite visual edits and the earlier scenes are preserved: regenerated
-  scenes 1-1..2-3 match the previous `.pr32scene.bin` scenes exactly (data,
-  solidCells, solidTiles, rooms).
+  The shared tileset uses the flat gray `castle_brick` art (index 71, shared
+  with 1-4), hard block (13), `?` (11) and coin (47), and appends one flat
+  tile after 2-3: `rope` (index 83, non-solid 2 px white vertical line at
+  x 7..8); tileset 84 cells. All owner ToolSuite visual edits and the earlier
+  scenes are preserved: scenes 1-1..1-3 match the previous `.pr32scene.bin`
+  scenes exactly, and 2-1..2-3 are visually identical (their appended tile
+  indices shifted +1 after the new castle brick tile at 71; their generated
+  cpp files stay byte-identical).
 - Terrain: full castle shell decoded cell-for-cell from the reference sheet
   (0 diffs vs SMB1): 3-row ceiling (rows 2..4) across cols 0..15, 34..82,
   93..98 and 115..159 with hanging pieces, start stairs (cols 0..2 rows 7..9,
@@ -1351,17 +1357,26 @@ Verified:
   popups). Verification is bench captures + host tests only; no human
   playthrough of 2-3 yet.
 - World 2-4: `_ref/tools/gen_tilemap_2_4.py` decodes the reference map into
-  the 160x15 one-room scene (bricks/hard/`?`/6 coins; appended `rope` tile 82,
-  tileset 83 cells; regenerated scenes 1-1..2-3 match the previous
-  `.pr32scene.bin` scenes exactly) and `gen_level_data.py` emits
+  the 160x15 one-room scene (gray castle bricks/hard/`?`/6 coins; shared
+  `castle_brick` tile 71 + appended `rope` tile 83, tileset 84 cells; 1-1..1-3
+  scenes unchanged, 2-1..2-3 visually identical with +1 appended indices and
+  byte-identical generated cpps) and `gen_level_data.py` emits
   `level_data::level_2_4` (1 power `?` block, 6 coins, 3 lifts, 4 lava pools,
   6 fire bars, 2 Podoboos, 0 enemies/hidden blocks). `pio test -e host_test`:
   119/119 PASS (3 new World 2-4 tests: layout/blocks/hazards,
   lift wrap/carry, flame stream/boss/axe/retainer/title; updated 2-3 flow test
   to expect the WORLD 2-4 card, nextLevel 2-3 -> 2-4 -> 1-1, World 24 in the
   spawn guard). `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all
-  SUCCESS (ESP32 RAM 64,268 B = 19.6 %, Flash 697,889 B / 698,265 B =
-  53.2/53.3 %). Lift centering fix: `PlatformDef::xOffsetPx` (0 for all
+  SUCCESS (ESP32 RAM 64,268 B = 19.6 %, Flash 697,905 B / 698,265 B =
+  53.2/53.3 %). Castle brick palette fix (1-4 + 2-4): new flat gray
+  `castle_brick_tile()` (gray mid faces on cloud-gray mortar, existing palette
+  colors) replaces `brick_tile()` in both castle scenes; per-scene exports
+  embed only used tiles, so unique tile counts are unchanged (1-4: 5, 2-4: 7)
+  and each scene palette gains just 2 entries: ESP32 flash +16 B on ST7789 /
+  +0 B on ILI9341, RAM unchanged; captured `viewer 1-4` and `viewer 2-4`
+  (`%TEMP%\opencode\castle_viewers.png`) plus `w24_sheet.png` show gray
+  bricks with brown special blocks. Lift centering fix: `PlatformDef::xOffsetPx`
+  (0 for all
   existing lifts) offsets the two 2-4 rope lifts by 8 px so they are centred
   on the rope line; host tests assert the platform centre equals
   86*16+8 / 89*16+8, and the re-captured frame 580 shows rope columns 151/152
