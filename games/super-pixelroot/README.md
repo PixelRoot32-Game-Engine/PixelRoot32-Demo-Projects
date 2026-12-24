@@ -1012,6 +1012,10 @@ keeping score, coins, lives and power form:
   down; 2 tiles / 32 px wide, wrap rows 1..13 at 0.5 px/tick) and one 2-tile
   horizontal lift above the bridge (`$28` InitHoriPlatform at (138,6), window
   `[135..138]`, starts left at 0.5 px/tick) — same wrap model as 1-3/1-4.
+  `PlatformDef::xOffsetPx` (0 for every other lift) adds 8 px to the two
+  vertical lifts (x = 85*16+8 and 88*16+8) so each 32 px platform is centred
+  on its rope line (rope pixels 1383..1384 / 1431..1432, platform spans
+  1368..1399 / 1416..1447), matching the NES map's rope-centred lifts.
 - Boss room: single room 0, `world=2` (fake Bowser, Green Koopa; flames only,
   no hammers), Bowser at col 135 feet row 10 on the 13-tile bridge cols
   128..140 row 10 over the lava, axe at (141,8) on the pillar, retainer at
@@ -1356,8 +1360,13 @@ Verified:
   lift wrap/carry, flame stream/boss/axe/retainer/title; updated 2-3 flow test
   to expect the WORLD 2-4 card, nextLevel 2-3 -> 2-4 -> 1-1, World 24 in the
   spawn guard). `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all
-  SUCCESS (ESP32 RAM 64,268 B = 19.6 %, Flash 697,861 B / 698,237 B =
-  53.2/53.3 %). Bench `w24` 1050 frames: over_16_7ms=0, final level=7 room=0
+  SUCCESS (ESP32 RAM 64,268 B = 19.6 %, Flash 697,889 B / 698,265 B =
+  53.2/53.3 %). Lift centering fix: `PlatformDef::xOffsetPx` (0 for all
+  existing lifts) offsets the two 2-4 rope lifts by 8 px so they are centred
+  on the rope line; host tests assert the platform centre equals
+  86*16+8 / 89*16+8, and the re-captured frame 580 shows rope columns 151/152
+  inside platform 136..167 and 199/200 inside 184..215. Bench `w24` 1050
+  frames: over_16_7ms=0, final level=7 room=0
   px=2114.00 py=145.00 h=15 big=0 score=0 coins=0 (title after the retainer
   message), World size 12,088 B, SceneTotal 24,136 B; regressions `w14`
   (452.00/280.25), `w23` (3714.80/193.00 score 11000) and `idle`
