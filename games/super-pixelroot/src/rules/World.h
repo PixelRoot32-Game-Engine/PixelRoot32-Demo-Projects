@@ -81,6 +81,10 @@ struct PlayerState {
     uint16_t invulnTimer = 0;
     bool visible = true;
     uint32_t animTicks = 0;
+    /// Ground distance (world px) travelled while moving on the ground; the
+    /// scene derives the walk/run frame index from it so the cycle is locked
+    /// to the ground covered (no foot-skate at any speed).
+    float animDistance = 0.0f;
     /// Starman invincibility remaining (ticks); 0 = off.
     uint16_t starTicks = 0;
     /// SMB1 JumpSwimTimer: ticks until a new stroke can start while rising.

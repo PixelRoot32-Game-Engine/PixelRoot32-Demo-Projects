@@ -742,6 +742,44 @@ void test_level_timer_counts_down(void) {
     TEST_ASSERT_EQUAL_UINT16(398, w.timeLeft);
 }
 
+void test_player_animation_distance_tracks_ground_travel(void) {
+    // Idle: the walk/run distance stays at 0 (idle is time-based via animTicks).
+    World idle;
+    idle.debugStartInLevel(LevelId::World11);
+    idle.enemyCount = 0;
+    stepN(idle, 30);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, idle.player.animDistance);
+
+    // Walking right accumulates the hero's ground travel in pixels.
+    World walk;
+    walk.debugStartInLevel(LevelId::World11);
+    walk.enemyCount = 0;
+    walk.player.onGround = true;   // host debugStep skips engine collision
+    InputState right;
+    right.right = true;
+    stepN(walk, 30, right);
+    const float walked = walk.player.animDistance;
+    TEST_ASSERT_TRUE(walked > 0.0f);
+    TEST_ASSERT_TRUE(walked <= 30.0f * kMaxWalkSpeed + 0.01f);
+    stepN(walk, 30, right);
+    TEST_ASSERT_TRUE(walk.player.animDistance > walked);
+
+    // Running covers more ground (and therefore advances frames further).
+    World run;
+    run.debugStartInLevel(LevelId::World11);
+    run.enemyCount = 0;
+    run.player.onGround = true;
+    InputState runRight = right;
+    runRight.run = true;
+    stepN(run, 30, runRight);
+    TEST_ASSERT_TRUE(run.player.animDistance > walked);
+    TEST_ASSERT_TRUE(run.player.animDistance <= 30.0f * kMaxRunSpeed + 0.01f);
+
+    // Starting a level resets the distance (walk cycle starts on frame 0).
+    walk.debugStartInLevel(LevelId::World11);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, walk.player.animDistance);
+}
+
 void test_enemy_activates_as_camera_approaches(void) {
     World w;
     w.newGame();
@@ -5328,6 +5366,7 @@ int main(int, char**) {
     RUN_TEST(test_pipe_warp_to_bonus_and_back);
     RUN_TEST(test_flagpole_slide_walk_and_clear_bonus);
     RUN_TEST(test_level_timer_counts_down);
+    RUN_TEST(test_player_animation_distance_tracks_ground_travel);
     RUN_TEST(test_enemy_activates_as_camera_approaches);
     RUN_TEST(test_goomba_patrols_and_reverses_on_wall);
     RUN_TEST(test_world12_start_pipe_a_to_underground);

@@ -430,7 +430,7 @@ pio run -e bench
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (100 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (101 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, World 1-3
 layout/objects/enemy table/platforms/checkpoint/flagpole/title, World 1-4
@@ -864,6 +864,19 @@ Sizes and proportions follow the NES reference sheets:
 | Brick debris / used block | 8×8 / 16×16 |
 | Level tiles | 16×16, screen 15×15 tiles |
 
+Player animation frames are selected through `src/assets/PlayerSprites.{h,cpp}`
+(the wrapper pattern from the iso tilemap demo's `player_sprites`):
+`frameFor(pose, big, facingRight, frame)` returns
+`PlayerFrame{ sprite, flipX, footY }` from per-pose tables (`Dead` forces the
+small bank, `Crouch` the big one; `footY` is the pose block's feet baseline,
+16/32 px, so the lifted run frames keep their 1-2 px bounce). `drawPlayer`
+resolves the SMB1 state to a `PlayerPose`. Walk/run frames are indexed by
+`PlayerState::animDistance` (ground pixels travelled, 8 px per frame in
+`player_sprites::kFrameDistancePx`), so the cycle is locked to the ground
+covered at crawl, walk and run speed alike; idle, climb, flag slide/walk, pipe
+warp, jump (`vy`), skid, crouch, death and grow/shrink stay time/velocity
+based.
+
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
 (`src/assets/SpritePalette.h`); tilemap background colours use the 4bpp tilemap
 palette exported with each scene (shared by the 1-1, 1-2, 1-3 and 1-4 art), installed
@@ -945,6 +958,21 @@ Verified:
   `hang.png`: hanging columns and corridor fire bars; `hidden.png`: gap before
   the invisible hidden blocks; `bridge.png`: bridge over lava, fake Bowser,
   lift and axe pillar; `viewer14.png`: `VIEW 1-4 R1/1 COL 1/160`).
+- Player animation adoption (iso tilemap demo pattern): `assets/PlayerSprites.{h,cpp}`
+  wraps the Mario banks into `PlayerFrame{ sprite, flipX, footY }` tables and
+  `drawPlayer` resolves poses instead of the old duplicated small/big
+  `if/else`; walk/run frames use `PlayerState::animDistance` (rules accumulate
+  `|vx|` while grounded and not skidding, reset on grow/shrink/flag/axe/level
+  start). `pio test -e host_test`: 101/101 PASS (new
+  `test_player_animation_distance_tracks_ground_travel`); `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM 62,332 B
+  = 19.0 %, Flash 601,697 B / 602,057 B = 45.9/45.9 %); all 31 bench scenarios
+  (30 existing + `w14`) zero frames over 16.7 ms and all 31 final states
+  identical to the pre-change baseline. Captures inspected
+  (`%TEMP%\opencode\player_anim\zoom_walk.png`, `zoom_run.png`, `zoom_misc.png`):
+  walk frames advance by distance (hero at 32..80 px), run/jump poses in air
+  and on ground, idle and big-hero slide start render with the same feet
+  baseline as before.
 - `pio run -e native` builds; the native window runs (`--level 1-2` / `--level
   1-3` starts World 1-2 / 1-3) and screen captures show the HUD, tilemap, hero
   and sprites rendering with the expected palette.

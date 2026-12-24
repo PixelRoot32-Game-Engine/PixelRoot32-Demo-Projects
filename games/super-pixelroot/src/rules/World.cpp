@@ -1406,6 +1406,12 @@ void World::beginTick(const InputState& input) {
     player.onGround = ms.onGround;
     player.swimTimer = ms.swimTimer;
 
+    // Ground travel for the walk/run cycle: only grounded, non-skidding motion
+    // counts (the scene maps it to frames every kFrameDistancePx).
+    if (player.onGround && !player.skidding && std::fabs(player.vx) > 0.1f) {
+        player.animDistance += std::fabs(player.vx);
+    }
+
     if (ms.justJumped) {
         emitSfx(player.big ? Sfx::JumpBig : Sfx::JumpSmall);
     }
@@ -2494,6 +2500,7 @@ void World::beginGrow() {
     player.crouching = false;
     player.skidding = false;
     player.animTicks = 0;
+    player.animDistance = 0.0f;
 }
 
 void World::stepItems() {
@@ -2595,6 +2602,7 @@ void World::hurtPlayer() {
         player.crouching = false;
         player.skidding = false;
         player.animTicks = 0;
+        player.animDistance = 0.0f;
         emitSfx(Sfx::Pipe);
     } else {
         die();
@@ -2873,6 +2881,7 @@ void World::handleFlagpole() {
     player.crouching = false;
     player.skidding = false;
     player.animTicks = 0;
+    player.animDistance = 0.0f;
 
     phase = Phase::FlagSlide;
     phaseTimer = 0;
@@ -3409,6 +3418,7 @@ void World::triggerAxe() {
     player.crouching = false;
     player.skidding = false;
     player.animTicks = 0;
+    player.animDistance = 0.0f;
     phase = Phase::CastleVictory;
     phaseTimer = 0;
     musicCue = MusicCue::Stop;

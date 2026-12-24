@@ -21,6 +21,7 @@
 
 #include "GameConstants.h"
 #include "assets/SpriteBank.h"
+#include "assets/PlayerSprites.h"
 #include "assets/level_data.h"
 #include "generated/audio/smb_overworld.h"
 #include "generated/audio/smb_underground.h"
@@ -1922,6 +1923,7 @@ void SuperPixelrootScene::drawPopups(pr32::graphics::Renderer& renderer) {
 
 void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
     using namespace assets;
+    using namespace assets::player_sprites;
     const rules::PlayerState& p = world.player;
     if (!p.visible) return;
     if (p.invulnerable && ((p.invulnTimer / 4) % 2 == 0)) return;
@@ -1936,76 +1938,52 @@ void SuperPixelrootScene::drawPlayer(pr32::graphics::Renderer& renderer) {
     uint8_t slot = p.fire ? 1 : 0;
     // Starman: flash the hero by alternating the normal and fire palettes.
     if (p.starTicks > 0) slot = ((animCounter / 3) % 2) ? 1 : 0;
-    const Sprite4bpp* spr = nullptr;
 
+    // Resolve the SMB1 state to a logical pose; PlayerSprites owns the frame
+    // bank lookup, mirroring and foot anchor. Walk/run frames are indexed by
+    // ground distance (animDistance) instead of animTicks, so the cycle is
+    // locked to the ground covered at crawl, walk and run speed alike.
+    PlayerFrame frame;
     if (world.phase == rules::Phase::Dying) {
-        useBig = false;
-        spr = &kMarioSmall[kSmallDead];
+        frame = frameFor(PlayerPose::Dead, false, p.facingRight, 0);
     } else if (world.phase == rules::Phase::FlagSlide) {
-        const bool f1 = ((p.animTicks / 4) % 2) != 0;
-        if (useBig) {
-            spr = &kMarioBig[f1 ? kBigClimb1 : kBigClimb0];
-        } else {
-            spr = &kMarioSmall[f1 ? kSmallClimb1 : kSmallClimb0];
-        }
+        frame = frameFor(PlayerPose::Climb, useBig, p.facingRight,
+                         static_cast<uint8_t>((p.animTicks / 4) % kClimbFrames));
     } else if (world.phase == rules::Phase::FlagWalk) {
         // Walk to the castle door along the ground.
-        if (useBig) {
-            spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
-        } else {
-            spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
-        }
+        frame = frameFor(PlayerPose::Walk, useBig, p.facingRight,
+                         static_cast<uint8_t>((p.animTicks / 6) % kWalkFrames));
     } else if (p.climbing) {
-        const bool f1 = ((p.animTicks / 4) % 2) != 0;
-        if (useBig) {
-            spr = &kMarioBig[f1 ? kBigClimb1 : kBigClimb0];
-        } else {
-            spr = &kMarioSmall[f1 ? kSmallClimb1 : kSmallClimb0];
-        }
-    } else if (useBig) {
-        if (p.crouching) {
-            spr = &kMarioBig[kBigCrouch];
-        } else if (world.phase == rules::Phase::Playing && !p.onGround) {
-            spr = &kMarioBig[kBigJump0 + jumpFrameFor(p.vy)];
-        } else if (world.phase == rules::Phase::Playing && p.skidding) {
-            spr = &kMarioBig[kBigSkid];
-        } else if (world.phase == rules::Phase::PipeWarp) {
-            spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
-        } else if (world.phase == rules::Phase::Playing && std::fabs(p.vx) > 0.1f) {
-            const float speed = std::fabs(p.vx);
-            if (speed > 1.6f) {
-                spr = &kMarioBig[kBigRun0 + (p.animTicks / 3) % kRunFrames];
-            } else {
-                spr = &kMarioBig[kBigWalk0 + (p.animTicks / 6) % kWalkFrames];
-            }
-        } else {
-            spr = &kMarioBig[((p.animTicks / 32) % 2) ? kBigIdle1 : kBigIdle0];
-        }
+        frame = frameFor(PlayerPose::Climb, useBig, p.facingRight,
+                         static_cast<uint8_t>((p.animTicks / 4) % kClimbFrames));
+    } else if (useBig && p.crouching) {
+        frame = frameFor(PlayerPose::Crouch, true, p.facingRight, 0);
+    } else if (world.phase == rules::Phase::Playing && !p.onGround) {
+        frame = frameFor(PlayerPose::Jump, useBig, p.facingRight,
+                         jumpFrameFor(p.vy));
+    } else if (world.phase == rules::Phase::Playing && p.skidding) {
+        frame = frameFor(PlayerPose::Skid, useBig, p.facingRight, 0);
+    } else if (world.phase == rules::Phase::PipeWarp) {
+        frame = frameFor(PlayerPose::Walk, useBig, p.facingRight,
+                         static_cast<uint8_t>((p.animTicks / 6) % kWalkFrames));
+    } else if (world.phase == rules::Phase::Playing &&
+               std::fabs(p.vx) > 0.1f) {
+        const uint8_t index = distanceFrameIndex(p.animDistance);
+        const PlayerPose pose = std::fabs(p.vx) > 1.6f ? PlayerPose::Run
+                                                        : PlayerPose::Walk;
+        frame = frameFor(pose, useBig, p.facingRight, index);
     } else {
-        if (world.phase == rules::Phase::Playing && !p.onGround) {
-            spr = &kMarioSmall[kSmallJump0 + jumpFrameFor(p.vy)];
-        } else if (world.phase == rules::Phase::Playing && p.skidding) {
-            spr = &kMarioSmall[kSmallSkid];
-        } else if (world.phase == rules::Phase::PipeWarp) {
-            spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
-        } else if (world.phase == rules::Phase::Playing && std::fabs(p.vx) > 0.1f) {
-            const float speed = std::fabs(p.vx);
-            if (speed > 1.6f) {
-                spr = &kMarioSmall[kSmallRun0 + (p.animTicks / 3) % kRunFrames];
-            } else {
-                spr = &kMarioSmall[kSmallWalk0 + (p.animTicks / 6) % kWalkFrames];
-            }
-        } else {
-            spr = &kMarioSmall[((p.animTicks / 32) % 2) ? kSmallIdle1 : kSmallIdle0];
-        }
+        frame = frameFor(PlayerPose::Idle, useBig, p.facingRight,
+                         static_cast<uint8_t>((p.animTicks / 32) % kIdleFrames));
     }
 
-    if (spr == nullptr) return;
-    // NES cell sizes: small hero 16x16, big hero 16x32 (row 0 = cap).
-    const int spriteH = useBig ? 32 : 16;
-    const float px = p.x - 2.0f;
-    const float py = p.y + static_cast<float>(p.height) - static_cast<float>(spriteH);
-    renderer.drawSprite(*spr, rnd(px), rnd(py), slot, !p.facingRight);
+    if (frame.sprite == nullptr) return;
+    // The frame's feet baseline (footY from its top edge) lands on the hitbox
+    // feet; the small hero is 16 px wide (art centred on the 12 px hitbox).
+    const float feetY = p.y + static_cast<float>(p.height);
+    renderer.drawSprite(*frame.sprite, rnd(p.x - 2.0f),
+                        rnd(feetY - static_cast<float>(frame.footY)),
+                        slot, frame.flipX);
 }
 
 void SuperPixelrootScene::drawHud(pr32::graphics::Renderer& renderer) {
