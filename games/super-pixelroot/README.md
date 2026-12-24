@@ -1,6 +1,6 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1, 2-2 and 2-3** for the PixelRoot32
+Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1, 2-2, 2-3 and 2-4** for the PixelRoot32
 Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
@@ -28,8 +28,14 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   `L_GroundArea8`/`E_GroundArea8` (clouds, start/end ground, three tree
   ledges, thirteen bridges, hard-block pillars/stairs, one power-up `?`
   block, 35 coins, flagpole and castles), appending two flat bridge rail/deck
-  tiles after 2-2 (tileset 82 cells; the owner's ToolSuite tile edits are
-  encoded in the generator and preserved).
+  tiles after 2-2;
+  `level_2_4` is a 160x15 one-room castle scene from SMB1
+  `L_CastleArea3`/`E_CastleArea3` (the shared 2-4/5-4 castle: bricks, one
+  power-up `?` block at (23,3), 6 open coins, two rope lifts on white ropes,
+  4 lava pools, 6 fire bars, 2 Podoboos, the bridge/axe/Bowser and the
+  retainer), appending one flat white rope tile after 2-3 (tileset 83 cells;
+  the owner's ToolSuite tile edits are encoded in the generator and
+  preserved).
   `level_1_1`, `level_1_2`, `level_2_1` and `level_2_2` also carry a `foreground` layer
   holding only the interactive pipes (pipes the hero enters or where a Piranha
   Plant emerges); the scene draws it after the actors so the hero and Piranha
@@ -59,7 +65,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
 
 ```
 .pio\build\native\program.exe --viewer                # starts World 1-1
-.pio\build\native\program.exe --viewer --level 2-3    # or 1-1 / 1-2 / 1-3 / 1-4 / 2-1 / 2-2
+.pio\build\native\program.exe --viewer --level 2-4    # or 1-1 / 1-2 / 1-3 / 1-4 / 2-1 / 2-2 / 2-3
 ```
 
 `--viewer` (alias `--inspect`) freezes the world (no timer, enemy AI or
@@ -72,7 +78,7 @@ without playing. A yellow line at the bottom shows
 |---|---|
 | Left / Right | Pan the camera (hold X to pan fast) |
 | Up / Down | Previous / next room of the level (wraps; 1-room levels ignore it) |
-| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 1-1), always room 1 |
+| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 2-4 -> 1-1), always room 1 |
 
 ## Game flow (single player)
 
@@ -80,15 +86,15 @@ without playing. A yellow line at the bottom shows
   `PRESS START`); no 2-player/Luigi/Select mode.
 - Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
   `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
-  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 (keeping the hero's
-  power form), and clearing 2-3 (the last implemented level) returns to the title.
+  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 2-3 -> 2-4 (keeping the hero's
+  power form), and clearing 2-4 (the last implemented level, axe/bridge) returns to the title.
 - Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
   On the title, Start begins a new game and A+Start (Z+Enter) continues from
   the start of the saved world; both reset score, coins and lives to 3.
 - SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96, 1-3 page 4 col 65 (the
   island under the `CHECK POINT` label), 2-1 page 6 col 96, 2-2 page 5
-  col 80, 2-3 page 7 col 112 (second tree ledge); 1-4 has none (SMB1
-  halfway page 0).
+  col 80, 2-3 page 7 col 112 (second tree ledge); 1-4 and 2-4 have none
+  (castle levels, SMB1 halfway page 0).
   Once the camera reaches
   that page, a lost life respawns at the left edge of the checkpoint page
   (same room, small hero); before it, the room restarts at its start. Dying in
@@ -452,6 +458,7 @@ pio run -e native
 .pio\build\native\program.exe --level 2-1  # start World 2-1 directly
 .pio\build\native\program.exe --level 2-2  # start World 2-2 directly
 .pio\build\native\program.exe --level 2-3  # start World 2-3 directly
+.pio\build\native\program.exe --level 2-4  # start World 2-4 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -462,18 +469,20 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, w21, w22, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, w21, w22, w23, w24, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs four suites (109 cases): `test_rules_physics` (SMB constants and
+`host_test` runs four suites (119 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, World 1-3
 layout/objects/enemy table/platforms/checkpoint/flagpole/title, World 1-4
 layout/blocks/hidden coin blocks/lava/fire bars/lift/flame stream/boss gate/
-axe-message-to-title, moving
+axe-message-to-title, World 2-3 layout/coins/airborne Cheep frenzy/checkpoint/
+flagpole-to-2-4-card, World 2-4 layout/EmptyBlocks/Podoboos/fire bars/rope
+lifts/boss/axe/retainer/title/return, flame stream/boss gate, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
 1-1 contents/enemy table, Starman, bonus-room bricks, fireworks, athletic
 platform kinds and Paratroopas, the jumping-board bounce/high-bounce cycle,
@@ -830,8 +839,9 @@ keeping score, coins, lives and power form:
 - Flow: clearing 1-4 after the retainer message advances to World 2-1 behind
   the `WORLD 2-1` card keeping the hero's power form; clearing 2-1 advances to
   World 2-2 behind the `WORLD 2-2` card; clearing 2-2 advances to World 2-3
-  behind the `WORLD 2-3` card; clearing 2-3 (the last implemented level)
-  returns to the title resetting lives/score/coins, session Hard Mode / world
+  behind the `WORLD 2-3` card; clearing 2-3 advances to World 2-4 behind the
+  `WORLD 2-4` card; clearing 2-4 (the last implemented level) returns to the
+  title resetting lives/score/coins, session Hard Mode / world
   selection kept). Selecting world 2 on the title starts at 2-1;
   Game Over in 2-1 saves 2-1 as the continue target. Scenes with SMB1's
   `RightPlatform` use the new `PlatformKind::Right`.
@@ -943,9 +953,9 @@ keeping score, coins, lives and power form:
   side, player-relative), capped at 3 active (4 in Hard Mode), slot reuse from
   Dead; past col 197 no new Cheeps spawn, and level/room re-entry resets the
   spawner. Cheeps despawn after falling below y > 260.
-- Flow: clearing 2-3 (flagpole col 225) returns to the title on Start (run
-  reset, session Hard Mode / world selection kept). The native/tool `--level`
-  flag accepts `2-3`/`23`; viewer Enter cycles through 2-3 back to 1-1.
+- Flow: clearing 2-3 (flagpole col 225) advances to World 2-4 behind the
+  `WORLD 2-4` card keeping the hero's power form. The native/tool `--level`
+  flag accepts `2-3`/`23`; viewer Enter cycles through 2-3 -> 2-4 -> 1-1.
 - Owner tile edits: visual edits made in the ToolSuite editor are encoded in
   `gen_tilemap.py` and `gen_tilemap_2_2.py` (1-1 (63,27)=54; 1-2 (111,41)=37
   (111,42)=54; 2-2 (189,7)=50 (189,8)=55 (12,26)=37 (12,27)=37 on background
@@ -953,6 +963,71 @@ keeping score, coins, lives and power form:
   solid pipe cell); the 2-2 exit pipe now reuses the shared horizontal mouth
   art (indices 50/55), the custom ribbed water-pipe tiles are retired, and
   re-exported scenes 1-1..2-2 match the owner's `.pr32scene.bin` scenes.
+
+## World 2-4 (160x15 castle level, MarioWiki NES map + SMB1 L_CastleArea3 / E_CastleArea3)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 2-4.png` (MarioWiki NES
+  map, 2560x240 = 160x15 tiles) decoded by `_ref/tools/gen_tilemap_2_4.py` into
+  scene `level_2_4` and by `gen_level_data.py` into `level_data::level_2_4`;
+  cross-checked against SMB1 `L_CastleArea3` / `E_CastleArea3` (shared 2-4/5-4
+  castle, area `$62`, header `$9b $07`: foreground 3 "castle over water"
+  lava foreground, terrain control 7, background scenery 0, 300-second timer).
+  One 160x15 Castle room, black backdrop, Castle BGM, no foreground layer.
+  The shared tileset reuses the flat brick (12), hard block (13), `?` (11) and
+  coin (47) art and appends one flat tile after 2-3: `rope` (index 82,
+  non-solid 2 px white vertical line at x 7..8); tileset 83 cells. All owner
+  ToolSuite visual edits and the earlier scenes are preserved: regenerated
+  scenes 1-1..2-3 match the previous `.pr32scene.bin` scenes exactly (data,
+  solidCells, solidTiles, rooms).
+- Terrain: full castle shell decoded cell-for-cell from the reference sheet
+  (0 diffs vs SMB1): 3-row ceiling (rows 2..4) across cols 0..15, 34..82,
+  93..98 and 115..159 with hanging pieces, start stairs (cols 0..2 rows 7..9,
+  floor rows 10..15 cols 0..15), first lava pool gap cols 16..31 with 2-tile
+  brick stepping stones at cols 18..19 and 27..28 row 9, corridor floor rows 9
+  and ceiling mass cols 34..82, hanging fire-bar block (55,5), wall blocks
+  rows 10..12 at cols 80..83 and 92..98, black pit cols 84..91 rows 13..14
+  (ForegroundScenery 0 via alter x83 `$40`, restored at x91 `$43`), coin
+  chamber floor row 13 cols 92..108 with pillars at cols 108 and 111..112,
+  shallow lava pits cols 109..110 and 113..114, bridge wall blocks at cols
+  115..127 rows 10..12 and recessed floor row 13, boss bridge cols 128..140
+  row 10 (blank in the tilemap, drawn by the scene) over the lava pool cols
+  128..140 rows 13..14, axe pillar cols 141..143 rows 9..14 with hanging
+  ledge rows 3..5, retainer floor brick at (153,13). Spawn col 2 feet row 7;
+  no checkpoint/flagpole/castle.
+- Objects: one power-up `?` block at (23,3) (the only block); 6 open-air coins
+  from two SMB1 `row_coins` objects (cols 102..104 rows 8 and 12); 11 SMB1
+  EmptyBlocks as permanent hard terrain (not block entries): (23,7), (43,13),
+  (49,9), (55,5), (55,13), (61,9), (67,13), (73,9), (82,6), (92,10),
+  (103,11); no hidden blocks, enemies or trampolines.
+- Hazards: 4 lava pools `(16,13,16x2)`, `(109,13,2x2)`, `(113,13,2x2)`,
+  `(128,13,13x2)` (top row kills like a pit); 2 Podoboos over the first pool at
+  cols 16 and 30 (lava surface row 13); 6 short slow fire bars from
+  `E_CastleArea3`: five `$1d` counter-clockwise at (49,9), (55,5), (61,9),
+  (73,9), (82,6) and one `$1b` clockwise at (92,10). Hard-mode-only `$4x`/
+  bit-`$40` entries are not loaded (same convention as 1-4): long fire bar at
+  (23,9) raw row 7 on the map block, short bars at (43,13), (55,13), (67,13),
+  (103,11) and Podoboos at cols 20, 109, 113, 131.
+- Lifts: two small vertical lifts on the ropes at cols 86 and 89
+  (`$2b` PlatLiftUp at (85,10) moving up, `$2c` PlatLiftDown at (88,10) moving
+  down; 2 tiles / 32 px wide, wrap rows 1..13 at 0.5 px/tick) and one 2-tile
+  horizontal lift above the bridge (`$28` InitHoriPlatform at (138,6), window
+  `[135..138]`, starts left at 0.5 px/tick) — same wrap model as 1-3/1-4.
+- Boss room: single room 0, `world=2` (fake Bowser, Green Koopa; flames only,
+  no hammers), Bowser at col 135 feet row 10 on the 13-tile bridge cols
+  128..140 row 10 over the lava, axe at (141,8) on the pillar, retainer at
+  col 153; standalone Bowser's Flame stream (`E_CastleArea3` `$15` at col 98):
+  once the screen right edge + 48 px reaches col 98 (camera col 80) and until
+  Bowser is on screen (camera col 117), flames spawn 32 px past the right edge
+  at `FlameYPosData` {144,128,112,144} (deterministic cycle) with no vertical
+  drift. Touching the axe collapses the bridge one tile every 4 ticks from
+  the right, drops Bowser, plays the 3-line retainer message and returns to
+  the title (run reset, session Hard Mode / world selection kept).
+- Flow: clearing 2-3 advances to 2-4 behind the `WORLD 2-4` card keeping the
+  hero's power form; the native/tool `--level` flag accepts `2-4`/`24`;
+  viewer Enter cycles 2-3 -> 2-4 -> 1-1. Bench scenario `w24` stages the
+  start room, first pool (Podoboos, `?` block), corridor fire bars, rope pit
+  with both lifts, coin chamber, bridge wall, bridge Bowser + axe capture,
+  bridge collapse, retainer message and title return.
 
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
@@ -976,7 +1051,7 @@ ToolSuite export, never a script output.
 
 | Module | Project files | Exported output |
 |---|---|---|
-| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`, `level_2_1_meta.json`, `level_2_2_meta.json`, `level_2_3_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}`, `superpixelroot_level_2_1.{h,cpp}`, `superpixelroot_level_2_2.{h,cpp}`, `superpixelroot_level_2_3.{h,cpp}` |
+| Tilemap Editor | `assets_src/tilemap/superpixelroot/superpixelroot.pr32scene.bin` (+ `superpixelroot.spec.json`, `tileset.png`, `level_1_2_meta.json`, `level_1_3_meta.json`, `level_1_4_meta.json`, `level_2_1_meta.json`, `level_2_2_meta.json`, `level_2_3_meta.json`, `level_2_4_meta.json`; one project, one scene per level, one shared tileset) | `src/generated/tilemaps/superpixelroot_level_1_1.{h,cpp}`, `superpixelroot_level_1_2.{h,cpp}`, `superpixelroot_level_1_3.{h,cpp}`, `superpixelroot_level_1_4.{h,cpp}`, `superpixelroot_level_2_1.{h,cpp}`, `superpixelroot_level_2_2.{h,cpp}`, `superpixelroot_level_2_3.{h,cpp}`, `superpixelroot_level_2_4.{h,cpp}` |
 | Sprite Compiler | `assets_src/sprites/{mario_small,mario_big,enemies,items,tiles_extra}/*.pr32sprite` (+ sheet PNG) | `src/generated/sprites/*_sprites.h` |
 | Music Editor | `assets_src/music/*.pr32music` (overworld, underground, star, castle, underwater, clear, death, gameover; `Nes` profile) | `src/generated/audio/smb_*.h` (+ sidecars) |
 | SFX Editor | `assets_src/sfx/smb_sfx.pr32sfx` (16 effects) | `src/generated/audio/smb_sfx.h` (+ sidecar) |
@@ -1271,6 +1346,29 @@ Verified:
   end ground/staircase + flagpole/castle, 860/980 flagpole slide/walk + score
   popups). Verification is bench captures + host tests only; no human
   playthrough of 2-3 yet.
+- World 2-4: `_ref/tools/gen_tilemap_2_4.py` decodes the reference map into
+  the 160x15 one-room scene (bricks/hard/`?`/6 coins; appended `rope` tile 82,
+  tileset 83 cells; regenerated scenes 1-1..2-3 match the previous
+  `.pr32scene.bin` scenes exactly) and `gen_level_data.py` emits
+  `level_data::level_2_4` (1 power `?` block, 6 coins, 3 lifts, 4 lava pools,
+  6 fire bars, 2 Podoboos, 0 enemies/hidden blocks). `pio test -e host_test`:
+  119/119 PASS (3 new World 2-4 tests: layout/blocks/hazards,
+  lift wrap/carry, flame stream/boss/axe/retainer/title; updated 2-3 flow test
+  to expect the WORLD 2-4 card, nextLevel 2-3 -> 2-4 -> 1-1, World 24 in the
+  spawn guard). `pio run -e native|bench|esp32dev_ST7789|esp32dev_ILI9341` all
+  SUCCESS (ESP32 RAM 64,268 B = 19.6 %, Flash 697,861 B / 698,237 B =
+  53.2/53.3 %). Bench `w24` 1050 frames: over_16_7ms=0, final level=7 room=0
+  px=2114.00 py=145.00 h=15 big=0 score=0 coins=0 (title after the retainer
+  message), World size 12,088 B, SceneTotal 24,136 B; regressions `w14`
+  (452.00/280.25), `w23` (3714.80/193.00 score 11000) and `idle`
+  (34.00/192.99) unchanged with zero slow frames. Captures inspected
+  (`%TEMP%\opencode\w24_sheet.png`: frames 40 start room, 125 Podoboo + first
+  pool/stone, 210 `?` block + second Podoboo, 330 corridor fire bar, 420 two
+  fire bars, 500 hanging fire bar, 580 two rope lifts + pit + fire bar 92,
+  660 coin chamber 6 coins, 720 bridge wall, 744 bridge + Bowser + axe, 770
+  bridge collapsing, 830 Bowser falling, 980 retainer message, 1020 title;
+  viewer `--level 2-4` capture `VIEW 2-4 R1/1 COL 2/160`). Verification is
+  bench captures + host tests only; no human playthrough of 2-4 yet.
 - Player animation adoption (iso tilemap demo pattern): `assets/PlayerSprites.{h,cpp}`
   wraps the Mario banks into `PlayerFrame{ sprite, flipX, footY }` tables and
   `drawPlayer` resolves poses instead of the old duplicated small/big
@@ -1593,6 +1691,13 @@ Known limitations / not verified:
   `FlameYPosData` cycle in place of SMB1's LFSR and the hard-mode-only fire
   bars at (23,6), (37,6), (80,4), (92,9) and Podoboos at (27,11), (33,11) are
   not loaded (same `$17` convention as 1-3).
+- World 2-4 is covered by host tests/bench captures, not a human playthrough:
+  `w24` stages each landmark and grabs the axe deterministically (no soak
+  death); the bridge collapse, retainer message and title return are covered
+  by host tests and captures; the Bowser's Flame stream uses the deterministic
+  `FlameYPosData` cycle; the small vertical lifts use the port's 0.5 px/tick
+  wrap model (rows 1..13); the hard-mode-only `$4x` fire bars and Podoboos
+  are not loaded; ESP32 was built but not flashed with this build.
 - Not exercised end-to-end in the automated run: fire flower/fireballs, the
   overworld warp pipe into the 1-1 bonus room (rules tests cover the warp;
   bonus-room bodies/draw and the exit pipe back were verified from a direct
@@ -1607,8 +1712,8 @@ Known limitations / not verified:
   retainer message); Flimsy/Balance platforms, trampolines, underwater rooms,
   cannons, vine blocks and Coin Heaven warps still have no authored level data
   (covered by the host tests plus the dedicated bench scenarios/captures
-  above). Podoboos are tested but not placed in 1-4 (hard-mode-only entries
-  skipped). Hurry-up is a 1.5x tempo factor on the area music
+  above). Podoboos are placed in 2-4 (two over the first pool); none in 1-4
+  (hard-mode-only entries skipped). Hurry-up is a 1.5x tempo factor on the area music
   (SMB1 uses a separate short loop), pause is rules-level only in
   `Phase::Playing` with no overlay or saved state, audio (including the
   new tracks, hurry-up tempo and pause SFX) was not auditioned by ear, and
