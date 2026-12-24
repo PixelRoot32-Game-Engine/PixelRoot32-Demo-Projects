@@ -1,6 +1,6 @@
 # super-pixelroot
 
-Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4 and 2-1** for the PixelRoot32
+Playable recreation of **Super Mario Bros. Worlds 1-1, 1-2, 1-3, 1-4, 2-1 and 2-2** for the PixelRoot32
 Game Engine 1.17.0, built as an end-to-end exercise of the four PixelRoot32 ToolSuite
 modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 
@@ -18,8 +18,12 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
   `level_2_1` is a 213x30 scene holding three Rooms (main 213x15 overworld,
   80x15 scrolling Athletic Coin Heaven, 16x15 underground bonus) from SMB1
   `L_GroundArea9`/`L_GroundArea12`/`L_UndergroundArea3` page 0, appending the
-  2-1 flat tree/fence/cloud-block tiles after 1-4.
-  `level_1_1`, `level_1_2` and `level_2_1` also carry a `foreground` layer
+  2-1 flat tree/fence/cloud-block tiles after 1-4;
+  `level_2_2` is a 192x30 scene holding three Rooms (16x15 pipe intro,
+  192x15 underwater water area from SMB1 `L_WaterArea2`, 32x15 ending room
+  from area `$25` page 11) from SMB1 `L_GroundArea10`/`L_WaterArea2`/`$25`,
+  appending five flat water/coral/pipe tiles after 2-1.
+  `level_1_1`, `level_1_2`, `level_2_1` and `level_2_2` also carry a `foreground` layer
   holding only the interactive pipes (pipes the hero enters or where a Piranha
   Plant emerges); the scene draws it after the actors so the hero and Piranha
   Plants are clipped behind the pipe art. Decorative pipes stay in `background`
@@ -48,7 +52,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
 
 ```
 .pio\build\native\program.exe --viewer                # starts World 1-1
-.pio\build\native\program.exe --viewer --level 2-1    # or 1-1 / 1-2 / 1-3 / 1-4
+.pio\build\native\program.exe --viewer --level 2-2    # or 1-1 / 1-2 / 1-3 / 1-4 / 2-1
 ```
 
 `--viewer` (alias `--inspect`) freezes the world (no timer, enemy AI or
@@ -61,7 +65,7 @@ without playing. A yellow line at the bottom shows
 |---|---|
 | Left / Right | Pan the camera (hold X to pan fast) |
 | Up / Down | Previous / next room of the level (wraps; 1-room levels ignore it) |
-| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 1-1), always room 1 |
+| Enter | Next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 -> 1-1), always room 1 |
 
 ## Game flow (single player)
 
@@ -69,13 +73,14 @@ without playing. A yellow line at the bottom shows
   `PRESS START`); no 2-player/Luigi/Select mode.
 - Start on the title shows the black `WORLD X-Y` card (`WORLD 1-1`,
   `MARIO  X3`) for 2 s, then the level. `COURSE CLEAR!` + Start shows the card
-  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 (keeping the hero's power
-  form), and clearing 2-1 (the last implemented level) returns to the title.
+  for the next level: 1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 2-2 (keeping the hero's power
+  form), and clearing 2-2 (the last implemented level) returns to the title.
 - Game Over shows `GAME OVER`; Start (or the 3 s timer) returns to the title.
   On the title, Start begins a new game and A+Start (Z+Enter) continues from
   the start of the saved world; both reset score, coins and lives to 3.
 - SMB1 halfway checkpoint: 1-1 page col 80, 1-2 col 96, 1-3 page 4 col 65 (the
-  island under the `CHECK POINT` label), 2-1 page 6 col 96; 1-4 has none (SMB1
+  island under the `CHECK POINT` label), 2-1 page 6 col 96, 2-2 page 5
+  col 80; 1-4 has none (SMB1
   halfway page 0).
   Once the camera reaches
   that page, a lost life respawns at the left edge of the checkpoint page
@@ -363,10 +368,12 @@ without playing. A yellow line at the bottom shows
   own 300 s timer; World 1-4 authors the castle room (lava pools, 7 slow fire
   bars, 6 hidden coin blocks, a 2-tile horizontal lift, the standalone
   Bowser's Flame stream, the screen-gated fake Bowser, bridge/axe collapse and
-  the retainer message) and 2-1 authors the trampoline at (188,11), the vine
+  the retainer message), 2-1 authors the trampoline at (188,11), the vine
   block at (83,5)/`VineTop` warp, the 80-column scrolling Coin Heaven, the
-  underground bonus warp and the `Right` cloud lift. Flimsy/Balance platforms,
-  underwater rooms and cannons still have no authored level data
+  underground bonus warp and the `Right` cloud lift, and 2-2 authors the
+  underwater water room (whirlpool currents, coral/green blocks, Bloopers and
+  the water Cheep-cheep frenzy). Flimsy/Balance platforms and cannons still
+  have no authored level data
   (the 1-1/1-2 Coin Heaven sub-rooms exist but no authored block triggers
   them there); they are covered by host tests
   (`test_athletic_platform_kinds`,
@@ -411,10 +418,14 @@ without playing. A yellow line at the bottom shows
   `test_world21_warps_underground_and_return_pipe`,
   `test_world21_beanstalk_cloud_heaven_lift_and_exit`,
   `test_world21_checkpoint_respawn`,
-  `test_world21_flagpole_clear_returns_to_title`)
+  `test_world21_flagpole_clear_advances_to_world22`,
+  `test_world22_layout_rooms_terrain_enemies_and_coins`,
+  `test_world22_intro_water_exit_and_flagpole`,
+  `test_world22_checkpoint_ending_respawn_and_hole_death`,
+  `test_world22_water_cheep_frenzy`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
   `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` /
-  `bulletbill` / `vine` / `w21` / `pause` bench scenarios.
+  `bulletbill` / `vine` / `w21` / `w22` / `pause` bench scenarios.
 
 ## Build, run, test
 
@@ -432,6 +443,7 @@ pio run -e native
 .pio\build\native\program.exe --level 1-3  # start World 1-3 directly
 .pio\build\native\program.exe --level 1-4  # start World 1-4 directly
 .pio\build\native\program.exe --level 2-1  # start World 2-1 directly
+.pio\build\native\program.exe --level 2-2  # start World 2-2 directly
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -442,7 +454,7 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, w21, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
+.pio\build\bench\program.exe idle          # also: walk, runjump, pipe, viewer, bonus, full, auto, w12, w13, w14, w21, w22, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, climb, anim, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
@@ -808,11 +820,66 @@ keeping score, coins, lives and power form:
   cols 4..10); exit pipe cols 13..15 rows 11..12 with the solid vertical shaft
   col 15 rows 2..12.
 - Flow: clearing 1-4 after the retainer message advances to World 2-1 behind
-  the `WORLD 2-1` card keeping the hero's power form; clearing 2-1 returns to
-  the title resetting lives/score/coins (last implemented level, session Hard
-  Mode / world selection kept). Selecting world 2 on the title starts at 2-1;
+  the `WORLD 2-1` card keeping the hero's power form; clearing 2-1 advances to
+  World 2-2 behind the `WORLD 2-2` card (2-2 is the last implemented level and
+  returns to the title resetting lives/score/coins, session Hard Mode / world
+  selection kept). Selecting world 2 on the title starts at 2-1;
   Game Over in 2-1 saves 2-1 as the continue target. Scenes with SMB1's
   `RightPlatform` use the new `PlatformKind::Right`.
+
+## World 2-2 (240x15 SMB1 map: intro 16x15 + water 192x15 + ending 32x15)
+
+- Map: `_ref/NES - Super Mario Bros - Stages - World 2-2.png` (MarioWiki map:
+  start intro 16 columns, underwater `L_WaterArea2`/`E_WaterArea2` 192 columns,
+  ending 1-1 cols 176..207 = SMB1 area `$25` page 11 32 columns) decoded by
+  `_ref/tools/gen_tilemap_2_2.py` into the `level_2_2` scene (192x30: room 0
+  start at (0,15) 16x15, room 1 water at (0,0) 192x15, room 2 ending at
+  (16,15) 32x15) and by `gen_level_data.py` into `level_data::level_2_2`. The
+  shared tileset gains only five flat tiles appended after 2-1: `water_wave`
+  (non-solid white wave crest on the water surface row 2), `water_block`
+  (solid green rock), `coral` (solid red coral), `water_pipe_top` and
+  `water_pipe_bottom`; the 1-1..2-1 exports stay byte-identical.
+- Start intro (room 0, Overworld): same pipe-intro layout as 1-2 (decorative
+  castle cols 0..4, side pipe cols 10..13 rows 9..12, `autoIntro` walks the
+  hero right into the pipe mouth local col 10 rows 11..12) -> room 1
+  `DropFromTop` col 2. Spawn col 6, 400-second timer.
+- Water room (room 1, Underwater, 400 s): terrain control 1 (green floor rows
+  13..14) with the SMB1 alters after their columns: col 77 -> ceiling rows
+  2..4 + floor rows 10..14 (cols 78..79), col 79 -> back to 1, col 187 ->
+  ceiling rows 2..5 + row 9 + floor rows 10..14 (cols 188..189), col 189 ->
+  solid cols 190..191 rows 2..14. Three `hole_empty` pits clear rows 10..14 at
+  cols 66..70, 131..139 and 157..163. 11 solid red coral columns (x11 rows
+  10..12, x33 rows 8..12, x42 rows 7..8, x50 rows 9..12, x83 rows 3..4,
+  x89 rows 10..12, x102 rows 5..8, x120 rows 9..12, x147 rows 11..12,
+  x149 rows 10..12, x173 rows 3..4) and solid green `water_block` runs:
+  (18,9,w3), (42,9,w2), (82,5,w3), (102,9,w2), (115,8,w2), (132,4,w8),
+  (157,5,w2), (162,5,w2), (172,5,w5), (172,9,w5), (180,5,w4), (180,9,w4),
+  (185,12,w1) plus vertical columns x64 rows10..12, x65 rows8..12, x71
+  rows8..12, x72 rows10..12, x129 rows9..12, x130 rows11..12, x131 rows2..4,
+  x140 rows11..12, x141 rows9..12, x156 rows5..12, x164 rows5..12, x186
+  rows11..12 and x187 rows10..12. 28 coins across the 11 SMB1 row_coins
+  objects; exit water pipe at local col 189 rows 7..8 (`RightIntoMouth`) ->
+  room 2 `EmergeStanding` on the pipe (toX 4, feet row 11). Checkpoint page 5
+  (`checkpointX = 80`).
+- Enemies/currents: 6 Bloopers at local (22,13), (46,11), (55,12), (83,10),
+  (94,5), (105,13) (the 7th non-hard SMB1 entry at (71,8) sits inside the
+  x71 green column and never spawns; hard-mode `$4x` entries skipped, like
+  earlier levels); 1 Piranha Plant on the ending room's exit pipe at (room 2,
+  x=3, top row 11); three whirlpool currents from the holes: `CurrentDef
+  {1, 65, 6}`, `{1, 130, 10}`, `{1, 156, 8}`. Water Cheep-cheep frenzy
+  (SMB1 `BulletBillCheepCheep`): once the water camera reaches col 80 and
+  before col 192, a swimming Cheep-cheep spawns every 32 ticks at
+  `cameraX + 240 + 32` px, alternating gray/red (deterministic stand-in for
+  the LFSR pick), Y from `Enemy17YPosData` (`$40,$30,$90,$50,$20,$60,$a0,$70`
+  + 8 px) cycled in table order, capped at 3 active (`kMaxEnemies` kept).
+- Ending (room 2, Overworld sub-room, 1-1 cols 176..207): ground rows 13..14,
+  arrival pipe cols 3..4 rows 11..12 with the Piranha Plant, staircase local
+  cols 7..13, flagpole local col 22 (base solid at row 12), castle local
+  cols 26..30, hill/cloud decorative. Sub-room so a death in the ending room
+  returns to the water checkpoint. Flagpole clear + Start returns to the title
+  (run reset, session Hard Mode unlock / world selection kept). The viewer
+  foreground layer holds the start intro pipe, the water pipe and the end-room
+  pipe cells.
 
 Places: `src/rules/` is an engine-free simulation (SMB physics constants, world
 state, scoring, progression) covered by the host tests; level tables live in
@@ -959,7 +1026,7 @@ based.
 
 Sprites are 4bpp and use the toolchain's sorted-RGB palette slot order
 (`src/assets/SpritePalette.h`); tilemap background colours use the 4bpp tilemap
-palette exported with each scene (shared by the 1-1, 1-2, 1-3, 1-4 and 2-1 art), installed
+palette exported with each scene (shared by the 1-1, 1-2, 1-3, 1-4, 2-1 and 2-2 art), installed
 once by each level's `init()`.
 
 ## Verification and known limitations
@@ -1049,7 +1116,7 @@ Verified:
   `test_world21_warps_underground_and_return_pipe`,
   `test_world21_beanstalk_cloud_heaven_lift_and_exit`,
   `test_world21_checkpoint_respawn`,
-  `test_world21_flagpole_clear_returns_to_title`, plus 1-4 retainer ->
+  `test_world21_flagpole_clear_advances_to_world22`, plus 1-4 retainer ->
   WORLD 2-1 card, world-select 2 -> 2-1 and World 21 in
   `test_level_spawns_are_clear`). `pio run -e
   native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM
@@ -1074,6 +1141,33 @@ Verified:
   cloud, brick row) and `v21_final_f66.png` (`VIEW 2-1 R2/3 COL 3/80` cloud
   room with coins/lift)). Verification is bench captures + host tests only;
   no human playthrough of 2-1 yet.
+- World 2-2: `_ref/tools/gen_tilemap_2_2.py` decodes the intro/water/ending
+  SMB1 areas into the 192x30 `level_2_2` scene (appending five flat
+  water/coral/pipe tiles after 2-1; the exported 1-1..2-1 headers stay
+  byte-identical) and `gen_level_data.py` emits `level_data::level_2_2`
+  (0 blocks, 7 enemies, 28 coins, 3 currents). `pio test -e host_test`:
+  113/113 PASS (new `test_world22_layout_rooms_terrain_enemies_and_coins`,
+  `test_world22_intro_water_exit_and_flagpole`,
+  `test_world22_checkpoint_ending_respawn_and_hole_death`,
+  `test_world22_water_cheep_frenzy`, plus 2-1 clear -> WORLD 2-2 card and
+  World 22 in `test_level_spawns_are_clear`). `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM
+  64,164 B = 19.6 %, Flash 673,293 B / 673,653 B = 51.4/51.4 %, up from
+  64,092 B RAM / 639,397-639,773 B Flash); bench `w22` covers the intro
+  auto-walk into the water drop, start coral/block/Blooper, first whirlpool
+  + pillars, page 5 Cheep frenzy, exit water pipe, ending pipe arrival and
+  flagpole clear, ending level=5 room=2 px=450.00 py=193.00 h=15 score=8300
+  coins=0 with zero frames over 16.7 ms (`over_16_7ms=0`, World size
+  12,088 B, SceneTotal 24,096 B). Bench captures inspected
+  (`%TEMP%\opencode\w22cap\f120.png`: water drop under the wave row;
+  `f260.png`: start coral, green block, Blooper and coins; `f420.png`:
+  first whirlpool pit with dashed current and pillar pairs; `f520.png`:
+  page 5 coral/block; `f700.png`: gray/red Cheep-cheeps from the frenzy;
+  `f790.png`: ending-room pipe arrival with staircase; `f830.png`: hero at
+  the pipe/staircase; `f870.png`: flagpole grab; `f930.png`: flagpole base,
+  castle and 400 popup; viewer `v0.png` `VIEW 2-2 R1/3 COL 1/16` and
+  `v1.png` `VIEW 2-2 R2/3 COL 1/192`). Verification is bench captures +
+  host tests only; no human playthrough of 2-2 yet.
 - Player animation adoption (iso tilemap demo pattern): `assets/PlayerSprites.{h,cpp}`
   wraps the Mario banks into `PlayerFrame{ sprite, flipX, footY }` tables and
   `drawPlayer` resolves poses instead of the old duplicated small/big
