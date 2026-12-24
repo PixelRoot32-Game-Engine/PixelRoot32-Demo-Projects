@@ -519,6 +519,8 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     pendingWarp_ = 0xFF;
     timeTick_ = 0;
     timeLeft = kInitialTime;
+    paused = false;
+    freezeTick_ = false;
     checkpointReached_ = false;
     underwaterOverride_ = false;
     inCurrent_ = false;
@@ -1117,6 +1119,7 @@ void World::beginTick(const InputState& input) {
     sfxCount = 0;
     ceilingHit_ = false;
     engineMovedPlayer_ = false;
+    freezeTick_ = false;
 
     const bool jumpPressed = in.jump && !prevJump_;
     const bool runPressed = in.run && !prevRun_;
@@ -1124,6 +1127,22 @@ void World::beginTick(const InputState& input) {
     prevJump_ = in.jump;
     prevRun_ = in.run;
     prevStart_ = in.start;
+
+    // S10 single-player pause: Start toggles it during play (edge-triggered);
+    // both the pause and the resume tick are frozen so no rules time passes
+    // while the pause sound plays, and held inputs cannot move the hero.
+    if (phase == Phase::Playing) {
+        if (startPressed) {
+            paused = !paused;
+            freezeTick_ = true;
+            emitSfx(Sfx::Pause);
+            return;
+        }
+        if (paused) {
+            freezeTick_ = true;
+            return;
+        }
+    }
 
     if (phase == Phase::LevelComplete && startPressed) {
         advanceLevel();
@@ -3327,6 +3346,10 @@ void World::respawnAfterDeath() {
 // ---------------------------------------------------------------------------
 
 void World::endTick() {
+    if (freezeTick_) {
+        freezeTick_ = false;
+        return;
+    }
     // SMB1 FrameCounter: increments every frame (drives the every-other-tick
     // current pull and the boss cadence).
     ++frameCounter_;

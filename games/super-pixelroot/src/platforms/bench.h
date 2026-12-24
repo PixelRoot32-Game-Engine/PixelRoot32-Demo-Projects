@@ -10,7 +10,7 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill
+//   scenario      idle | walk | runjump | bonus | full | auto | w12 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | pause
 //                 (default: runjump)
 //   frames        frame count override
 //   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12); default 1-1
@@ -74,6 +74,10 @@
 //   vine      1-1 start: a vine block at (8,11) is bumped, grows a beanstalk
 //             to the top, carried up to Coin Heaven, collects coins and
 //             falls off the cloud gap back to the vine block
+//   pause     1-1 start with the timer at 99 (hurry-up tempo path): runs
+//             right, presses Start at frame 10 to pause with inputs held
+//             (nothing moves), releases/unpauses with Start at frame 50 and
+//             keeps running right
 
 #ifdef PLATFORM_BENCH
 
@@ -220,6 +224,18 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         in.jump = (frame % 70) < 4;
         return;
     }
+    if (scenario == "pause") {
+        // Start pauses at frame 10 (inputs are still fed while paused to
+        // prove the freeze); Start again at frame 50 resumes the run.
+        if (frame == 10 || frame == 50) {
+            in.start = true;
+            return;
+        }
+        in.right = true;
+        in.run = true;
+        if (frame > 10 && frame < 50) in.jump = true;
+        return;
+    }
     if (scenario == "idle") {
         return;
     }
@@ -308,6 +324,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "lakitu") return 280;
     if (scenario == "bulletbill") return 110;
     if (scenario == "vine") return 820;
+    if (scenario == "pause") return 80;
     return 900;
 }
 
@@ -620,6 +637,12 @@ int main(int argc, char* argv[]) {
             superpixelroot::rules::EnemyType::CheepRed, 61, 5);
         superPixelrootScene.debugAddEnemy(
             superpixelroot::rules::EnemyType::Blooper, 63, 9);
+    } else if (scenario == "pause") {
+        // 1-1 start with the timer at 99 so the scene runs the hurry-up
+        // tempo path; the scripted Start toggles freeze movement 10..50.
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World11);
+        superPixelrootScene.debugClearEnemies();
+        superPixelrootScene.debugSetTimeLeft(99);
     } else if (!levelArg.empty()) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
         const auto id = world12 ? superpixelroot::rules::LevelId::World12

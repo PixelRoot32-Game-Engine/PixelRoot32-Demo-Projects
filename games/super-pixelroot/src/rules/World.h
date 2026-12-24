@@ -431,6 +431,10 @@ public:
     static constexpr int kMaxFireworks = 6;
 
     static constexpr uint16_t kInitialTime = 400;
+    /// S10 hurry-up: level music speeds up once the timer is below 100 units.
+    static constexpr uint16_t kHurryUpTime = 100;
+    /// Tempo multiplier for the hurried background music.
+    static constexpr float kHurryTempoFactor = 1.5f;
     /// SMB1 Starman duration: 30 game-time units (720 ticks at 24 ticks/unit).
     static constexpr uint16_t kStarTicks = 720;
     static constexpr float kStarBounceSpeed = 3.0f;
@@ -697,6 +701,9 @@ public:
     float cameraX = 0.0f;
     uint8_t stompChain = 0;
     uint8_t phaseTimer = 0;
+    /// S10 single-player pause: Start toggles it during Play; all rules state
+    /// (timer, enemies, animations, player) stays frozen while true.
+    bool paused = false;
     /// Bumps on every level/room change; the scene rebuilds visuals and bodies.
     uint8_t levelRevision = 0;
     /// Bumps when a brick breaks; the scene rebuilds the room's tile bodies.
@@ -744,7 +751,8 @@ public:
     /// False while a jumping board animates (rules move the hero directly)
     /// or while the hero climbs a vine (SMB1 climbing state, rules move him).
     bool isEngineDriven() const {
-        return phase == Phase::Playing && !springAnimating_ && !player.climbing;
+        return phase == Phase::Playing && !springAnimating_ && !player.climbing &&
+               !paused && !freezeTick_;
     }
 
     // --- Level queries ----------------------------------------------------
@@ -818,6 +826,9 @@ public:
     void debugSetHardMode(bool on) { hardMode_ = on; }
     /// True when the hero's tick started inside a current (Whirlpool_Flag).
     bool inCurrent() const { return inCurrent_; }
+    /// S10: true once the level timer is below 100 units (the scene speeds up
+    /// the background music through MusicPlayer::setTempoFactor).
+    bool hurryUp() const { return timeLeft < kHurryUpTime; }
     /// True when a coral reef rectangle covers tile (tx, ty).
     bool isCoralSolid(int tx, int ty) const;
     /// True when a Turtle Cannon stack covers tile (tx, ty).
@@ -851,6 +862,9 @@ private:
     bool prevJump_ = false;
     bool prevRun_ = false;
     bool prevStart_ = false;
+    /// True on a tick consumed by the pause toggle/state (beginTick returned
+    /// early; endTick leaves every timer, enemy and animation untouched).
+    bool freezeTick_ = false;
     bool ceilingHit_ = false;
     bool growToFire_ = false;
     bool flagGrabbed_ = false;

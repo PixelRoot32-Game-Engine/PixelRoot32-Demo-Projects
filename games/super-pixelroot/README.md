@@ -289,6 +289,19 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   chain (`Enemy::shellChain`, reset on every kick) awards 500, 800, 1000,
   2000, 4000, 5000, 8000 and then a 1-UP for each further enemy defeated by
   that kick.
+- Time, hurry-up and single-player pause (S10): the level timer counts down
+  one unit per 24 ticks only while `Phase::Playing`; at 0 Time Up ends the
+  life (death sound/music, big or small hero) and the respawned life reloads
+  400. `World::hurryUp()` is true strictly below 100 units (`kHurryUpTime`);
+  the scene raises the music tempo through `MusicPlayer::setTempoFactor`
+  (`kHurryTempoFactor` 1.5) only for in-level area cues (overworld,
+  underground, Star, castle, underwater) and restores 1.0 for clear, death,
+  game-over and stop. Start during play toggles `World::paused`
+  (edge-triggered, `Sfx::Pause` on both pause and resume, the toggle tick
+  itself frozen): while paused the rules tick, timer, enemies, animations and
+  engine physics are skipped and the scene pauses/resumes the MusicPlayer;
+  the `pause` bench scenario runs right, holds inputs through a pause
+  (frames 10..49) and resumes at frame 50.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms/cannons/vine blocks yet (the Coin Heaven sub-rooms and
   their `VineTop` warps exist in both levels, but no authored block triggers
@@ -321,10 +334,12 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_single_active_item_replaces_previous`,
   `test_item_release_direction_away_from_hero`,
   `test_enemy_scoring_table_for_fireball_block_and_star`,
-  `test_stomp_chain_and_shell_bulldozer_chain`)
+  `test_stomp_chain_and_shell_bulldozer_chain`,
+  `test_hurry_up_threshold_and_time_up_kills_big_hero`,
+  `test_pause_toggles_with_start_and_freezes_world`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
   `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` /
-  `bulletbill` / `vine` bench scenarios.
+  `bulletbill` / `vine` / `pause` bench scenarios.
 
 ## Build, run, test
 
@@ -349,13 +364,13 @@ pio test -e host_test
 
 # Scripted benchmark / playtest driver (headless SDL dummy video)
 pio run -e bench
-.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine
+.pio\build\bench\program.exe idle          # also: walk, runjump, bonus, full, auto, w12, underground, slide, crawl, star, fireworks, title, trampoline, castle, boss, ending, underwater, leaping, water, buzzy, hardmode, hammerbro, lakitu, bulletbill, vine, pause
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (84 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (86 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -406,7 +421,13 @@ Bullet Bill spend the fireball with no score and live; block bumps award Koopa
 without touching the stomp chain; the Goomba stomp chain goes 100 -> 200 and
 resets on landing; a Paratroopa stomp awards 400 flat and demotes to Koopa;
 the shell bulldozer chain awards 500/800/1000/2000/4000/5000/8000 then a 1-UP
-on the eighth enemy, and a fresh kick resets the chain)) and `test_smoke` (fixed-step and level data).
+on the eighth enemy, and a fresh kick resets the chain), and time/pause
+(hurry-up is false at 100 and true at 99, Time Up kills a big hero with the
+death cue, costs a life and reloads the timer to 400; Start pauses on an
+edge and plays Sfx::Pause, held Start does not toggle again, holding
+right+run+jump for 30 ticks while paused freezes time, hero and enemy,
+releasing/repressing Start resumes with the resume tick frozen too, and Start
+on the title still starts the game)) and `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -670,7 +691,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 84/84 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 86/86 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -771,10 +792,22 @@ Verified:
   advancing the stomp chain, the Goomba stomp chain awards 100 then 200 and
   resets on landing, a Paratroopa stomp awards 400 flat and demotes it to
   Koopa, and the shell bulldozer chain awards 500/800/1000/2000/4000/5000/8000
-  then a 1-UP on the eighth enemy with the chain reset on a fresh kick).
+  then a 1-UP on the eighth enemy with the chain reset on a fresh kick; time
+  and pause: `hurryUp()` false at 100 and true at 99 units, Time Up on a big
+  hero enters Dying with the death sound/music, respawns with 2 lives and
+  timeLeft 400; Start pauses on an edge with Sfx::Pause, holding Start or
+  holding right+run+jump for 30 ticks freezes time, hero and enemy, releasing
+  and pressing Start again unpauses (resume tick also frozen), then the timer
+  counts down and the Goomba moves, and Start on the title still starts the
+  game; the `pause` bench scenario (timer 99) holds px=37.01 across frames
+  10..49 while inputs stay held, resumes at frame 50 (two fixed steps on that
+  frame) and ends at px=76.40 with the `%TEMP%\opencode\pr32cap\t18\pause_sheet.png`
+  captures inspected: frame 20 paused at TIME 099 next to the first hill,
+  frame 79 running at TIME 098 further right; the 20 existing bench scenarios
+  matched the T17 base commit).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
-  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
+  `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`, `pause`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
   start options and `--realtime --window` pacing probe; per-frame CSV,
   framebuffer PPM captures and per-section timings
   (`-DSUPER_PIXELROOT_PROFILE`). After the

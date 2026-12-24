@@ -153,6 +153,9 @@ private:
     pixelroot32::gameplay::RoomGraph<4> roomGraph;
     const rules::InputState* inputOverride_ = nullptr;
     rules::LevelId startLevelOverride_ = rules::LevelId::Count;
+    rules::MusicCue currentMusicCue_ = rules::MusicCue::None;
+    float appliedTempoFactor_ = 1.0f;
+    bool musicPaused_ = false;
 
     class SfxScheduler final : public pixelroot32::audio::SfxDelayScheduler {
     public:
@@ -190,6 +193,8 @@ private:
     void buildCannonBodies();
     void buildProceduralRoomBodies();
     void applyMusicCue(rules::MusicCue cue);
+    void syncMusicPause();
+    void syncHurryTempo();
     void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
 

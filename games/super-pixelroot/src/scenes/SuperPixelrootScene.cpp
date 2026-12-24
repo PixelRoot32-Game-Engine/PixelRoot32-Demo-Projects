@@ -831,7 +831,7 @@ void SuperPixelrootScene::runOneTick() {
     }
 
     world.endTick();
-    ++animCounter;
+    if (!world.paused) ++animCounter;
 
     if (world.levelRevision != builtRevision) {
         rebuildForLevel();
@@ -844,6 +844,8 @@ void SuperPixelrootScene::runOneTick() {
         playSfx(world.sfxEvents[i]);
     }
     applyMusicCue(world.consumeMusicCue());
+    syncMusicPause();
+    syncHurryTempo();
 #ifdef SUPER_PIXELROOT_PROFILE
     profile.tickUs += profileMicros() - profTick0;
 #endif
@@ -860,6 +862,7 @@ void SuperPixelrootScene::playSfx(rules::Sfx sfx) {
 
 void SuperPixelrootScene::applyMusicCue(rules::MusicCue cue) {
     if (cue == rules::MusicCue::None) return;
+    currentMusicCue_ = cue;
     auto& mp = engine.getMusicPlayer();
     switch (cue) {
         case rules::MusicCue::None:
@@ -907,6 +910,43 @@ void SuperPixelrootScene::applyMusicCue(rules::MusicCue cue) {
             mp.setBPM(pr32::generated::music_SMB_GameOver::kBpm);
             mp.play(pr32::generated::music_SMB_GameOver::kTrack);
             break;
+    }
+}
+
+void SuperPixelrootScene::syncMusicPause() {
+    auto& mp = engine.getMusicPlayer();
+    if (world.paused) {
+        if (!musicPaused_) {
+            musicPaused_ = true;
+            mp.pause();
+        }
+    } else if (musicPaused_) {
+        musicPaused_ = false;
+        mp.resume();
+    }
+}
+
+void SuperPixelrootScene::syncHurryTempo() {
+    // S10: only the in-level background music (area cues) speeds up once the
+    // timer is below 100 units; clear/death/game-over/stopped music stays at
+    // normal tempo.
+    bool areaMusic = false;
+    switch (currentMusicCue_) {
+        case rules::MusicCue::Overworld:
+        case rules::MusicCue::Underground:
+        case rules::MusicCue::Star:
+        case rules::MusicCue::Castle:
+        case rules::MusicCue::Underwater:
+            areaMusic = true;
+            break;
+        default:
+            break;
+    }
+    const float factor = (areaMusic && world.hurryUp())
+        ? rules::World::kHurryTempoFactor : 1.0f;
+    if (factor != appliedTempoFactor_) {
+        appliedTempoFactor_ = factor;
+        engine.getMusicPlayer().setTempoFactor(factor);
     }
 }
 

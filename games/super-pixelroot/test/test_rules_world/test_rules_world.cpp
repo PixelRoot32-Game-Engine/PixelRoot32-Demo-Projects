@@ -4486,6 +4486,116 @@ void test_stomp_chain_and_shell_bulldozer_chain(void) {
     TEST_ASSERT_EQUAL_UINT8(0, rs.shellChain);
 }
 
+void test_hurry_up_threshold_and_time_up_kills_big_hero(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+
+    // Hurry-up starts strictly below 100: 101 -> 100 normal, 100 -> 99 hurry.
+    w.timeLeft = 101;
+    TEST_ASSERT_FALSE(w.hurryUp());
+    stepN(w, 24);
+    TEST_ASSERT_EQUAL_UINT16(100, w.timeLeft);
+    TEST_ASSERT_FALSE(w.hurryUp());
+    stepN(w, 24);
+    TEST_ASSERT_EQUAL_UINT16(99, w.timeLeft);
+    TEST_ASSERT_TRUE(w.hurryUp());
+    TEST_ASSERT_TRUE(World::kHurryTempoFactor > 1.0f);
+
+    // Time Up ends the life (a big hero still dies instead of shrinking):
+    // death sound/music, life lost on respawn and the timer reloads to 400.
+    w.timeLeft = 1;
+    stepN(w, 24);
+    TEST_ASSERT_TRUE(w.phase == Phase::Dying);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Death));
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Death);
+    int guard = 0;
+    while (w.phase == Phase::Dying && guard++ < 300) w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(guard < 300);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_EQUAL_UINT8(2, w.lives);
+    TEST_ASSERT_EQUAL_UINT16(World::kInitialTime, w.timeLeft);
+    TEST_ASSERT_FALSE(w.hurryUp());
+}
+
+void test_pause_toggles_with_start_and_freezes_world(void) {
+    World w;
+    w.newGame();
+    w.enemyCount = 1;
+    Enemy& g = w.enemies[0];
+    g = Enemy{};
+    g.type = EnemyType::Goomba;
+    g.state = EnemyState::Walk;
+    g.spawned = true;
+    g.w = 14;
+    g.h = 14;
+    g.x = 100.0f;
+    g.y = 13.0f * 16.0f - 14.0f;
+    g.dir = -1;
+    w.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+
+    InputState start;
+    start.start = true;
+    InputState move;
+    move.right = true;
+    move.run = true;
+    move.jump = true;
+
+    // A playing tick moves the Goomba.
+    w.debugStep(InputState{});
+    const float gx0 = g.x;
+    TEST_ASSERT_TRUE(gx0 < 100.0f);
+    TEST_ASSERT_FALSE(w.paused);
+
+    // Start pauses; the toggle tick itself is frozen and plays Sfx::Pause.
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.paused);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Pause));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, gx0, g.x);
+
+    // Holding Start does not toggle again.
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.paused);
+    TEST_ASSERT_FALSE(hasSfx(w, Sfx::Pause));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, gx0, g.x);
+
+    // Held gameplay inputs do nothing while paused: time, hero and enemy
+    // stay frozen.
+    const uint16_t time0 = w.timeLeft;
+    const float px0 = w.player.x;
+    const float py0 = w.player.y;
+    stepN(w, 30, move);
+    TEST_ASSERT_TRUE(w.paused);
+    TEST_ASSERT_EQUAL_UINT16(time0, w.timeLeft);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, px0, w.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, py0, w.player.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, gx0, g.x);
+
+    // Releasing Start and pressing it again resumes (edge-triggered); the
+    // resume tick itself is frozen too.
+    stepN(w, 1, InputState{});
+    w.debugStep(start);
+    TEST_ASSERT_FALSE(w.paused);
+    TEST_ASSERT_TRUE(hasSfx(w, Sfx::Pause));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, gx0, g.x);
+    TEST_ASSERT_EQUAL_UINT16(time0, w.timeLeft);
+
+    // Normal ticks resume: the Goomba walks and the timer counts down.
+    stepN(w, 24);
+    TEST_ASSERT_TRUE(g.x < gx0 - 1.0f);
+    TEST_ASSERT_EQUAL_UINT16(time0 - 1, w.timeLeft);
+
+    // Pause is playing-only: on the title Start still begins the game.
+    World tw;
+    tw.bootTitle();
+    tw.debugStep(start);
+    TEST_ASSERT_FALSE(tw.paused);
+    TEST_ASSERT_TRUE(tw.phase == Phase::WorldCard);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -4557,6 +4667,8 @@ int main(int, char**) {
     RUN_TEST(test_item_release_direction_away_from_hero);
     RUN_TEST(test_enemy_scoring_table_for_fireball_block_and_star);
     RUN_TEST(test_stomp_chain_and_shell_bulldozer_chain);
+    RUN_TEST(test_hurry_up_threshold_and_time_up_kills_big_hero);
+    RUN_TEST(test_pause_toggles_with_start_and_freezes_world);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();
