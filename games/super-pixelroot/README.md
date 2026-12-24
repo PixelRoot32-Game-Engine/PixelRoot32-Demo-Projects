@@ -47,7 +47,7 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   (same room, small hero); before it, the room restarts at its start. Dying in
   a 1-2 room keeps that room (underground/end) instead of replaying the intro.
 
-## General SMB1 systems (in progress, single-player)
+## General SMB1 systems (complete, single-player — T1–T19)
 
 - Platform kinds (`rules::PlatformKind`): `Vertical` (existing lifts, wrap at
   the ends), `Horizontal` (left/right, wrap), `Flimsy` (stays put until the
@@ -805,6 +805,29 @@ Verified:
   captures inspected: frame 20 paused at TIME 099 next to the first hill,
   frame 79 running at TIME 098 further right; the 20 existing bench scenarios
   matched the T17 base commit).
+- General SMB1 fidelity batch closeout (T19): `pio test -e host_test` 86/86
+  PASS (`test_rules_physics`, `test_rules_world`, `test_smoke`); `pio run -e
+  native|bench|esp32dev_ST7789|esp32dev_ILI9341` all SUCCESS (ESP32 RAM
+  62,180 B = 19.0 %, Flash 549,201 B = 41.9 % / 549,577 B = 41.9 %); all 27
+  bench scenarios ran with zero frames over 16.7 ms and final states: idle
+  34.00/192.99 s0 c0; walk 296.89/268.24 s0; runjump 596.00/192.99 s300 c1;
+  bonus 1282.28/192.99 s1900 c9; full 724.00/153.13 s200; auto level1/room1
+  201.55/281.74 s17350 c1; w12 324.00/192.99 s100; underground 324.00/192.99
+  s300; slide 1260.99/176.99 big; crawl 1291.90/181.31 big; star
+  1916.93/176.99 big s1000; fireworks 3267.20/193.00 s21550; title
+  34.00/192.99; trampoline 162.00/172.99; castle 34.00/193.00; boss
+  914.00/161.00; ending 914.00/160.99; underwater 928.00/128.99 s200 c1;
+  leaping 322.00/192.99; water 896.00/70.50; buzzy 381.61/161.29 s300 c1;
+  hardmode 2386.00/117.93 s100; hammerbro 82.00/193.00; lakitu
+  431.89/192.99; bulletbill 34.00/193.00; vine 199.43/192.99 s1400 c7; pause
+  76.40/192.99. Closeout capture sheet
+  `%TEMP%\opencode\pr32cap\t19\closeout_sheet.png` inspected (16 tiles:
+  trampoline f22, castle f30, boss f170, ending f356, underwater f90, water
+  f35, leaping f60, buzzy f120, hardmode f70, hammerbro f60, lakitu f180,
+  bulletbill f45, vine f660, pause f20, star f90, title f5): title and HUD,
+  flat overworld/castle/underwater/Coin Heaven palettes, hazards, walkers,
+  items, score popups, the Princess ending and the paused frame all render as
+  expected.
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`, `pause`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`
@@ -918,9 +941,18 @@ Known limitations / not verified:
   captured from a direct room start and the start pipe A -> underground path
   runs in the `w12` bench scenario), game over/restart; a full human
   playthrough is still recommended.
+- General SMB1 fidelity batch (T1–T19): no authored 1-1/1-2 level data uses
+  the new systems yet (athletic platforms, trampolines, castle hazards/boss
+  room, underwater rooms, new enemies, cannons, vine blocks, Coin Heaven
+  warps); they are covered by the host tests plus the dedicated bench
+  scenarios/captures above. Hurry-up is a 1.5x tempo factor on the area music
+  (SMB1 uses a separate short loop), pause is rules-level only in
+  `Phase::Playing` with no overlay or saved state, audio (including the
+  new tracks, hurry-up tempo and pause SFX) was not auditioned by ear, and
+  no full human playthrough of the batch was done.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
-  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 17.0%
-  (55,668 B), Flash 38.7% (506,661 B ST7789 / 507,029 B ILI9341) on the
+  engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 19.0%
+  (62,180 B), Flash 41.9% (549,201 B ST7789 / 549,577 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black
