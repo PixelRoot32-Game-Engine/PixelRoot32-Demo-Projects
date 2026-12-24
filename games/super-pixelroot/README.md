@@ -986,14 +986,20 @@ Known limitations / not verified:
   no full human playthrough of the batch was done.
 - `pio run -e esp32dev_ST7789` and `pio run -e esp32dev_ILI9341` build with
   engine 1.17.0 and the `top_down_city` display/button/I2S wiring: RAM 19.0%
-  (62,180 B), Flash 41.9% (549,201 B ST7789 / 549,577 B ILI9341) on the
+  (62,188 B), Flash 41.9% (549,245 B ST7789 / 549,733 B ILI9341) on the
   default partition. Both run the 240×240 canvas 1:1 with 12-bit colour
   (`PIXELROOT32_TFT_12BIT_COLOR=1`; this game's palettes keep 14/14 sprite/HUD
   and 10/11 tilemap colours distinct under RGB332/RGB444, only the two black
-  entries collapse). ILI9341 uses `DISPLAY_ROTATION=3`, `X_OFF_SET=40` so the
-  240×240 canvas is centered on the 320×240 rotated panel.
-- Not verified: neither ESP32 env has been flashed or run on the board (build
-  and memory report only); audio, fps and the 12-bit panel path need hardware.
+  entries collapse). ILI9341 uses `DISPLAY_ROTATION=3`, `X_OFF_SET=0`,
+  `Y_OFF_SET=40`: `DisplayConfig` swaps the offsets for odd rotations, so the
+  effective address window is `setAddrWindow(40, 0, 240, 240)` on the 320×240
+  rotated panel (1:1 centered with 40 px black bars).
+- ESP32 hardware: `esp32dev_ILI9341` was built, flashed (COM10, hash verified)
+  and checked on the ESP32-2432S028 panel: the 240×240 canvas is centered with
+  40 px side bars, 12-bit colours render, and the HUD text is legible after the
+  generated glyph rows were padded to their declared height 8 (a 7-row glyph
+  read the next glyph's first row on the ESP32 flash layout). `esp32dev_ST7789`
+  has not been flashed yet; audio and FPS on ESP32 hardware are not measured.
 - The Tilemap Editor `collisionLayer` workaround lives in the scene specs /
   project files, not in ToolSuite itself; the floor-gap workaround lives in the
   scene. (The exporter's duplicate-black palette bug is fixed in the ToolSuite
