@@ -274,6 +274,21 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   (hero centre right of the item -> moves left; left of or centred on it ->
   moves right, the SMB1 default). Fire Flowers stay where they rose
   (`vx = 0`, `moving = false`).
+- Combat scoring and shell bulldozer chain (S8): the enemy point table
+  (`enemyPoints`, SMB1 FloateyNum values) awards Goomba / Koopa / Red Koopa /
+  Buzzy 100, Piranha Plant / Cheep-cheep (red and gray) / Blooper / Bullet
+  Bill / Spiny (and its egg) / Lakitu 200, Paratroopa (green/red) 400 and
+  Hammer Bro 1000 (Bowser stays 5000). Fireball kills, block bumps and Starman
+  contact award that table value; Buzzy Beetles and Bullet Bills stay
+  fireproof (fireball spent, enemy lives, no score), Spiny cannot be stomped
+  or block-killed and Piranha Plants cannot be stomped. The stomp chain stays
+  for Goomba / Koopa / Buzzy (100, 200, 400, 800, 1000, 2000, 4000, 8000, then
+  1-UP, reset on landing), while Cheep-cheeps, Blooper, Hammer Bro, Lakitu,
+  Bullet Bill and Paratroopa award their table value flat (stomping a
+  Paratroopa still demotes it to a green Koopa). A kicked shell's bulldozer
+  chain (`Enemy::shellChain`, reset on every kick) awards 500, 800, 1000,
+  2000, 4000, 5000, 8000 and then a 1-UP for each further enemy defeated by
+  that kick.
 - No level uses the new kinds/enemies/trampolines/castle hazards/boss room
   /underwater rooms/cannons/vine blocks yet (the Coin Heaven sub-rooms and
   their `VineTop` warps exist in both levels, but no authored block triggers
@@ -304,7 +319,9 @@ The native bindings live in `src/platforms/native.h`; button slots are defined i
   `test_vine_block_grows_beanstalk_and_climbs_to_coin_heaven`,
   `test_vine_edge_cases_and_world12_coin_heaven`,
   `test_single_active_item_replaces_previous`,
-  `test_item_release_direction_away_from_hero`)
+  `test_item_release_direction_away_from_hero`,
+  `test_enemy_scoring_table_for_fireball_block_and_star`,
+  `test_stomp_chain_and_shell_bulldozer_chain`)
   and the `trampoline` / `castle` / `boss` / `ending` / `underwater` /
   `leaping` / `water` / `buzzy` / `hardmode` / `hammerbro` / `lakitu` /
   `bulletbill` / `vine` bench scenarios.
@@ -338,7 +355,7 @@ pio run -e bench
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
 ```
 
-`host_test` runs three suites (82 cases): `test_rules_physics` (SMB constants and
+`host_test` runs three suites (84 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, moving
 platforms, brick breaks, level progression, crouch under a low ceiling, the
@@ -381,7 +398,15 @@ unchanged), and items (a coin block leaves the active item in place,
 releasing a new power-up removes the previous one so one item stays active,
 Mushroom/1-Up/Starman move away from the hero on release — left of the block
 -> right, right of the block -> left, centred -> right — and the Fire Flower
-stays put with zero horizontal speed)) and `test_smoke` (fixed-step and level data).
+stays put with zero horizontal speed), and combat scoring (fireball kills
+award the table: Goomba 100, Koopa 100, Piranha 200, Cheep 200, Blooper 200,
+Spiny and egg 200, Lakitu 200, Paratroopa 400, Hammer Bro 1000; Buzzy and
+Bullet Bill spend the fireball with no score and live; block bumps award Koopa
+100 and Hammer Bro 1000; Starman contact awards Goomba 100 and Hammer Bro 1000
+without touching the stomp chain; the Goomba stomp chain goes 100 -> 200 and
+resets on landing; a Paratroopa stomp awards 400 flat and demotes to Koopa;
+the shell bulldozer chain awards 500/800/1000/2000/4000/5000/8000 then a 1-UP
+on the eighth enemy, and a fresh kick resets the chain)) and `test_smoke` (fixed-step and level data).
 
 ## Performance (ESP32-oriented)
 
@@ -645,7 +670,7 @@ Verified:
 - `pio run -e native` builds; the native window runs (`--level 1-2` starts
   World 1-2) and screen captures show the HUD, tilemap, hero and sprites
   rendering with the expected palette.
-- `pio test -e host_test`: 82/82 cases pass (including World 1-2 pipe A/B/C/D
+- `pio test -e host_test`: 84/84 cases pass (including World 1-2 pipe A/B/C/D
   warps, coin-room round trip, moving platforms move/wrap/carry, brick break
   revision, 1-2 flagpole/clear, 1-1 -> 1-2 progression and 1-2 -> new game,
   crouch-slide physics and blocked stand-up under the 1-2 overhang; the 1-1
@@ -738,7 +763,15 @@ Verified:
   previous item (active count stays 1, the new type wins), and released
   Mushroom/1-Up/Starman move away from the hero (left of the block -> right,
   right of the block -> left, centred -> right) while the Fire Flower stays
-  stationary).
+  stationary; combat scoring: fireball kills award Goomba 100, Koopa 100,
+  Piranha Plant 200, Cheep-cheep 200, Blooper 200, Spiny/egg 200, Lakitu 200,
+  Paratroopa 400, Hammer Bro 1000 while Buzzy and Bullet Bill spend the
+  fireball with no score and survive, block bumps award Koopa 100 and Hammer
+  Bro 1000, Starman contact awards Goomba 100 and Hammer Bro 1000 without
+  advancing the stomp chain, the Goomba stomp chain awards 100 then 200 and
+  resets on landing, a Paratroopa stomp awards 400 flat and demotes it to
+  Koopa, and the shell bulldozer chain awards 500/800/1000/2000/4000/5000/8000
+  then a 1-UP on the eighth enemy with the chain reset on a fresh kick).
 - Benchmark tool (`pio run -e bench`, `src/platforms/bench.h`): deterministic
   scripted scenarios (`idle`, `walk`, `runjump`, `bonus`, `full`, `w12`,
   `underground`, `slide`, `crawl`, `star`, `fireworks`, `title`, `trampoline`, `castle`, `boss`, `ending`, `underwater`, `leaping`, `water`, `buzzy`, `hardmode`, `hammerbro`, `lakitu`, `bulletbill`, `vine`), a closed-loop `auto` bot, `--level`/`--room`/`--teleport`

@@ -42,6 +42,38 @@ bool aabb(float ax, float ay, int aw, int ah, float bx, float by, int bw, int bh
            ay < by + static_cast<float>(bh) && ay + static_cast<float>(ah) > by;
 }
 
+/// S8 enemy point table: the base award for defeating the enemy by fireball,
+/// block bump or Starman, and the fixed award for non-chain stomps
+/// (Cheep-cheep/Blooper/Lakitu/Bullet Bill/Paratroopa/Hammer Bro). The
+/// Goomba/Koopa/Buzzy stomp chain starts at their 100-point table value.
+uint16_t enemyPoints(EnemyType type) {
+    switch (type) {
+        case EnemyType::Goomba:
+        case EnemyType::Koopa:
+        case EnemyType::RedKoopa:
+        case EnemyType::Buzzy:
+            return 100;
+        case EnemyType::PiranhaPlant:
+        case EnemyType::CheepRed:
+        case EnemyType::CheepGray:
+        case EnemyType::Blooper:
+        case EnemyType::BulletBill:
+        case EnemyType::Spiny:
+        case EnemyType::Lakitu:
+            return 200;
+        case EnemyType::ParatroopaGreen:
+        case EnemyType::ParatroopaRed:
+            return 400;
+        case EnemyType::HammerBro:
+            return 1000;
+    }
+    return 200;
+}
+
+/// SMB1 shell "bulldozer" chain (ShellChainCounter + FloateyNum control 4..10,
+/// then the 1-UP control 11).
+constexpr uint16_t kShellChainPts[7] = {500, 800, 1000, 2000, 4000, 5000, 8000};
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -904,7 +936,7 @@ void World::bumpEnemiesOnBlock(int tx, int ty) {
         const float feet = e.y + static_cast<float>(e.h);
         if (std::fabs(feet - top) <= 3.0f && e.x + static_cast<float>(e.w) > left && e.x < right) {
             e.state = EnemyState::Dead;
-            addScorePopup(100, e.x + 7.0f, e.y);
+            addScorePopup(enemyPoints(e.type), e.x + 7.0f, e.y);
         }
     }
 }
@@ -1624,7 +1656,16 @@ void World::stepEnemies() {
                 if (o.type == EnemyType::Lakitu) continue;  // SMB1 EnemiesCollision skips Lakitu
                 if (aabb(e.x, e.y, e.w, e.h, o.x, o.y, o.w, o.h)) {
                     o.state = EnemyState::Dead;
-                    addScorePopup(200, o.x + 7.0f, o.y);
+                    // SMB1 ProcEnemyCollisions: ShellChainCounter + control 4
+                    // awards 500, 800, 1000, 2000, 4000, 5000, 8000, then 1-UP
+                    // for each further enemy defeated by this kick.
+                    if (e.shellChain < 7) {
+                        addScorePopup(kShellChainPts[e.shellChain], o.x + 7.0f, o.y);
+                    } else {
+                        addLife();
+                        addOneUpPopup(o.x + 7.0f, o.y);
+                    }
+                    if (e.shellChain < 255) ++e.shellChain;
                     emitSfx(Sfx::Kick);
                 }
             }
@@ -2231,7 +2272,7 @@ void World::stepFireballs() {
                 } else {
                     e.state = EnemyState::Dead;
                 }
-                addScorePopup(100, e.x + 7.0f, e.y);
+                addScorePopup(enemyPoints(e.type), e.x + 7.0f, e.y);
                 emitSfx(Sfx::Kick);
                 f.active = false;
                 break;
@@ -2379,6 +2420,7 @@ void World::kickShell(Enemy& e, int dir) {
     e.dir = static_cast<int8_t>(dir);
     e.state = EnemyState::ShellMoving;
     e.vx = static_cast<float>(dir) * kShellSpeed;
+    e.shellChain = 0;
     emitSfx(Sfx::Kick);
 }
 
@@ -2435,7 +2477,8 @@ void World::stepPlayerEnemyInteractions() {
             } else {
                 e.state = EnemyState::Dead;
             }
-            awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
+            addScorePopup(enemyPoints(e.type),
+                          e.x + static_cast<float>(e.w) * 0.5f, e.y);
             emitSfx(Sfx::Kick);
             continue;
         }
@@ -2468,12 +2511,14 @@ void World::stepPlayerEnemyInteractions() {
 
         if (e.state == EnemyState::Walk) {
             if (stomp) {
+                const uint16_t pts = enemyPoints(e.type);
+                bool chainStomp = false;
                 if (e.type == EnemyType::HammerBro ||
                     e.type == EnemyType::Lakitu ||
                     e.type == EnemyType::BulletBill) {
                     // SMB1 EnemyStomped -> SetStun + defeated state d5: the
                     // Hammer Bro / Lakitu / Bullet Bill tumbles down and
-                    // leaves the screen.
+                    // leaves the screen (fixed table award, no chain).
                     e.state = EnemyState::Squashed;
                     e.timer = 0;
                     e.vx = 0.0f;
@@ -2486,10 +2531,14 @@ void World::stepPlayerEnemyInteractions() {
                     e.timer = 0;
                     e.vx = 0.0f;
                     e.vy = 0.0f;
+                    // Only the Goomba starts/continues the stomp chain; the
+                    // Cheep-cheeps and Blooper award their table value.
+                    chainStomp = (e.type == EnemyType::Goomba);
                 } else if (e.type == EnemyType::ParatroopaGreen ||
                            e.type == EnemyType::ParatroopaRed) {
                     // Stomping a Paratroopa removes its wings; it becomes a
-                    // green Koopa Troopa (red ones fall and walk like green).
+                    // green Koopa Troopa (red ones fall and walk like green)
+                    // and awards the 400-point table value.
                     e.type = EnemyType::Koopa;
                     e.dir = -1;
                     e.baseY = e.y;
@@ -2503,8 +2552,14 @@ void World::stepPlayerEnemyInteractions() {
                     e.state = EnemyState::ShellIdle;
                     e.vx = 0.0f;
                     e.vy = 0.0f;
+                    e.shellChain = 0;
+                    chainStomp = true;
                 }
-                awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
+                if (chainStomp) {
+                    awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
+                } else {
+                    addScorePopup(pts, e.x + static_cast<float>(e.w) * 0.5f, e.y);
+                }
                 emitSfx(Sfx::Stomp);
                 bouncePlayer();
             } else {

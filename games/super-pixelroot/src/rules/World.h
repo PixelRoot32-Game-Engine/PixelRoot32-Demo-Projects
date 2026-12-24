@@ -181,6 +181,9 @@ struct Enemy {
     float lakituSpeed = 0.0f;
     /// Spiny Egg (SMB1 Spiny in state $05): falls, then hatches into a Spiny.
     bool spinyEgg = false;
+    /// SMB1 ShellChainCounter for a moving shell: enemies defeated by this
+    /// kick award 500, 800, 1000, 2000, 4000, 5000, 8000, then 1-UP each.
+    uint8_t shellChain = 0;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };

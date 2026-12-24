@@ -2775,7 +2775,8 @@ void test_cheep_red_leaps_from_below_screen(void) {
     TEST_ASSERT_TRUE(w.enemies[3].spawned);
     TEST_ASSERT_TRUE(w.enemies[3].state == EnemyState::Walk);
 
-    // Stomping a leaping fish on dry land defeats it like a Goomba.
+    // Stomping a leaping fish on dry land defeats it; a Cheep-cheep awards
+    // its 200-point table value (not the Goomba stomp chain).
     Enemy& victim = w.enemies[1];
     victim.x = 100.0f;
     victim.y = 150.0f;
@@ -2787,7 +2788,9 @@ void test_cheep_red_leaps_from_below_screen(void) {
     w.player.onGround = false;
     w.debugStep(InputState{});
     TEST_ASSERT_TRUE(victim.state == EnemyState::Squashed);
-    TEST_ASSERT_EQUAL_UINT32(100, w.score);
+    TEST_ASSERT_EQUAL_UINT32(200, w.score);
+    TEST_ASSERT_EQUAL_INT(1, popupsWithValue(w, 200));
+    TEST_ASSERT_EQUAL_UINT8(0, w.stompChain);
 }
 
 void test_cheep_swimmers_and_blooper(void) {
@@ -3347,7 +3350,9 @@ void test_hammer_bro_pair_stomp_and_hard_mode(void) {
     sw.player.onGround = false;
     sw.debugStep(InputState{});
     TEST_ASSERT_TRUE(sb.state == EnemyState::Squashed);
-    TEST_ASSERT_EQUAL_UINT32(100, sw.score);
+    TEST_ASSERT_EQUAL_UINT32(1000, sw.score);
+    TEST_ASSERT_EQUAL_INT(1, popupsWithValue(sw, 1000));
+    TEST_ASSERT_EQUAL_UINT8(0, sw.stompChain);
     TEST_ASSERT_TRUE(sw.player.vy < 0.0f);
     const float fallY = sb.y;
     sw.debugStep(InputState{});
@@ -4169,6 +4174,318 @@ void test_item_release_direction_away_from_hero(void) {
     TEST_ASSERT_TRUE(item->x < starX);
 }
 
+void test_enemy_scoring_table_for_fireball_block_and_star(void) {
+    // Fireball kills award the S8 table value for the enemy type.
+    struct FireHit {
+        uint32_t score;
+        EnemyState state;
+        bool spent;
+    };
+    auto fireKill = [](EnemyType type, bool egg) -> FireHit {
+        World w;
+        w.newGame();
+        w.enemyCount = 0;
+        Enemy& e = w.enemies[w.enemyCount++];
+        e = Enemy{};
+        e.type = type;
+        e.state = EnemyState::Walk;
+        e.spawned = true;
+        e.w = 14;
+        e.h = 14;
+        e.x = 100.0f;
+        e.y = 150.0f;
+        e.dir = -1;
+        e.baseY = e.y;
+        e.spinyEgg = egg;
+        if (type == EnemyType::PiranhaPlant) {
+            e.state = EnemyState::Piranha;
+            e.emerge = World::kPiranhaHeight;
+            e.piranhaStage = 2;
+            e.w = 16;
+            e.h = static_cast<int>(World::kPiranhaHeight);
+            e.spawnFeetRow = 10;
+            e.y = 10.0f * 16.0f - static_cast<float>(World::kPiranhaHeight);
+        } else if (type == EnemyType::HammerBro) {
+            e.h = 24;
+            e.hammerJumpTimer = 0x80;
+            e.hammerThrowTimer = 0x80;
+            e.hammerAirTimer = 0;
+            e.hammerWalkTimer = World::kHammerBroWalkTicks;
+            e.hammerJumping = false;
+        } else if (type == EnemyType::Lakitu) {
+            e.h = 24;
+            e.lakituEggTimer = 0x80;
+            e.lakituDir = 0;
+            e.lakituSpeed = 0.0f;
+        }
+        w.teleportPlayerFeet(40.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+        w.fireballs[0] = Fireball{};
+        w.fireballs[0].active = true;
+        w.fireballs[0].w = 8;
+        w.fireballs[0].h = 8;
+        w.fireballs[0].x = e.x + 3.0f;
+        w.fireballs[0].y = e.y + 3.0f;
+        w.fireballs[0].vx = 0.0f;
+        w.fireballs[0].vy = 0.0f;
+        w.debugStep(InputState{});
+        return {w.score, e.state, !w.fireballs[0].active};
+    };
+
+    TEST_ASSERT_EQUAL_UINT32(100, fireKill(EnemyType::Goomba, false).score);
+    TEST_ASSERT_EQUAL_UINT32(100, fireKill(EnemyType::Koopa, false).score);
+    TEST_ASSERT_EQUAL_UINT32(200, fireKill(EnemyType::PiranhaPlant, false).score);
+    TEST_ASSERT_EQUAL_UINT32(200, fireKill(EnemyType::CheepGray, false).score);
+    TEST_ASSERT_EQUAL_UINT32(200, fireKill(EnemyType::Blooper, false).score);
+    TEST_ASSERT_EQUAL_UINT32(200, fireKill(EnemyType::Spiny, false).score);
+    TEST_ASSERT_EQUAL_UINT32(200, fireKill(EnemyType::Spiny, true).score);
+    TEST_ASSERT_EQUAL_UINT32(200, fireKill(EnemyType::Lakitu, false).score);
+    TEST_ASSERT_EQUAL_UINT32(400, fireKill(EnemyType::ParatroopaGreen, false).score);
+    TEST_ASSERT_EQUAL_UINT32(1000, fireKill(EnemyType::HammerBro, false).score);
+
+    // Buzzy Beetle and Bullet Bill remain fireproof (S8 immunities): the
+    // fireball is spent with no score and the enemy survives.
+    FireHit buzzy = fireKill(EnemyType::Buzzy, false);
+    TEST_ASSERT_EQUAL_UINT32(0, buzzy.score);
+    TEST_ASSERT_TRUE(buzzy.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(buzzy.spent);
+    FireHit bill = fireKill(EnemyType::BulletBill, false);
+    TEST_ASSERT_EQUAL_UINT32(0, bill.score);
+    TEST_ASSERT_TRUE(bill.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(bill.spent);
+
+    // Block bumps use the same table: Koopa 100, Hammer Bro 1000.
+    World bk;
+    bk.newGame();
+    bk.enemyCount = 1;
+    Enemy& ke = bk.enemies[0];
+    ke = Enemy{};
+    ke.type = EnemyType::Koopa;
+    ke.state = EnemyState::Walk;
+    ke.spawned = true;
+    ke.w = 14;
+    ke.h = 14;
+    ke.x = 21.0f * 16.0f + 1.0f;
+    ke.y = 9.0f * 16.0f - 14.0f;
+    ke.dir = -1;
+    bk.teleportPlayerFeet(2.0f * 16.0f, 13.0f * 16.0f);
+    bk.bumpBlockAt(21, 9);
+    TEST_ASSERT_TRUE(ke.state == EnemyState::Dead);
+    TEST_ASSERT_EQUAL_UINT32(100, bk.score);
+
+    World bh;
+    bh.newGame();
+    bh.enemyCount = 1;
+    Enemy& he = bh.enemies[0];
+    he = Enemy{};
+    he.type = EnemyType::HammerBro;
+    he.state = EnemyState::Walk;
+    he.spawned = true;
+    he.w = 14;
+    he.h = 24;
+    he.x = 78.0f * 16.0f + 1.0f;
+    he.y = 9.0f * 16.0f - 24.0f;
+    he.dir = -1;
+    bh.teleportPlayerFeet(2.0f * 16.0f, 13.0f * 16.0f);
+    bh.bumpBlockAt(78, 9);
+    TEST_ASSERT_TRUE(he.state == EnemyState::Dead);
+    TEST_ASSERT_EQUAL_UINT32(1000, bh.score);
+
+    // Starman contact awards the table value and never advances the stomp
+    // chain (Goomba 100, Hammer Bro 1000).
+    World sw;
+    sw.newGame();
+    sw.enemyCount = 0;
+    Enemy& sg = sw.enemies[sw.enemyCount++];
+    sg = Enemy{};
+    sg.type = EnemyType::Goomba;
+    sg.state = EnemyState::Walk;
+    sg.spawned = true;
+    sg.w = 14;
+    sg.h = 14;
+    sg.x = 100.0f;
+    sg.y = 13.0f * 16.0f - 14.0f;
+    sg.dir = -1;
+    sw.player.starTicks = 60;
+    sw.player.x = sg.x;
+    sw.player.y = sg.y - static_cast<float>(sw.player.height) + 3.0f;
+    sw.player.vy = 1.0f;
+    sw.player.onGround = false;
+    sw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(sg.state == EnemyState::Dead);
+    TEST_ASSERT_EQUAL_UINT32(100, sw.score);
+    TEST_ASSERT_EQUAL_UINT8(0, sw.stompChain);
+
+    World sh;
+    sh.newGame();
+    sh.enemyCount = 0;
+    sh.teleportPlayerFeet(100.0f, 13.0f * 16.0f);
+    sh.player.onGround = true;
+    sh.player.starTicks = 60;
+    Enemy& hb = addStandingHammerBro(sh, 100.0f, 13.0f * 16.0f);
+    sh.debugStep(InputState{});
+    TEST_ASSERT_TRUE(hb.state == EnemyState::Dead);
+    TEST_ASSERT_EQUAL_UINT32(1000, sh.score);
+    TEST_ASSERT_EQUAL_UINT8(0, sh.stompChain);
+}
+
+void test_stomp_chain_and_shell_bulldozer_chain(void) {
+    // Stomp chain: two Goombas stomped without landing award 100 then 200;
+    // touching the ground resets the chain.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    Enemy& g1 = w.enemies[w.enemyCount++];
+    g1 = Enemy{};
+    g1.type = EnemyType::Goomba;
+    g1.state = EnemyState::Walk;
+    g1.spawned = true;
+    g1.w = 14;
+    g1.h = 14;
+    g1.x = 100.0f;
+    g1.y = 13.0f * 16.0f - 14.0f;
+    g1.dir = -1;
+    w.player.x = g1.x;
+    w.player.y = g1.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.vy = 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(g1.state == EnemyState::Squashed);
+    TEST_ASSERT_EQUAL_UINT32(100, w.score);
+    TEST_ASSERT_EQUAL_UINT8(1, w.stompChain);
+
+    Enemy& g2 = w.enemies[w.enemyCount++];
+    g2 = Enemy{};
+    g2.type = EnemyType::Goomba;
+    g2.state = EnemyState::Walk;
+    g2.spawned = true;
+    g2.w = 14;
+    g2.h = 14;
+    g2.x = 120.0f;
+    g2.y = 13.0f * 16.0f - 14.0f;
+    g2.dir = -1;
+    w.player.x = g2.x;
+    w.player.y = g2.y - static_cast<float>(w.player.height) + 3.0f;
+    w.player.vy = 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(g2.state == EnemyState::Squashed);
+    TEST_ASSERT_EQUAL_UINT32(300, w.score);
+    TEST_ASSERT_EQUAL_INT(1, popupsWithValue(w, 200));
+    TEST_ASSERT_EQUAL_UINT8(2, w.stompChain);
+
+    w.teleportPlayerFeet(40.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(0, w.stompChain);
+
+    // Stomping a Paratroopa demotes it to a Koopa Troopa and awards the 400
+    // table value flat (no stomp-chain step).
+    World pw;
+    pw.newGame();
+    pw.enemyCount = 0;
+    Enemy& para = pw.enemies[pw.enemyCount++];
+    para = Enemy{};
+    para.type = EnemyType::ParatroopaGreen;
+    para.state = EnemyState::Walk;
+    para.spawned = true;
+    para.w = 14;
+    para.h = 24;
+    para.x = 100.0f;
+    para.y = 13.0f * 16.0f - 24.0f;
+    para.dir = -1;
+    pw.player.x = para.x;
+    pw.player.y = para.y - static_cast<float>(pw.player.height) + 3.0f;
+    pw.player.vy = 1.0f;
+    pw.player.onGround = false;
+    pw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(para.type == EnemyType::Koopa);
+    TEST_ASSERT_TRUE(para.state == EnemyState::Walk);
+    TEST_ASSERT_EQUAL_UINT32(400, pw.score);
+    TEST_ASSERT_EQUAL_INT(1, popupsWithValue(pw, 400));
+    TEST_ASSERT_EQUAL_UINT8(0, pw.stompChain);
+
+    // Shell "bulldozer" chain: one kick awards 500, 800, 1000, 2000, 4000,
+    // 5000, 8000 and then a 1-UP for the eighth enemy.
+    World sw;
+    sw.newGame();
+    sw.enemyCount = 0;
+    Enemy& shell = sw.enemies[sw.enemyCount++];
+    shell = Enemy{};
+    shell.type = EnemyType::Koopa;
+    shell.state = EnemyState::ShellMoving;
+    shell.spawned = true;
+    shell.w = 14;
+    shell.h = 14;
+    shell.x = 60.0f;
+    shell.y = 13.0f * 16.0f - 14.0f;
+    shell.dir = 1;
+    shell.vx = 3.0f;
+    const float victimX[8] = {90.0f, 120.0f, 150.0f, 180.0f,
+                              210.0f, 240.0f, 270.0f, 300.0f};
+    const uint32_t expect[8] = {500, 800, 1000, 2000, 4000, 5000, 8000, 0};
+    for (int i = 0; i < 8; ++i) {
+        Enemy& g = sw.enemies[sw.enemyCount++];
+        g = Enemy{};
+        g.type = EnemyType::Goomba;
+        g.state = EnemyState::Walk;
+        g.spawned = true;
+        g.w = 14;
+        g.h = 14;
+        g.x = victimX[i];
+        g.y = 13.0f * 16.0f - 14.0f;
+        g.dir = -1;
+    }
+    sw.teleportPlayerFeet(34.0f, 13.0f * 16.0f);
+    sw.player.onGround = true;
+
+    uint32_t prevScore = sw.score;
+    uint32_t got[8] = {};
+    bool counted[8] = {};
+    int killed = 0;
+    for (int t = 0; t < 200 && killed < 8; ++t) {
+        sw.debugStep(InputState{});
+        const uint32_t now = sw.score;
+        for (int i = 0; i < 8; ++i) {
+            Enemy& g = sw.enemies[i + 1];
+            if (!counted[i] && g.state == EnemyState::Dead) {
+                counted[i] = true;
+                got[i] = now - prevScore;
+                prevScore = now;
+                ++killed;
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(8, killed);
+    for (int i = 0; i < 8; ++i) {
+        TEST_ASSERT_EQUAL_UINT32(expect[i], got[i]);
+    }
+    TEST_ASSERT_EQUAL_UINT32(21300, sw.score);
+    TEST_ASSERT_EQUAL_UINT8(4, sw.lives);       // 3 + the eighth-kill 1-UP
+    TEST_ASSERT_TRUE(hasOneUpPopup(sw));
+
+    // A fresh kick starts the chain again from 500.
+    World rw;
+    rw.newGame();
+    rw.enemyCount = 0;
+    Enemy& rs = rw.enemies[rw.enemyCount++];
+    rs = Enemy{};
+    rs.type = EnemyType::Koopa;
+    rs.state = EnemyState::ShellIdle;
+    rs.spawned = true;
+    rs.w = 14;
+    rs.h = 14;
+    rs.x = 100.0f;
+    rs.y = 13.0f * 16.0f - 14.0f;
+    rs.dir = -1;
+    rs.shellChain = 3;
+    rw.teleportPlayerFeet(rs.x - 10.0f, 13.0f * 16.0f);
+    rw.player.onGround = true;
+    rw.debugStep(InputState{});
+    TEST_ASSERT_TRUE(rs.state == EnemyState::ShellMoving);
+    TEST_ASSERT_EQUAL_UINT8(0, rs.shellChain);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -4238,6 +4555,8 @@ int main(int, char**) {
     RUN_TEST(test_vine_edge_cases_and_world12_coin_heaven);
     RUN_TEST(test_single_active_item_replaces_previous);
     RUN_TEST(test_item_release_direction_away_from_hero);
+    RUN_TEST(test_enemy_scoring_table_for_fireball_block_and_star);
+    RUN_TEST(test_stomp_chain_and_shell_bulldozer_chain);
     RUN_TEST(test_level_spawns_are_clear);
     RUN_TEST(test_big_crouch_slide_under_low_ceiling);
     return UNITY_END();
