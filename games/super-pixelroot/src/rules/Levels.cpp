@@ -403,6 +403,179 @@ const LevelDef kLevel24 = {
     -1, -1, 0, 0,
 };
 
+// ---------------------------------------------------------------------------
+// World 3-1: room 0 main (210x15 Overworld), room 1 Coin Heaven (96x15,
+// fixed-camera sub-room, black night backdrop), room 2 underground bonus
+// (16x15, sub-room, L_UndergroundArea3 page 4). SMB1 L_GroundArea5 /
+// E_GroundArea5 + L_GroundArea21 / E_GroundArea21. 400-second timer,
+// checkpoint page 6 (col 96), flagpole col 200, end castle col 204. Pipe at
+// (38,9) -> bonus; bonus exit -> main pipe cols 67..68 top row 11; vine brick
+// at (131,5) -> Coin Heaven; cloud exit returns to main at page 10 (col 160).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms31[] = {
+    {RoomTheme::Overworld, 210, 15, ld::level_3_1::kRoomSolid0, false},
+    {RoomTheme::Night, 96, 15, ld::level_3_1::kRoomSolid1, true},
+    {RoomTheme::Underground, 16, 15, ld::level_3_1::kRoomSolid2, true},
+};
+
+const WarpDef kWarps31[] = {
+    // Main warp pipe at (38,9) (2 tiles wide, 4 tall): press Down -> drop
+    // into the underground bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 38, 9, 0, 2, WarpArrival::DropFromTop, 2, 0},
+    // Bonus exit mouth at local col 13, rows 11..12: walk right -> emerge
+    // on the main return pipe (cols 67..68, top row 11).
+    {2, WarpTrigger::RightIntoMouth, 13, 11, 2, 0,
+     WarpArrival::EmergeStanding, 68, 11},
+    // Beanstalk above the vine brick at (131,5) -> Coin Heaven (room 1),
+    // drop in at column 2.
+    {0, WarpTrigger::VineTop, 0, 0, 0, 1, WarpArrival::DropFromTop, 2, 0},
+};
+
+const LevelDef kLevel31 = {
+    "3-1",
+    kRooms31, 3,
+    0, 2, 13,
+    ld::level_3_1::kBlocks, ld::level_3_1::kBlockCount,
+    ld::level_3_1::kHiddenBlocks, ld::level_3_1::kHiddenBlocksCount,
+    ld::level_3_1::kEnemies, ld::level_3_1::kEnemyCount,
+    ld::level_3_1::kCoins, ld::level_3_1::kCoinCount,
+    nullptr, 0,
+    ld::level_3_1::kPlatforms, ld::level_3_1::kPlatformCount,
+    ld::level_3_1::kTrampolines, ld::level_3_1::kTrampolineCount,
+    ld::level_3_1::kLava, ld::level_3_1::kLavaCount,
+    ld::level_3_1::kFireBars, ld::level_3_1::kFireBarCount,
+    ld::level_3_1::kPodoboos, ld::level_3_1::kPodobooCount,
+    ld::level_3_1::kCurrents, ld::level_3_1::kCurrentCount,
+    ld::level_3_1::kCorals, ld::level_3_1::kCoralCount,
+    ld::level_3_1::kCannons, ld::level_3_1::kCannonCount,
+    ld::level_3_1::kTexts, ld::level_3_1::kTextCount,
+    kWarps31, 3,
+    0, 200, 2, 12, 204, 8,
+    false, 96, 1,
+    3, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    160, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 3-2: one 219x15 night overworld ground room (black backdrop),
+// SMB1 L_GroundArea22 / E_GroundArea22. Trees/fences scenery, 3 pits, one
+// power-up ? at (60,6), Starman brick (77,5), ten-coin brick (77,9), plain
+// brick (126,6), 7 coins, one pipe with a Piranha Plant, 9-col staircase
+// capped at 8, flagpole col 209, short castles at 0 and 213, checkpoint page
+// 6 (col 96), 300-second timer.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms32[] = {
+    {RoomTheme::Night, 219, 15, ld::level_3_2::kRoomSolid0, false},
+};
+
+const LevelDef kLevel32 = {
+    "3-2",
+    kRooms32, 1,
+    0, 2, 13,
+    ld::level_3_2::kBlocks, ld::level_3_2::kBlockCount,
+    ld::level_3_2::kHiddenBlocks, ld::level_3_2::kHiddenBlocksCount,
+    ld::level_3_2::kEnemies, ld::level_3_2::kEnemyCount,
+    ld::level_3_2::kCoins, ld::level_3_2::kCoinCount,
+    nullptr, 0,
+    ld::level_3_2::kPlatforms, ld::level_3_2::kPlatformCount,
+    ld::level_3_2::kTrampolines, ld::level_3_2::kTrampolineCount,
+    ld::level_3_2::kLava, ld::level_3_2::kLavaCount,
+    ld::level_3_2::kFireBars, ld::level_3_2::kFireBarCount,
+    ld::level_3_2::kPodoboos, ld::level_3_2::kPodobooCount,
+    ld::level_3_2::kCurrents, ld::level_3_2::kCurrentCount,
+    ld::level_3_2::kCorals, ld::level_3_2::kCoralCount,
+    ld::level_3_2::kCannons, ld::level_3_2::kCannonCount,
+    ld::level_3_2::kTexts, ld::level_3_2::kTextCount,
+    nullptr, 0,
+    0, 209, 2, 12, 213, 8,
+    false, 96, -1,
+    3, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 3-3: one 163x15 night athletic room (black backdrop), SMB1
+// L_GroundArea1 / E_GroundArea1. Start/end ground, 20 tree ledges with tall
+// shafts, 22 coins, one power-up ? at (49,3), 6 horizontal lifts, 1 flimsy
+// lift, 2 balance pairs with pulleys, 1 Goomba, 5 red Koopas, 1 red
+// Paratroopa, short start castle col 0, tall end castle col 156, flagpole
+// col 151, checkpoint page 4 (col 65), 300-second timer.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms33[] = {
+    {RoomTheme::Night, 163, 15, ld::level_3_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel33 = {
+    "3-3",
+    kRooms33, 1,
+    0, 2, 13,
+    ld::level_3_3::kBlocks, ld::level_3_3::kBlockCount,
+    ld::level_3_3::kHiddenBlocks, ld::level_3_3::kHiddenBlocksCount,
+    ld::level_3_3::kEnemies, ld::level_3_3::kEnemyCount,
+    ld::level_3_3::kCoins, ld::level_3_3::kCoinCount,
+    nullptr, 0,
+    ld::level_3_3::kPlatforms, ld::level_3_3::kPlatformCount,
+    ld::level_3_3::kTrampolines, ld::level_3_3::kTrampolineCount,
+    ld::level_3_3::kLava, ld::level_3_3::kLavaCount,
+    ld::level_3_3::kFireBars, ld::level_3_3::kFireBarCount,
+    ld::level_3_3::kPodoboos, ld::level_3_3::kPodobooCount,
+    ld::level_3_3::kCurrents, ld::level_3_3::kCurrentCount,
+    ld::level_3_3::kCorals, ld::level_3_3::kCoralCount,
+    ld::level_3_3::kCannons, ld::level_3_3::kCannonCount,
+    ld::level_3_3::kTexts, ld::level_3_3::kTextCount,
+    nullptr, 0,
+    0, 151, 2, 12, 156, 8,
+    false, 65, -1,
+    3, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+};
+
+// ---------------------------------------------------------------------------
+// World 3-4: one 160x15 castle room (MarioWiki NES map + SMB1 L_CastleArea4 /
+// E_CastleArea4, area `$63`, header `$9b $07`). Three ? blocks at (42..44,9)
+// with the middle one a power-up, 3 open coins at (81..83,6), 4 opening pits,
+// 6 lava pools, 9 short slow fire bars, 6 Podoboos, horizontal lift at
+// (138,6), Bowser's Flame stream from col 103, fake Bowser (world 3: Buzzy
+// Beetle) on the bridge over lava, axe on the pillar, retainer message;
+// 300-second timer, no checkpoint.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms34[] = {
+    {RoomTheme::Castle, 160, 15, ld::level_3_4::kRoomSolid0, false},
+};
+
+const LevelDef kLevel34 = {
+    "3-4",
+    kRooms34, 1,
+    0, 2, 7,
+    ld::level_3_4::kBlocks, ld::level_3_4::kBlockCount,
+    ld::level_3_4::kHiddenBlocks, ld::level_3_4::kHiddenBlocksCount,
+    ld::level_3_4::kEnemies, ld::level_3_4::kEnemyCount,
+    ld::level_3_4::kCoins, ld::level_3_4::kCoinCount,
+    nullptr, 0,
+    ld::level_3_4::kPlatforms, ld::level_3_4::kPlatformCount,
+    ld::level_3_4::kTrampolines, ld::level_3_4::kTrampolineCount,
+    ld::level_3_4::kLava, ld::level_3_4::kLavaCount,
+    ld::level_3_4::kFireBars, ld::level_3_4::kFireBarCount,
+    ld::level_3_4::kPodoboos, ld::level_3_4::kPodobooCount,
+    ld::level_3_4::kCurrents, ld::level_3_4::kCurrentCount,
+    ld::level_3_4::kCorals, ld::level_3_4::kCoralCount,
+    ld::level_3_4::kCannons, ld::level_3_4::kCannonCount,
+    ld::level_3_4::kTexts, ld::level_3_4::kTextCount,
+    nullptr, 0,
+    -1, 0, 0, 0, 0, 0,
+    false, -1, -1,
+    3, 0, 135, 10, 141, 8, 128, 10, 13,
+    300, 103,
+    -1, -1, 0, 0,
+};
+
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
@@ -414,6 +587,10 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World22: return kLevel22;
         case LevelId::World23: return kLevel23;
         case LevelId::World24: return kLevel24;
+        case LevelId::World31: return kLevel31;
+        case LevelId::World32: return kLevel32;
+        case LevelId::World33: return kLevel33;
+        case LevelId::World34: return kLevel34;
         default: return kLevel11;
     }
 }
@@ -427,6 +604,10 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World21: return LevelId::World22;
         case LevelId::World22: return LevelId::World23;
         case LevelId::World23: return LevelId::World24;
+        case LevelId::World24: return LevelId::World31;
+        case LevelId::World31: return LevelId::World32;
+        case LevelId::World32: return LevelId::World33;
+        case LevelId::World33: return LevelId::World34;
         default: return LevelId::World11;
     }
 }

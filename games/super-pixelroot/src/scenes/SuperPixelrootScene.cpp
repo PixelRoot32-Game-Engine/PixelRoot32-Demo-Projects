@@ -40,6 +40,10 @@
 #include "generated/tilemaps/superpixelroot_level_2_2.h"
 #include "generated/tilemaps/superpixelroot_level_2_3.h"
 #include "generated/tilemaps/superpixelroot_level_2_4.h"
+#include "generated/tilemaps/superpixelroot_level_3_1.h"
+#include "generated/tilemaps/superpixelroot_level_3_2.h"
+#include "generated/tilemaps/superpixelroot_level_3_3.h"
+#include "generated/tilemaps/superpixelroot_level_3_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -173,6 +177,48 @@ const LevelVisuals kLevelVisuals[] = {
         &level_2_4::SUPERPIXELROOT_LEVEL_2_4_ROOM_LAYER,
         &level_2_4::behavior_layers[0],
         &level_2_4::init,
+        160 * 15,
+    },
+    {
+        // World 3-1: main 210x15 + Coin Heaven 96x15 + underground bonus
+        // 16x15 in one 210x30 scene; foreground holds the 5 vertical pipes
+        // and the bonus exit pipe mouth.
+        &level_3_1::background,
+        &level_3_1::foreground,
+        &level_3_1::SUPERPIXELROOT_LEVEL_3_1_ROOM_LAYER,
+        &level_3_1::behavior_layers[0],
+        &level_3_1::init,
+        210 * 30,
+    },
+    {
+        // World 3-2: one 219x15 night overworld ground room; foreground
+        // holds the single Piranha pipe at (169,10).
+        &level_3_2::background,
+        &level_3_2::foreground,
+        &level_3_2::SUPERPIXELROOT_LEVEL_3_2_ROOM_LAYER,
+        &level_3_2::behavior_layers[0],
+        &level_3_2::init,
+        219 * 15,
+    },
+    {
+        // World 3-3: one 163x15 night athletic room (tree ledges, pulleys,
+        // ? block, coins, flagpole and castles; lifts are drawn dynamically).
+        &level_3_3::background,
+        nullptr,
+        &level_3_3::SUPERPIXELROOT_LEVEL_3_3_ROOM_LAYER,
+        &level_3_3::behavior_layers[0],
+        &level_3_3::init,
+        163 * 15,
+    },
+    {
+        // World 3-4: one 160x15 castle room (bricks, 3 ? blocks, 3 coins;
+        // lava, pits, lift, fire bars, Podoboos, bridge and axe drawn
+        // dynamically by the scene).
+        &level_3_4::background,
+        nullptr,
+        &level_3_4::SUPERPIXELROOT_LEVEL_3_4_ROOM_LAYER,
+        &level_3_4::behavior_layers[0],
+        &level_3_4::init,
         160 * 15,
     },
 };
@@ -966,7 +1012,7 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> 1-2 -> ... -> 2-3 -> 2-4 -> 1-1),
+    // it). Start: next level (1-1 -> 1-2 -> ... -> 3-3 -> 3-4 -> 1-1),
     // always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
@@ -989,6 +1035,10 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World21) ? rules::LevelId::World22
             : (world.level == rules::LevelId::World22) ? rules::LevelId::World23
             : (world.level == rules::LevelId::World23) ? rules::LevelId::World24
+            : (world.level == rules::LevelId::World24) ? rules::LevelId::World31
+            : (world.level == rules::LevelId::World31) ? rules::LevelId::World32
+            : (world.level == rules::LevelId::World32) ? rules::LevelId::World33
+            : (world.level == rules::LevelId::World33) ? rules::LevelId::World34
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }
@@ -1379,6 +1429,12 @@ void SuperPixelrootScene::drawPlatforms(pr32::graphics::Renderer& renderer) {
         const int x = rnd(p.x);
         const int y = rnd(p.y);
         const int w = p.w;
+        if (p.kind == rules::PlatformKind::Balance && y > 2 * 16 + 8) {
+            // Balance lift: the vertical rope hangs from the pulley bar on
+            // row 2 down to the platform top and follows it as it moves.
+            renderer.drawFilledRectangle(x + w / 2 - 1, 2 * 16 + 7, 2,
+                                         y - (2 * 16 + 7), kColWhite);
+        }
         // Flat platform: yellow top band, orange body with charcoal notches,
         // charcoal underside (mirrors the reference's orange strip).
         renderer.drawFilledRectangle(x, y, w, 4, kColYellow);

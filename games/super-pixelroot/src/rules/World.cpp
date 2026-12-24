@@ -721,8 +721,18 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World23, true);
     } else if (level == LevelId::World23) {
         startLevelWithCard(LevelId::World24, true);
+    } else if (level == LevelId::World24) {
+        // World 2-4's retainer message moves on to World 3-1, keeping the
+        // hero's power form.
+        startLevelWithCard(LevelId::World31, true);
+    } else if (level == LevelId::World31) {
+        startLevelWithCard(LevelId::World32, true);
+    } else if (level == LevelId::World32) {
+        startLevelWithCard(LevelId::World33, true);
+    } else if (level == LevelId::World33) {
+        startLevelWithCard(LevelId::World34, true);
     } else {
-        // Last level implemented so far (World 2-4): back to the title,
+        // Last level implemented so far (World 3-4): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;

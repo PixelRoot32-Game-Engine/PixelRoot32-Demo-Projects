@@ -96,7 +96,7 @@ NativeEngine engine(config, inputConfig, audioConfig);
 superpixelroot::SuperPixelrootScene superPixelrootScene;
 
 int main(int argc, char* argv[]) {
-    // Optional `--level <1-1|1-2|1-3|1-4|2-1|2-2|2-3|2-4|11|12|13|14|21|22|23|24|1|2|3|4>`
+    // Optional `--level <1-1|1-2|1-3|1-4|2-1|2-2|2-3|2-4|3-1|3-2|3-3|3-4|11|12|13|14|21|22|23|24|31|32|33|34|1|2|3|4>`
     // to start a level, and `--viewer` for the frozen level viewer
     // (Left/Right pan, X fast pan, Up/Down room, Enter next level).
     bool viewer = false;
@@ -107,7 +107,22 @@ int main(int argc, char* argv[]) {
             viewer = true;
         } else if (std::strcmp(a, "--level") == 0 && i + 1 < argc) {
             const char* v = argv[++i];
-            if (std::strcmp(v, "2-4") == 0 || std::strcmp(v, "24") == 0) {
+            if (std::strcmp(v, "3-4") == 0 || std::strcmp(v, "34") == 0) {
+                superPixelrootScene.setStartLevel(
+                    superpixelroot::rules::LevelId::World34);
+            } else if (std::strcmp(v, "3-3") == 0 ||
+                       std::strcmp(v, "33") == 0) {
+                superPixelrootScene.setStartLevel(
+                    superpixelroot::rules::LevelId::World33);
+            } else if (std::strcmp(v, "3-2") == 0 ||
+                       std::strcmp(v, "32") == 0) {
+                superPixelrootScene.setStartLevel(
+                    superpixelroot::rules::LevelId::World32);
+            } else if (std::strcmp(v, "3-1") == 0 ||
+                       std::strcmp(v, "31") == 0) {
+                superPixelrootScene.setStartLevel(
+                    superpixelroot::rules::LevelId::World31);
+            } else if (std::strcmp(v, "2-4") == 0 || std::strcmp(v, "24") == 0) {
                 superPixelrootScene.setStartLevel(
                     superpixelroot::rules::LevelId::World24);
             } else if (std::strcmp(v, "2-3") == 0 || std::strcmp(v, "23") == 0) {

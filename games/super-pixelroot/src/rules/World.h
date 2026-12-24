@@ -423,10 +423,10 @@ public:
     static constexpr int kMaxPopups = 32;
     static constexpr int kMaxDebris = 32;
     static constexpr int kMaxSfxEvents = 12;
-    static constexpr int kMaxPlatforms = 8;
+    static constexpr int kMaxPlatforms = 12;
     static constexpr int kMaxTrampolines = 4;
     static constexpr int kMaxLava = 8;
-    static constexpr int kMaxFireBars = 8;
+    static constexpr int kMaxFireBars = 12;
     static constexpr int kMaxPodoboos = 8;
     static constexpr int kMaxFlames = 4;
     static constexpr int kMaxHammers = 4;

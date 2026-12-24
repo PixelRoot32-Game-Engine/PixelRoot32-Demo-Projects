@@ -19,11 +19,15 @@ namespace superpixelroot::rules {
 
 enum class LevelId : uint8_t {
     World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4,
-    World22 = 5, World23 = 6, World24 = 7, Count = 8
+    World22 = 5, World23 = 6, World24 = 7, World31 = 8, World32 = 9,
+    World33 = 10, World34 = 11, Count = 12
 };
 
 enum class RoomTheme : uint8_t {
-    Overworld = 0, Underground = 1, Athletic = 2, Castle = 3, Underwater = 4
+    Overworld = 0, Underground = 1, Athletic = 2, Castle = 3, Underwater = 4,
+    /// SMB1 night athletic room (World 3-3 BackgroundColorCtrl 4): black
+    /// backdrop, still Ground BGM.
+    Night = 5
 };
 
 enum class MusicCue : uint8_t {

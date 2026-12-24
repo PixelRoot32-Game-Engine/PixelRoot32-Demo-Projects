@@ -6018,11 +6018,11 @@ void test_world22_layout_rooms_terrain_enemies_and_coins(void) {
     TEST_ASSERT_TRUE(we.isCellSolid(22, 12));   // flagpole base
     TEST_ASSERT_FALSE(we.isCellSolid(22, 6));   // pole shaft
     TEST_ASSERT_FALSE(we.isCellSolid(27, 9));   // end castle non-solid
-    // Progression helper knows 2-1 -> 2-2 -> 2-3 -> 2-4.
+    // Progression helper knows 2-1 -> 2-2 -> 2-3 -> 2-4 -> 3-1.
     TEST_ASSERT_TRUE(nextLevel(LevelId::World21) == LevelId::World22);
     TEST_ASSERT_TRUE(nextLevel(LevelId::World22) == LevelId::World23);
     TEST_ASSERT_TRUE(nextLevel(LevelId::World23) == LevelId::World24);
-    TEST_ASSERT_TRUE(nextLevel(LevelId::World24) == LevelId::World11);
+    TEST_ASSERT_TRUE(nextLevel(LevelId::World24) == LevelId::World31);
 }
 
 void test_world22_intro_water_exit_and_flagpole(void) {
@@ -6329,7 +6329,7 @@ void test_world23_layout_room_terrain_blocks_and_coins(void) {
     TEST_ASSERT_TRUE(coin369 && coin564 && coin1498 && coin1786 && coin1385);
     TEST_ASSERT_TRUE(nextLevel(LevelId::World22) == LevelId::World23);
     TEST_ASSERT_TRUE(nextLevel(LevelId::World23) == LevelId::World24);
-    TEST_ASSERT_TRUE(nextLevel(LevelId::World24) == LevelId::World11);
+    TEST_ASSERT_TRUE(nextLevel(LevelId::World24) == LevelId::World31);
 }
 
 void test_world23_airborne_cheep_frenzy_stop_and_reset(void) {
@@ -6873,9 +6873,9 @@ void test_world24_flame_stream_boss_axe_and_title_flow(void) {
     TEST_ASSERT_FALSE(a.boss.active);
     TEST_ASSERT_FALSE(a.isCellSolid(130, 10));   // bridge gone mid-span
 
-    // Retainer lines: 3 stages of 48 ticks each. World 2-4 is the last
-    // implemented level, so after the message the run resets and returns to
-    // the title (same reset as the 1-4/2-3 style final-level flow).
+    // Retainer lines: 3 stages of 48 ticks each. World 2-4's message moves
+    // on to World 3-1 behind the WORLD 3-1 card, keeping the hero's power
+    // form.
     a.player.big = true;
     a.player.height = kPlayerBigHeight;
     TEST_ASSERT_EQUAL_UINT8(0, a.castleMessageStage());
@@ -6885,6 +6885,938 @@ void test_world24_flame_stream_boss_axe_and_title_flow(void) {
     stepN(a, World::kCastleMessageTicks);
     TEST_ASSERT_EQUAL_UINT8(2, a.castleMessageStage());
     stepN(a, World::kCastleMessageTicks);
+    TEST_ASSERT_TRUE(a.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(a.cardLevel() == LevelId::World31);
+    stepN(a, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(a.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(a.level == LevelId::World31);
+    TEST_ASSERT_EQUAL_UINT8(0, a.room);
+    TEST_ASSERT_TRUE(a.player.big);
+}
+
+void test_world31_layout_blocks_and_rooms(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World31);
+    TEST_ASSERT_TRUE(w.level == LevelId::World31);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("3-1", w.def().label);
+    TEST_ASSERT_EQUAL_INT(3, w.def().world);
+    TEST_ASSERT_EQUAL_INT(3, w.def().roomCount);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Overworld);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
+    TEST_ASSERT_FALSE(w.inSubRoom());
+    TEST_ASSERT_FALSE(w.underwater());
+    TEST_ASSERT_FALSE(w.def().autoIntro);
+    TEST_ASSERT_EQUAL_UINT16(400, w.timeLeft);
+    TEST_ASSERT_EQUAL_UINT16(400, w.def().timeLimit);
+    TEST_ASSERT_EQUAL_INT(210, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(15, w.mapHeight());
+    TEST_ASSERT_EQUAL_INT(96, w.def().checkpointX);
+    TEST_ASSERT_EQUAL_INT(0, w.def().flagRoom);
+    TEST_ASSERT_EQUAL_INT(200, w.def().flagpoleX);
+    TEST_ASSERT_EQUAL_INT(2, w.def().flagpoleTopY);
+    TEST_ASSERT_EQUAL_INT(12, w.def().flagpoleBaseY);
+    TEST_ASSERT_EQUAL_INT(204, w.def().castleX);
+    TEST_ASSERT_EQUAL_INT(8, w.def().castleY);
+    TEST_ASSERT_EQUAL_INT(1, w.def().coinHeavenRoom);
+    TEST_ASSERT_EQUAL_INT(160, w.def().coinHeavenExitX);
+    TEST_ASSERT_EQUAL_UINT8(2, w.def().startTileX);
+    TEST_ASSERT_EQUAL_UINT8(13, w.def().startFeetY);
+
+    // Def: 89 blocks total = 9 ? blocks (3 power) + 45 bricks (42 plain +
+    // star/vine/ten-coin) + 35 bonus-room bricks (1 power). Blocks load per
+    // room, so the main room holds its 54 blocks plus the 1 hidden 1-up.
+    TEST_ASSERT_EQUAL_INT(89, w.def().blockCount);
+    TEST_ASSERT_EQUAL_INT(55, w.blockCount);
+    int qCoin = 0, qPower = 0, brick = 0, tenCoin = 0, star = 0, vine = 0;
+    int powerBrick = 0, hiddenUp2 = 0;
+    for (int i = 0; i < w.blockCount; ++i) {
+        switch (w.blocks[i].kind) {
+            case BlockKind::QuestionCoin: ++qCoin; break;
+            case BlockKind::QuestionPower: ++qPower; break;
+            case BlockKind::Brick: ++brick; break;
+            case BlockKind::TenCoinBrick: ++tenCoin; break;
+            case BlockKind::StarBrick: ++star; break;
+            case BlockKind::VineBrick: ++vine; break;
+            case BlockKind::PowerBrick: ++powerBrick; break;
+            case BlockKind::HiddenOneUp: ++hiddenUp2; break;
+            default: break;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(6, qCoin);
+    TEST_ASSERT_EQUAL_INT(3, qPower);
+    TEST_ASSERT_EQUAL_INT(42, brick);
+    TEST_ASSERT_EQUAL_INT(1, tenCoin);
+    TEST_ASSERT_EQUAL_INT(1, star);
+    TEST_ASSERT_EQUAL_INT(1, vine);
+    TEST_ASSERT_EQUAL_INT(0, powerBrick);
+    TEST_ASSERT_EQUAL_INT(1, hiddenUp2);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(22, 8)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(117, 5)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(156, 9)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(16, 9)].kind == BlockKind::QuestionCoin);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(151, 5)].kind == BlockKind::QuestionCoin);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(90, 5)].kind == BlockKind::StarBrick);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(131, 5)].kind == BlockKind::VineBrick);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(167, 9)].kind == BlockKind::TenCoinBrick);
+    TEST_ASSERT_EQUAL_INT(1, w.def().hiddenBlockCount);
+    const int hi = w.findBlock(82, 5);
+    TEST_ASSERT_TRUE(hi >= 0);
+    TEST_ASSERT_TRUE(w.blocks[hi].kind == BlockKind::HiddenOneUp);
+    const uint8_t* r0 = w.def().rooms[0].solid;
+    TEST_ASSERT_EQUAL_UINT8(0, r0[5 * 210 + 82]);
+
+    // Coins: 12 in the bonus room + 52 in Coin Heaven = 64; none in main.
+    TEST_ASSERT_EQUAL_INT(64, w.coinCount);
+    int mainCoins = 0, cloudCoins = 0, bonusCoins = 0;
+    bool heavenStart = false, heavenEnd = false, bonusCoin = false;
+    for (int i = 0; i < w.coinCount; ++i) {
+        const Coin& c = w.coins[i];
+        if (c.room == 0) ++mainCoins;
+        else if (c.room == 1) {
+            ++cloudCoins;
+            if (c.tx == 15 && c.ty == 6) heavenStart = true;
+            if (c.tx == 87 && c.ty == 11) heavenEnd = true;
+        } else if (c.room == 2) {
+            ++bonusCoins;
+            if (c.tx == 7 && c.ty == 3) bonusCoin = true;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(0, mainCoins);
+    TEST_ASSERT_EQUAL_INT(52, cloudCoins);
+    TEST_ASSERT_EQUAL_INT(12, bonusCoins);
+    TEST_ASSERT_TRUE(heavenStart && heavenEnd && bonusCoin);
+
+    // Jumping board at (126,11); the main room has no platforms (the Coin
+    // Heaven RightPlatform lives in room 1).
+    TEST_ASSERT_EQUAL_INT(1, w.trampolineCount);
+    TEST_ASSERT_EQUAL_UINT8(126, w.trampolines[0].tx);
+    TEST_ASSERT_EQUAL_UINT8(11, w.trampolines[0].ty);
+    TEST_ASSERT_EQUAL_INT(0, w.platformCount);
+
+    // Main terrain: ground rows 13-14 except holes and the water pools;
+    // bridge deck row 9; pillars; staircases (cap 8); pipes; flagpole.
+    const int holeCols[] = {45, 46, 47, 128, 129, 130, 131, 142, 143, 177, 178, 179};
+    for (int x : holeCols) {
+        TEST_ASSERT_FALSE(w.isCellSolid(x, 13));
+        TEST_ASSERT_FALSE(w.isCellSolid(x, 14));
+    }
+    const int waterCols[] = {77, 84, 86, 87};
+    for (int x : waterCols) {
+        TEST_ASSERT_FALSE(w.isCellSolid(x, 13));
+        TEST_ASSERT_FALSE(w.isCellSolid(x, 14));
+    }
+    TEST_ASSERT_TRUE(w.isCellSolid(0, 13));
+    TEST_ASSERT_TRUE(w.isCellSolid(44, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(48, 13));
+    TEST_ASSERT_TRUE(w.isCellSolid(209, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(77, 9));     // bridge deck
+    TEST_ASSERT_TRUE(w.isCellSolid(84, 9));
+    TEST_ASSERT_FALSE(w.isCellSolid(77, 8));    // bridge rail
+    TEST_ASSERT_TRUE(w.isCellSolid(85, 12));    // water pillar
+    TEST_ASSERT_TRUE(w.isCellSolid(88, 9));
+    TEST_ASSERT_TRUE(w.isCellSolid(89, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(174, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(175, 7));
+    TEST_ASSERT_TRUE(w.isCellSolid(73, 12));    // staircase 73..76
+    TEST_ASSERT_TRUE(w.isCellSolid(76, 9));
+    TEST_ASSERT_TRUE(w.isCellSolid(136, 12));   // staircase 136..141
+    TEST_ASSERT_TRUE(w.isCellSolid(141, 7));
+    TEST_ASSERT_TRUE(w.isCellSolid(183, 12));   // staircase 183..191
+    TEST_ASSERT_TRUE(w.isCellSolid(190, 5));
+    TEST_ASSERT_TRUE(w.isCellSolid(191, 5));
+    TEST_ASSERT_FALSE(w.isCellSolid(190, 4));   // capped at 8
+    TEST_ASSERT_FALSE(w.isCellSolid(192, 5));   // flat run to the flagpole
+    TEST_ASSERT_TRUE(w.isCellSolid(200, 12));   // flagpole base is the only post
+    TEST_ASSERT_TRUE(w.isCellSolid(32, 10));    // pipes
+    TEST_ASSERT_TRUE(w.isCellSolid(33, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(38, 9));
+    TEST_ASSERT_TRUE(w.isCellSolid(39, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(57, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(67, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(103, 9));
+    TEST_ASSERT_FALSE(w.isCellSolid(200, 2));   // flagpole ball
+    for (int x = 0; x < 5; ++x) TEST_ASSERT_FALSE(w.isCellSolid(x, 9));
+    for (int x = 204; x <= 208; ++x) TEST_ASSERT_FALSE(w.isCellSolid(x, 9));
+
+    // Enemies: 14 Goombas, 7 green Koopas, 5 green Paratroopas, 2 Hammer
+    // Bros, 5 Piranha Plants = 33 entries.
+    TEST_ASSERT_EQUAL_INT(33, w.enemyCount);
+    int goombas = 0, koopas = 0, paratroopas = 0, hammers = 0, piranhas = 0;
+    auto has = [&](uint8_t x, uint8_t feetRow, EnemyType type, uint8_t group) {
+        for (int i = 0; i < w.enemyCount; ++i) {
+            const Enemy& e = w.enemies[i];
+            if (e.spawnX == x && e.spawnFeetRow == feetRow &&
+                e.type == type && e.spawnGroup == group) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        TEST_ASSERT_EQUAL_UINT8(0, e.spawnRoom);
+        if (e.type == EnemyType::Goomba) ++goombas;
+        else if (e.type == EnemyType::Koopa) ++koopas;
+        else if (e.type == EnemyType::ParatroopaGreen) ++paratroopas;
+        else if (e.type == EnemyType::HammerBro) ++hammers;
+        else if (e.type == EnemyType::PiranhaPlant) ++piranhas;
+        else TEST_FAIL_MESSAGE("3-1 unexpected enemy type");
+    }
+    TEST_ASSERT_EQUAL_INT(14, goombas);
+    TEST_ASSERT_EQUAL_INT(7, koopas);
+    TEST_ASSERT_EQUAL_INT(5, paratroopas);
+    TEST_ASSERT_EQUAL_INT(2, hammers);
+    TEST_ASSERT_EQUAL_INT(5, piranhas);
+    TEST_ASSERT_TRUE(has(25, 13, EnemyType::ParatroopaGreen, 0));
+    TEST_ASSERT_TRUE(has(28, 12, EnemyType::ParatroopaGreen, 0));
+    TEST_ASSERT_TRUE(has(37, 13, EnemyType::Goomba, 0));
+    TEST_ASSERT_TRUE(has(65, 13, EnemyType::Koopa, 0));
+    TEST_ASSERT_TRUE(has(113, 9, EnemyType::HammerBro, 0));
+    TEST_ASSERT_TRUE(has(116, 13, EnemyType::HammerBro, 0));
+    TEST_ASSERT_TRUE(has(139, 9, EnemyType::Goomba, 0));
+    TEST_ASSERT_TRUE(has(140, 8, EnemyType::Goomba, 0));
+    TEST_ASSERT_TRUE(has(152, 5, EnemyType::Koopa, 0));
+    TEST_ASSERT_TRUE(has(170, 8, EnemyType::Koopa, 0));
+    TEST_ASSERT_TRUE(has(191, 5, EnemyType::Koopa, 0));
+    TEST_ASSERT_TRUE(has(56, 13, EnemyType::Goomba, 3));
+    TEST_ASSERT_TRUE(has(85, 9, EnemyType::Goomba, 2));
+    TEST_ASSERT_TRUE(has(97, 13, EnemyType::Goomba, 2));
+    TEST_ASSERT_TRUE(has(157, 13, EnemyType::Goomba, 3));
+    TEST_ASSERT_TRUE(has(32, 10, EnemyType::PiranhaPlant, 0));
+    TEST_ASSERT_TRUE(has(38, 9, EnemyType::PiranhaPlant, 0));
+    TEST_ASSERT_TRUE(has(67, 11, EnemyType::PiranhaPlant, 0));
+    TEST_ASSERT_TRUE(has(103, 9, EnemyType::PiranhaPlant, 0));
+
+    // Coin Heaven (room 1): 96x15 night sub-room, cloud floor row 13 cols
+    // 0..3 / 5..82 (hole col 4), 12 solid cloud blocks, no enemies.
+    {
+        World c;
+        c.debugStartInRoom(LevelId::World31, 1);
+        TEST_ASSERT_EQUAL_UINT8(1, c.room);
+        TEST_ASSERT_TRUE(c.inCoinHeaven());
+        TEST_ASSERT_TRUE(c.roomDef().theme == RoomTheme::Night);
+        TEST_ASSERT_TRUE(c.roomDef().subRoom);
+        TEST_ASSERT_EQUAL_INT(96, c.mapWidth());
+        TEST_ASSERT_EQUAL_INT(15, c.mapHeight());
+        const uint8_t* cloud = c.def().rooms[1].solid;
+        for (int x = 0; x < 96; ++x) {
+            const bool floor = (x <= 3) || (x >= 5 && x <= 82);
+            TEST_ASSERT_EQUAL_UINT8(floor ? 1 : 0, cloud[13 * 96 + x]);
+            TEST_ASSERT_EQUAL_UINT8(0, cloud[14 * 96 + x]);
+        }
+        TEST_ASSERT_FALSE(c.isCellSolid(4, 13));
+        TEST_ASSERT_TRUE(c.isCellSolid(82, 13));
+        TEST_ASSERT_FALSE(c.isCellSolid(83, 13));
+        const int blocks[3][2] = {{32, 8}, {51, 7}, {79, 6}};
+        for (const auto& b : blocks) TEST_ASSERT_TRUE(c.isCellSolid(b[0], b[1]));
+        TEST_ASSERT_EQUAL_INT(0, c.enemyCount);
+        TEST_ASSERT_EQUAL_INT(1, c.platformCount);
+        const Platform& p = c.platforms[0];
+        TEST_ASSERT_TRUE(p.kind == PlatformKind::Right);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 16.0f * 16.0f, p.x);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f * 16.0f, p.y);
+        TEST_ASSERT_EQUAL_INT(48, p.w);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f, p.speed);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 96.0f * 16.0f, p.maxX);
+        TEST_ASSERT_EQUAL_INT(64, c.coinCount);
+    }
+
+    // Underground bonus (room 2): 16x15; 35 bricks (34 + power at (5,5)),
+    // floor rows 13-14, wall col 0 rows 2..12, exit pipe cells.
+    {
+        World u;
+        u.debugStartInRoom(LevelId::World31, 2);
+        TEST_ASSERT_EQUAL_UINT8(2, u.room);
+        TEST_ASSERT_TRUE(u.roomDef().theme == RoomTheme::Underground);
+        TEST_ASSERT_TRUE(u.roomDef().subRoom);
+        TEST_ASSERT_EQUAL_INT(16, u.mapWidth());
+        TEST_ASSERT_EQUAL_INT(15, u.mapHeight());
+        TEST_ASSERT_EQUAL_INT(35, u.blockCount);
+        TEST_ASSERT_TRUE(u.blocks[u.findBlock(5, 5)].kind == BlockKind::PowerBrick);
+        int plain = 0;
+        for (int i = 0; i < u.blockCount; ++i) {
+            if (u.blocks[i].kind == BlockKind::Brick) ++plain;
+        }
+        TEST_ASSERT_EQUAL_INT(34, plain);
+        const uint8_t* sol = u.def().rooms[2].solid;
+        for (int y = 2; y <= 12; ++y) TEST_ASSERT_TRUE(sol[y * 16 + 0] == 1);
+        for (int x = 0; x < 16; ++x) {
+            TEST_ASSERT_TRUE(sol[13 * 16 + x] == 1);
+            TEST_ASSERT_TRUE(sol[14 * 16 + x] == 1);
+        }
+        for (int y = 11; y <= 12; ++y) {
+            for (int x = 13; x <= 15; ++x) TEST_ASSERT_TRUE(sol[y * 16 + x] == 1);
+        }
+        for (int y = 2; y <= 10; ++y) TEST_ASSERT_TRUE(sol[y * 16 + 15] == 1);
+        TEST_ASSERT_EQUAL_INT(0, u.enemyCount);
+    }
+}
+
+void test_world31_warps_beanstalk_and_checkpoint(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World31);
+    w.enemyCount = 0;  // isolate from the pipe piranhas
+    const uint8_t rev0 = w.levelRevision;
+
+    // Stand on the main warp pipe (cols 38..39, top row 9) and press Down.
+    w.teleportPlayerFeet(38.0f * 16.0f + 16.0f -
+                             static_cast<float>(w.player.width) * 0.5f,
+                         9.0f * 16.0f);
+    w.player.onGround = true;
+    InputState down;
+    down.down = true;
+    w.debugStep(down);
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeDown);
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(2, w.room);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.levelRevision != rev0);
+    TEST_ASSERT_TRUE(w.roomDef().theme == RoomTheme::Underground);
+    TEST_ASSERT_TRUE(w.roomDef().subRoom);
+    TEST_ASSERT_EQUAL_INT(35, w.blockCount);
+
+    // Walk right into the exit pipe mouth (local col 13, rows 11..12):
+    // emerge on the main return pipe (cols 67..68, top row 11).
+    w.teleportPlayerFeet(13.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f,
+                         13.0f * 16.0f);
+    w.player.x = 13.0f * 16.0f - static_cast<float>(w.player.width) + 0.5f;
+    w.player.onGround = true;
+    InputState right;
+    right.right = true;
+    w.debugStep(right);
+    TEST_ASSERT_TRUE(w.phase == Phase::PipeWarp);
+    stepN(w, World::kPipeTicks);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 11.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             68.0f * 16.0f - static_cast<float>(w.player.width) * 0.5f,
+                             w.player.x);
+    TEST_ASSERT_EQUAL_INT(55, w.blockCount);
+    TEST_ASSERT_TRUE(w.roomDef().theme == RoomTheme::Overworld);
+
+    // Vine brick at (131,5) -> Coin Heaven (room 1); falling off the cloud
+    // exits at SMB1 page 10: col 160 + 40 px in the main room.
+    const int bi = w.findBlock(131, 5);
+    TEST_ASSERT_TRUE(bi >= 0);
+    TEST_ASSERT_TRUE(w.blocks[bi].kind == BlockKind::VineBrick);
+    w.bumpBlockAt(131, 5);
+    TEST_ASSERT_TRUE(w.blocks[bi].state == BlockState::Used);
+    TEST_ASSERT_EQUAL_INT(1, w.vineCount);
+    TEST_ASSERT_EQUAL_UINT8(131, w.vines[0].tx);
+    TEST_ASSERT_EQUAL_UINT8(5, w.vines[0].blockTy);
+    w.vines[0].height = w.vines[0].targetHeight;
+    const float cx = 131.0f * 16.0f + 8.0f -
+                     static_cast<float>(w.player.width) * 0.5f;
+    w.teleportPlayerFeet(cx, 5.0f * 16.0f);
+    w.player.onGround = true;
+    InputState up;
+    up.up = true;
+    int guard = 0;
+    while (w.room == 0 && guard++ < 500) w.debugStep(up);
+    TEST_ASSERT_TRUE(guard < 500);
+    TEST_ASSERT_EQUAL_UINT8(1, w.room);
+    TEST_ASSERT_TRUE(w.inCoinHeaven());
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.roomDef().theme == RoomTheme::Night);
+    TEST_ASSERT_TRUE(w.roomDef().subRoom);
+    TEST_ASSERT_EQUAL_INT(96, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(1, w.platformCount);
+    TEST_ASSERT_TRUE(w.platforms[0].kind == PlatformKind::Right);
+
+    w.player.y = World::kCoinHeavenExitY + 1.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_FALSE(w.inCoinHeaven());
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 160.0f * 16.0f + 40.0f, w.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 160.0f * 16.0f, w.cameraX);
+    TEST_ASSERT_EQUAL_INT(1, w.vineCount);
+    TEST_ASSERT_EQUAL_INT(55, w.blockCount);
+
+    // Checkpoint page 6 (col 96): respawn there after a death.
+    World c;
+    c.debugStartInLevel(LevelId::World31);
+    c.enemyCount = 0;
+    c.teleportPlayerFeet(110.0f * 16.0f, 13.0f * 16.0f);
+    c.player.onGround = true;
+    c.debugStep(InputState{});
+    TEST_ASSERT_TRUE(c.cameraX >= 96.0f * 16.0f);
+    c.hurtPlayerForTest();
+    for (int i = 0; i < 300 && c.phase == Phase::Dying; ++i) {
+        c.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(c.phase == Phase::Playing);
+    TEST_ASSERT_EQUAL_UINT8(2, c.lives);
+    TEST_ASSERT_EQUAL_UINT8(0, c.room);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 96.0f * 16.0f + 2.0f, c.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 96.0f * 16.0f, c.cameraX);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             c.player.y + static_cast<float>(c.player.height));
+}
+
+void test_world31_flagpole_advances_to_world32(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World31);
+    w.enemyCount = 0;
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.player.x = 200.0f * 16.0f + 8.0f - static_cast<float>(w.player.width);
+    w.player.y = 150.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::FlagSlide);
+    int guard = 0;
+    while (w.phase != Phase::LevelComplete && guard++ < 2000) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+    InputState start;
+    start.start = true;
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World32);
+    stepN(w, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World32);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_TRUE(w.player.big);
+}
+
+void test_world32_layout_enemies_and_flow(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World32);
+    TEST_ASSERT_TRUE(w.level == LevelId::World32);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("3-2", w.def().label);
+    TEST_ASSERT_EQUAL_INT(3, w.def().world);
+    TEST_ASSERT_EQUAL_INT(1, w.def().roomCount);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Night);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
+    TEST_ASSERT_FALSE(w.inSubRoom());
+    TEST_ASSERT_FALSE(w.underwater());
+    TEST_ASSERT_FALSE(w.def().autoIntro);
+    TEST_ASSERT_EQUAL_UINT16(300, w.timeLeft);
+    TEST_ASSERT_EQUAL_UINT16(300, w.def().timeLimit);
+    TEST_ASSERT_EQUAL_INT(219, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(15, w.mapHeight());
+    TEST_ASSERT_EQUAL_INT(96, w.def().checkpointX);
+    TEST_ASSERT_EQUAL_INT(0, w.def().flagRoom);
+    TEST_ASSERT_EQUAL_INT(209, w.def().flagpoleX);
+    TEST_ASSERT_EQUAL_INT(2, w.def().flagpoleTopY);
+    TEST_ASSERT_EQUAL_INT(12, w.def().flagpoleBaseY);
+    TEST_ASSERT_EQUAL_INT(213, w.def().castleX);
+    TEST_ASSERT_EQUAL_INT(8, w.def().castleY);
+    TEST_ASSERT_EQUAL_UINT8(2, w.def().startTileX);
+    TEST_ASSERT_EQUAL_UINT8(13, w.def().startFeetY);
+
+    // 4 blocks: power ? at (60,6); Starman (77,5); ten-coin (77,9); plain
+    // brick (126,6). 7 open coins.
+    TEST_ASSERT_EQUAL_INT(4, w.blockCount);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(60, 6)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(77, 5)].kind == BlockKind::StarBrick);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(77, 9)].kind == BlockKind::TenCoinBrick);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(126, 6)].kind == BlockKind::Brick);
+    TEST_ASSERT_EQUAL_INT(0, w.def().hiddenBlockCount);
+    TEST_ASSERT_EQUAL_INT(7, w.coinCount);
+    const int coinCells[7][2] = {
+        {55, 9}, {56, 9}, {57, 9}, {168, 6}, {169, 6}, {170, 6}, {171, 6},
+    };
+    for (const auto& cc : coinCells) {
+        bool found = false;
+        for (int i = 0; i < w.coinCount; ++i) {
+            if (w.coins[i].tx == cc[0] && w.coins[i].ty == cc[1]) found = true;
+        }
+        TEST_ASSERT_TRUE(found);
+    }
+
+    // Enemies: 15 Goombas, 19 green Koopas, 1 green Paratroopa, 1 Piranha
+    // Plant = 36 entries (the whole kMaxEnemies budget).
+    TEST_ASSERT_EQUAL_INT(36, w.enemyCount);
+    int goombas = 0, koopas = 0, paratroopas = 0, piranhas = 0;
+    auto has = [&](uint8_t x, uint8_t feetRow, EnemyType type, uint8_t group) {
+        for (int i = 0; i < w.enemyCount; ++i) {
+            const Enemy& e = w.enemies[i];
+            if (e.spawnX == x && e.spawnFeetRow == feetRow &&
+                e.type == type && e.spawnGroup == group) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        TEST_ASSERT_EQUAL_UINT8(0, e.spawnRoom);
+        if (e.type == EnemyType::Goomba) ++goombas;
+        else if (e.type == EnemyType::Koopa) ++koopas;
+        else if (e.type == EnemyType::ParatroopaGreen) ++paratroopas;
+        else if (e.type == EnemyType::PiranhaPlant) ++piranhas;
+        else TEST_FAIL_MESSAGE("3-2 unexpected enemy type");
+    }
+    TEST_ASSERT_EQUAL_INT(15, goombas);
+    TEST_ASSERT_EQUAL_INT(19, koopas);
+    TEST_ASSERT_EQUAL_INT(1, paratroopas);
+    TEST_ASSERT_EQUAL_INT(1, piranhas);
+    TEST_ASSERT_TRUE(has(17, 13, EnemyType::Koopa, 0));
+    TEST_ASSERT_TRUE(has(92, 13, EnemyType::ParatroopaGreen, 0));
+    TEST_ASSERT_TRUE(has(27, 13, EnemyType::Goomba, 3));
+    TEST_ASSERT_TRUE(has(74, 13, EnemyType::Goomba, 2));
+    TEST_ASSERT_TRUE(has(36, 13, EnemyType::Koopa, 3));
+    TEST_ASSERT_TRUE(has(46, 13, EnemyType::Koopa, 2));
+    TEST_ASSERT_TRUE(has(169, 10, EnemyType::PiranhaPlant, 0));
+
+    // Terrain: ground rows 13-14 except the 3 pits; stone pillars; pipe;
+    // staircase (cap 8); flagpole; castles.
+    const int pitCols[] = {80, 81, 123, 124, 128, 129};
+    for (int x : pitCols) {
+        TEST_ASSERT_FALSE(w.isCellSolid(x, 13));
+        TEST_ASSERT_FALSE(w.isCellSolid(x, 14));
+    }
+    TEST_ASSERT_TRUE(w.isCellSolid(0, 13));
+    TEST_ASSERT_TRUE(w.isCellSolid(79, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(82, 13));
+    TEST_ASSERT_TRUE(w.isCellSolid(218, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(49, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(60, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(60, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(75, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(79, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(126, 11));
+    TEST_ASSERT_TRUE(w.isCellSolid(126, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(169, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(170, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(192, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(199, 5));
+    TEST_ASSERT_TRUE(w.isCellSolid(200, 5));
+    TEST_ASSERT_FALSE(w.isCellSolid(200, 4));
+    TEST_ASSERT_TRUE(w.isCellSolid(209, 12));
+    TEST_ASSERT_FALSE(w.isCellSolid(209, 2));
+    for (int x = 0; x <= 4; ++x) TEST_ASSERT_FALSE(w.isCellSolid(x, 9));
+    for (int x = 213; x <= 217; ++x) TEST_ASSERT_FALSE(w.isCellSolid(x, 9));
+
+    // Flagpole clear -> WORLD 3-3 card.
+    w.enemyCount = 0;
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.player.x = 209.0f * 16.0f + 8.0f - static_cast<float>(w.player.width);
+    w.player.y = 150.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::FlagSlide);
+    int guard = 0;
+    while (w.phase != Phase::LevelComplete && guard++ < 2000) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+    InputState start;
+    start.start = true;
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World33);
+    stepN(w, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World33);
+    TEST_ASSERT_TRUE(w.player.big);
+}
+
+void test_world33_layout_enemies_and_platforms(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World33);
+    TEST_ASSERT_TRUE(w.level == LevelId::World33);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("3-3", w.def().label);
+    TEST_ASSERT_EQUAL_INT(3, w.def().world);
+    TEST_ASSERT_EQUAL_INT(1, w.def().roomCount);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Night);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
+    TEST_ASSERT_FALSE(w.inSubRoom());
+    TEST_ASSERT_FALSE(w.def().autoIntro);
+    TEST_ASSERT_EQUAL_UINT16(300, w.timeLeft);
+    TEST_ASSERT_EQUAL_UINT16(300, w.def().timeLimit);
+    TEST_ASSERT_EQUAL_INT(163, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(15, w.mapHeight());
+    TEST_ASSERT_EQUAL_INT(65, w.def().checkpointX);
+    TEST_ASSERT_EQUAL_INT(151, w.def().flagpoleX);
+    TEST_ASSERT_EQUAL_INT(156, w.def().castleX);
+    TEST_ASSERT_EQUAL_UINT8(2, w.def().startTileX);
+    TEST_ASSERT_EQUAL_UINT8(13, w.def().startFeetY);
+
+    // One power-up ? at (49,3); 22 open coins; 7 enemies.
+    TEST_ASSERT_EQUAL_INT(1, w.blockCount);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(49, 3)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_EQUAL_INT(0, w.def().hiddenBlockCount);
+    TEST_ASSERT_EQUAL_INT(22, w.coinCount);
+    const int coinCells[4][2] = {{31, 12}, {56, 2}, {81, 5}, {109, 6}};
+    for (const auto& cc : coinCells) {
+        bool found = false;
+        for (int i = 0; i < w.coinCount; ++i) {
+            if (w.coins[i].tx == cc[0] && w.coins[i].ty == cc[1]) found = true;
+        }
+        TEST_ASSERT_TRUE(found);
+    }
+    TEST_ASSERT_EQUAL_INT(7, w.enemyCount);
+    int goombas = 0, redKoopas = 0, redParas = 0;
+    auto has = [&](uint8_t x, uint8_t feetRow, EnemyType type) {
+        for (int i = 0; i < w.enemyCount; ++i) {
+            const Enemy& e = w.enemies[i];
+            if (e.spawnX == x && e.spawnFeetRow == feetRow && e.type == type) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (int i = 0; i < w.enemyCount; ++i) {
+        const Enemy& e = w.enemies[i];
+        if (e.type == EnemyType::Goomba) ++goombas;
+        else if (e.type == EnemyType::RedKoopa) ++redKoopas;
+        else if (e.type == EnemyType::ParatroopaRed) ++redParas;
+        else TEST_FAIL_MESSAGE("3-3 unexpected enemy type");
+    }
+    TEST_ASSERT_EQUAL_INT(1, goombas);
+    TEST_ASSERT_EQUAL_INT(5, redKoopas);
+    TEST_ASSERT_EQUAL_INT(1, redParas);
+    TEST_ASSERT_TRUE(has(26, 7, EnemyType::Goomba));
+    TEST_ASSERT_TRUE(has(52, 7, EnemyType::RedKoopa));
+    TEST_ASSERT_TRUE(has(54, 11, EnemyType::RedKoopa));
+    TEST_ASSERT_TRUE(has(73, 13, EnemyType::RedKoopa));
+    TEST_ASSERT_TRUE(has(114, 6, EnemyType::ParatroopaRed));
+    TEST_ASSERT_TRUE(has(124, 10, EnemyType::RedKoopa));
+    TEST_ASSERT_TRUE(has(126, 10, EnemyType::RedKoopa));
+
+    // Terrain: start ground cols 0..15, end ground cols 144..162, open sky
+    // between; tree ledges with tall shafts; flagpole; castles.
+    for (int x = 0; x <= 15; ++x) {
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 13));
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 14));
+    }
+    for (int x = 144; x <= 162; ++x) {
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 13));
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 14));
+    }
+    TEST_ASSERT_FALSE(w.isCellSolid(16, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(143, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(143, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(22, 7));     // ledge (22,7,6)
+    TEST_ASSERT_TRUE(w.isCellSolid(27, 7));
+    TEST_ASSERT_FALSE(w.isCellSolid(27, 8));
+    TEST_ASSERT_TRUE(w.isCellSolid(65, 13));    // long ledge (65,13,16)
+    TEST_ASSERT_TRUE(w.isCellSolid(80, 13));
+    TEST_ASSERT_TRUE(w.isCellSolid(119, 10));   // ledge (119,10,12)
+    TEST_ASSERT_TRUE(w.isCellSolid(130, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(66, 14));   // shaft non-solid
+    TEST_ASSERT_FALSE(w.isCellSolid(19, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(151, 12));
+    TEST_ASSERT_FALSE(w.isCellSolid(151, 2));
+    for (int x = 0; x <= 4; ++x) TEST_ASSERT_FALSE(w.isCellSolid(x, 9));
+    for (int x = 156; x <= 160; ++x) TEST_ASSERT_FALSE(w.isCellSolid(x, 9));
+    TEST_ASSERT_FALSE(w.isCellSolid(84, 2));    // pulley bar/wheel non-solid
+
+    // 11 platforms: 6 horizontal lifts (3 tiles wide, 3-tile left window),
+    // 1 flimsy lift at (60,6), 2 balance pairs with links.
+    TEST_ASSERT_EQUAL_INT(11, w.platformCount);
+    const int hx[6] = {30, 33, 94, 96, 103, 132};
+    const int hrow[6] = {4, 8, 9, 5, 11, 6};
+    for (int i = 0; i < 6; ++i) {
+        const Platform& p = w.platforms[i];
+        TEST_ASSERT_TRUE(p.kind == PlatformKind::Horizontal);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, hx[i] * 16.0f, p.x);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, hrow[i] * 16.0f, p.y);
+        TEST_ASSERT_EQUAL_INT(48, p.w);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, (hx[i] - 3) * 16.0f, p.minX);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, hx[i] * 16.0f, p.maxX);
+        TEST_ASSERT_TRUE(p.dir < 0);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, p.speed);
+    }
+    const Platform& f = w.platforms[6];
+    TEST_ASSERT_TRUE(f.kind == PlatformKind::Flimsy);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 60.0f * 16.0f, f.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f, f.y);
+    TEST_ASSERT_EQUAL_INT(48, f.w);
+
+    const Platform& a1 = w.platforms[7];
+    const Platform& b1 = w.platforms[8];
+    const Platform& a2 = w.platforms[9];
+    const Platform& b2 = w.platforms[10];
+    TEST_ASSERT_TRUE(a1.kind == PlatformKind::Balance);
+    TEST_ASSERT_TRUE(b1.kind == PlatformKind::Balance);
+    TEST_ASSERT_TRUE(a2.kind == PlatformKind::Balance);
+    TEST_ASSERT_TRUE(b2.kind == PlatformKind::Balance);
+    TEST_ASSERT_EQUAL_INT(8, a1.link);
+    TEST_ASSERT_EQUAL_INT(7, b1.link);
+    TEST_ASSERT_EQUAL_INT(10, a2.link);
+    TEST_ASSERT_EQUAL_INT(9, b2.link);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 81.0f * 16.0f, a1.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f, a1.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 88.0f * 16.0f, b1.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f, b1.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 136.0f * 16.0f, a2.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 5.0f * 16.0f, a2.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 140.0f * 16.0f, b2.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f, b2.y);
+    TEST_ASSERT_EQUAL_INT(48, a1.w);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 5.0f * 16.0f, a1.minY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 9.0f * 16.0f, a1.maxY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 5.0f * 16.0f, a2.minY);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f, a2.maxY);
+
+    // Horizontal lift moves left and wraps at the window edge without
+    // carrying; the flimsy lift falls once stood on; balance pair 1 lowers
+    // the occupied side and raises the partner.
+    {
+        World m;
+        m.debugStartInLevel(LevelId::World33);
+        m.enemyCount = 0;
+        m.debugStep(InputState{});
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 30.0f * 16.0f - 0.5f, m.platforms[0].x);
+        m.platforms[0].x = 27.0f * 16.0f + 0.2f;
+        m.debugStep(InputState{});
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 30.0f * 16.0f, m.platforms[0].x);
+        TEST_ASSERT_TRUE(m.platforms[0].wrapped);
+
+        m.teleportPlayerFeet(60.0f * 16.0f + 24.0f, 6.0f * 16.0f);
+        m.player.onGround = true;
+        m.debugStep(InputState{});
+        TEST_ASSERT_TRUE(m.platforms[6].triggered);
+        const float fy1 = m.platforms[6].y;
+        TEST_ASSERT_TRUE(fy1 > 6.0f * 16.0f);
+        stepN(m, 6);
+        TEST_ASSERT_TRUE(m.platforms[6].y > fy1 + 1.0f);
+
+        m.teleportPlayerFeet(81.0f * 16.0f + 24.0f, 6.0f * 16.0f);
+        m.player.onGround = true;
+        stepN(m, 2);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f + 1.0f, m.platforms[7].y);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 8.0f * 16.0f - 1.0f, m.platforms[8].y);
+        TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f + 1.0f,
+                                 m.player.y + static_cast<float>(m.player.height));
+    }
+
+    // Flagpole clear -> WORLD 3-4 card.
+    w.enemyCount = 0;
+    w.player.big = true;
+    w.player.height = kPlayerBigHeight;
+    w.player.x = 151.0f * 16.0f + 8.0f - static_cast<float>(w.player.width);
+    w.player.y = 150.0f;
+    w.player.onGround = false;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::FlagSlide);
+    int guard = 0;
+    while (w.phase != Phase::LevelComplete && guard++ < 2000) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
+    InputState start;
+    start.start = true;
+    w.debugStep(start);
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World34);
+    stepN(w, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World34);
+    TEST_ASSERT_TRUE(w.player.big);
+}
+
+void test_world34_layout_hazards_and_boss_flow(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World34);
+    TEST_ASSERT_TRUE(w.level == LevelId::World34);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("3-4", w.def().label);
+    TEST_ASSERT_EQUAL_INT(3, w.def().world);
+    TEST_ASSERT_EQUAL_INT(1, w.def().roomCount);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Castle);
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Castle);
+    TEST_ASSERT_FALSE(w.inSubRoom());
+    TEST_ASSERT_FALSE(w.def().autoIntro);
+    TEST_ASSERT_EQUAL_UINT16(300, w.timeLeft);
+    TEST_ASSERT_EQUAL_UINT16(300, w.def().timeLimit);
+    TEST_ASSERT_EQUAL_INT(160, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(15, w.mapHeight());
+    TEST_ASSERT_EQUAL_INT(103, w.def().flameSpawnX);
+    TEST_ASSERT_EQUAL_INT(-1, w.def().checkpointX);
+    TEST_ASSERT_EQUAL_INT(-1, w.def().flagRoom);
+    TEST_ASSERT_EQUAL_INT(-1, w.def().coinHeavenRoom);
+    TEST_ASSERT_EQUAL_UINT8(2, w.def().startTileX);
+    TEST_ASSERT_EQUAL_UINT8(7, w.def().startFeetY);
+
+    // 3 ? blocks at (42..44,9), middle power-up; 3 open coins at (81..83,6).
+    TEST_ASSERT_EQUAL_INT(3, w.blockCount);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(42, 9)].kind == BlockKind::QuestionCoin);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(43, 9)].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_TRUE(w.blocks[w.findBlock(44, 9)].kind == BlockKind::QuestionCoin);
+    TEST_ASSERT_EQUAL_INT(0, w.def().hiddenBlockCount);
+    TEST_ASSERT_EQUAL_INT(3, w.coinCount);
+    const int coinCells[3][2] = {{81, 6}, {82, 6}, {83, 6}};
+    for (const auto& cc : coinCells) {
+        bool found = false;
+        for (int i = 0; i < w.coinCount; ++i) {
+            if (w.coins[i].tx == cc[0] && w.coins[i].ty == cc[1]) found = true;
+        }
+        TEST_ASSERT_TRUE(found);
+    }
+    TEST_ASSERT_EQUAL_INT(0, w.enemyCount);
+    TEST_ASSERT_EQUAL_INT(0, w.trampolineCount);
+
+    // 9 EmptyBlocks as permanent hard terrain.
+    const int empty[9][2] = {
+        {19, 11}, {24, 11}, {29, 11}, {54, 5}, {54, 11},
+        {64, 5}, {64, 11}, {80, 5}, {80, 11},
+    };
+    for (const auto& e : empty) {
+        TEST_ASSERT_EQUAL_INT(-1, w.findBlock(e[0], e[1]));
+        TEST_ASSERT_TRUE(w.isCellSolid(e[0], e[1]));
+    }
+
+    // Terrain: ceiling, start stairs, 4 opening pits, platforms, pools,
+    // bridge walls, bridge, axe pillar, hanging ledge, col_bricks, retainer.
+    TEST_ASSERT_TRUE(w.isCellSolid(0, 2));
+    TEST_ASSERT_TRUE(w.isCellSolid(159, 2));
+    TEST_ASSERT_TRUE(w.isCellSolid(2, 7));
+    TEST_ASSERT_TRUE(w.isCellSolid(3, 8));
+    TEST_ASSERT_TRUE(w.isCellSolid(4, 9));
+    TEST_ASSERT_TRUE(w.isCellSolid(9, 10));
+    for (int y = 13; y <= 14; ++y) {
+        TEST_ASSERT_FALSE(w.isCellSolid(16, y));
+        TEST_ASSERT_FALSE(w.isCellSolid(21, y));
+        TEST_ASSERT_FALSE(w.isCellSolid(26, y));
+        TEST_ASSERT_FALSE(w.isCellSolid(31, y));
+    }
+    TEST_ASSERT_TRUE(w.isCellSolid(18, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(20, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(23, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(28, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(46, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(47, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(53, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(55, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(63, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(79, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(82, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(88, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(89, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(90, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(95, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(99, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(101, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(115, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(127, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(117, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(120, 10));
+    TEST_ASSERT_TRUE(w.isCellSolid(128, 10));    // bridge span
+    TEST_ASSERT_TRUE(w.isCellSolid(140, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(135, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(140, 14));
+    TEST_ASSERT_TRUE(w.isCellSolid(141, 9));
+    TEST_ASSERT_FALSE(w.isCellSolid(141, 8));
+    TEST_ASSERT_TRUE(w.isCellSolid(142, 3));
+    TEST_ASSERT_TRUE(w.isCellSolid(143, 5));
+    TEST_ASSERT_TRUE(w.isCellSolid(132, 3));
+    TEST_ASSERT_TRUE(w.isCellSolid(133, 5));
+    TEST_ASSERT_FALSE(w.isCellSolid(153, 11));
+    TEST_ASSERT_FALSE(w.isCellSolid(153, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(153, 13));
+    for (int x = 144; x < 160; ++x) TEST_ASSERT_TRUE(w.isCellSolid(x, 13));
+
+    // 6 lava pools; top row kills like a pit.
+    TEST_ASSERT_EQUAL_INT(6, w.lavaCount);
+    const int pools[6][3] = {
+        {46, 2, 13}, {88, 2, 13}, {96, 3, 13},
+        {102, 3, 13}, {108, 3, 13}, {128, 13, 13},
+    };
+    for (int i = 0; i < 6; ++i) {
+        TEST_ASSERT_EQUAL_INT(pools[i][0], w.lava[i].tx);
+        TEST_ASSERT_EQUAL_INT(pools[i][2], w.lava[i].ty);
+        TEST_ASSERT_EQUAL_INT(pools[i][1], w.lava[i].w);
+        TEST_ASSERT_EQUAL_INT(2, w.lava[i].h);
+    }
+    {
+        World lv;
+        lv.debugStartInLevel(LevelId::World34);
+        lv.fireBarCount = 0;
+        lv.podobooCount = 0;
+        lv.teleportPlayerFeet(46.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        lv.player.onGround = false;
+        lv.debugStep(InputState{});
+        TEST_ASSERT_TRUE(lv.phase == Phase::Dying);
+    }
+
+    // 6 Podoboos: cols 16, 26 (over the opening pits), 88, 97, 103, 109.
+    TEST_ASSERT_EQUAL_INT(6, w.podobooCount);
+    const int pods[6] = {16, 26, 88, 97, 103, 109};
+    for (int i = 0; i < 6; ++i) {
+        TEST_ASSERT_EQUAL_INT(pods[i], w.podoboos[i].tx);
+        TEST_ASSERT_EQUAL_INT(13, w.podoboos[i].ty);
+    }
+
+    // 9 short slow fire bars: 6 ccw ($1d) and 3 cw ($1b).
+    TEST_ASSERT_EQUAL_INT(9, w.fireBarCount);
+    const int bars[9][3] = {
+        {19, 11, -1}, {24, 11, -1}, {29, 11, -1},
+        {54, 5, -1}, {54, 11, 1},
+        {64, 5, -1}, {64, 11, 1},
+        {80, 5, 1}, {80, 11, -1},
+    };
+    for (int i = 0; i < 9; ++i) {
+        TEST_ASSERT_EQUAL_INT(6, World::fireBarBallCount(w.fireBars[i].length));
+        TEST_ASSERT_EQUAL_UINT8(World::kFireBarSpeedSlow, w.fireBars[i].speed);
+        TEST_ASSERT_EQUAL_INT(bars[i][0], w.fireBars[i].tx);
+        TEST_ASSERT_EQUAL_INT(bars[i][1], w.fireBars[i].ty);
+        TEST_ASSERT_EQUAL_INT(bars[i][2], w.fireBars[i].dir);
+    }
+
+    // Horizontal lift at (138,6), window [135..138], 32 px wide.
+    TEST_ASSERT_EQUAL_INT(1, w.platformCount);
+    const Platform& p = w.platforms[0];
+    TEST_ASSERT_TRUE(p.kind == PlatformKind::Horizontal);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 138.0f * 16.0f, p.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 6.0f * 16.0f, p.y);
+    TEST_ASSERT_EQUAL_INT(32, p.w);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 135.0f * 16.0f, p.minX);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 138.0f * 16.0f, p.maxX);
+    TEST_ASSERT_TRUE(p.dir < 0);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.5f, p.speed);
+
+    // Boss room: fake Bowser (world 3 -> Buzzy Beetle), bridge, axe, flames.
+    TEST_ASSERT_TRUE(w.boss.active);
+    TEST_ASSERT_FALSE(w.boss.real);
+    TEST_ASSERT_EQUAL_UINT8(3, w.boss.fakeKind);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 135.0f * 16.0f, w.boss.originX);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f * 16.0f - 32.0f, w.boss.y);
+    TEST_ASSERT_TRUE(w.axe.present);
+    TEST_ASSERT_EQUAL_INT(141, w.axe.tx);
+    TEST_ASSERT_EQUAL_INT(8, w.axe.ty);
+    TEST_ASSERT_TRUE(w.bridge.present);
+    TEST_ASSERT_EQUAL_UINT8(128, w.bridge.x);
+    TEST_ASSERT_EQUAL_UINT8(10, w.bridge.y);
+    TEST_ASSERT_EQUAL_UINT8(13, w.bridge.width);
+    TEST_ASSERT_FALSE(w.bossAwake());
+
+    // Axe flow: bridge collapse, Bowser fall, retainer message, then back
+    // to the title (3-4 is the last implemented level).
+    World a;
+    a.debugStartInLevel(LevelId::World34);
+    a.fireBarCount = 0;
+    a.podobooCount = 0;
+    a.player.starTicks = 30000;
+    a.triggerAxeForTest();
+    TEST_ASSERT_TRUE(a.axe.collected);
+    TEST_ASSERT_TRUE(a.phase == Phase::CastleVictory);
+    stepN(a, World::kBridgeCollapseTicks);
+    TEST_ASSERT_EQUAL_UINT8(1, a.bridge.removed);
+    TEST_ASSERT_FALSE(a.isBridgeSolid(140, 10));
+    TEST_ASSERT_TRUE(a.isBridgeSolid(139, 10));
+    int guard = 0;
+    while (a.phase == Phase::CastleVictory && guard++ < 600) {
+        a.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(a.phase == Phase::CastleMessage);
+    TEST_ASSERT_FALSE(a.castleEnding());
+    TEST_ASSERT_EQUAL_UINT8(13, a.bridge.removed);
+    TEST_ASSERT_FALSE(a.boss.active);
+    stepN(a, World::kCastleMessageTicks * 3);
     TEST_ASSERT_TRUE(a.phase == Phase::Title);
     TEST_ASSERT_EQUAL_UINT8(3, a.lives);
     TEST_ASSERT_EQUAL_UINT32(0, a.score);
@@ -6995,5 +7927,11 @@ int main(int, char**) {
     RUN_TEST(test_world24_layout_blocks_and_hazards);
     RUN_TEST(test_world24_lifts_move_wrap_and_carry);
     RUN_TEST(test_world24_flame_stream_boss_axe_and_title_flow);
+    RUN_TEST(test_world31_layout_blocks_and_rooms);
+    RUN_TEST(test_world31_warps_beanstalk_and_checkpoint);
+    RUN_TEST(test_world31_flagpole_advances_to_world32);
+    RUN_TEST(test_world32_layout_enemies_and_flow);
+    RUN_TEST(test_world33_layout_enemies_and_platforms);
+    RUN_TEST(test_world34_layout_hazards_and_boss_flow);
     return UNITY_END();
 }
