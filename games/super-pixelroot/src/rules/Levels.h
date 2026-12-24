@@ -19,7 +19,7 @@ namespace superpixelroot::rules {
 
 enum class LevelId : uint8_t {
     World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4,
-    World22 = 5, World23 = 6, Count = 7
+    World22 = 5, World23 = 6, World24 = 7, Count = 8
 };
 
 enum class RoomTheme : uint8_t {

@@ -716,8 +716,10 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World22, true);
     } else if (level == LevelId::World22) {
         startLevelWithCard(LevelId::World23, true);
+    } else if (level == LevelId::World23) {
+        startLevelWithCard(LevelId::World24, true);
     } else {
-        // Last level implemented so far (World 2-3): back to the title,
+        // Last level implemented so far (World 2-4): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;

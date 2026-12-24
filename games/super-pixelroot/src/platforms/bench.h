@@ -10,10 +10,10 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | w23 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | w23 | w24 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
 //                 (default: runjump)
 //   frames        frame count override
-//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22) | 2-3 (or 23); default 1-1
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22) | 2-3 (or 23) | 2-4 (or 24); default 1-1
 //   --room <n>    with --level, start in a room of that level (default 0)
 //   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
@@ -53,6 +53,11 @@
 //             stage the first bridges, high bridge with the power-up ? block,
 //             the airborne red Cheep-cheep frenzy over bridge/coins, the end
 //             tree ledge and stop steps, then the staircase + flagpole
+//   w24       start in World 2-4: start room, first lava pool with Podoboos
+//             and the power-up ? block, corridor fire bars, pit with the two
+//             rope lifts and fire bar 92, coin chamber + shallow lava pits,
+//             bridge wall, then the boss bridge (Bowser + axe): grab the axe
+//             and play the bridge collapse, retainer message and title return
 //   underground  start directly in the 1-2 underground room (densest room)
 //   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
 //             gap), crouch-slides under it and stands up after; must pass x=896
@@ -225,6 +230,40 @@ void applyMidRun(const std::string& scenario, int frame,
         } else if (frame == 850) {
             // Run from the staircase to the flagpole at col 22.
             scene.debugTeleportPlayer(17.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
+    if (scenario == "w24") {
+        if (frame == 110) {
+            // Left stepping stone in the first lava pool (Podoboo col 16).
+            scene.debugTeleportPlayer(19.0f * 16.0f + 2.0f, 9.0f * 16.0f);
+        } else if (frame == 200) {
+            // Right stepping stone: ? block at (23,3) and Podoboo col 30.
+            scene.debugTeleportPlayer(28.0f * 16.0f + 2.0f, 9.0f * 16.0f);
+        } else if (frame == 280) {
+            // Floor before the corridor fire bar at (49,9).
+            scene.debugTeleportPlayer(44.0f * 16.0f + 2.0f, 9.0f * 16.0f);
+        } else if (frame == 360) {
+            // Under the hanging fire bar at (55,5).
+            scene.debugTeleportPlayer(58.0f * 16.0f + 2.0f, 9.0f * 16.0f);
+        } else if (frame == 440) {
+            // Wall before the rope pit: fire bar (82,6) and both lifts.
+            scene.debugTeleportPlayer(80.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 520) {
+            // Edge of the rope pit: lifts on the ropes, fire bar (92,10).
+            scene.debugTeleportPlayer(83.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 600) {
+            // Coin chamber: two rows of three coins above the row-13 floor.
+            scene.debugTeleportPlayer(99.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 680) {
+            // Bridge wall before the shallow lava pits and the bridge.
+            scene.debugTeleportPlayer(124.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 740) {
+            // On the bridge: Bowser, the bridge and the axe pillar.
+            scene.debugTeleportPlayer(132.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 746) {
+            // Touch the axe: bridge collapse, Bowser fall, retainer message,
+            // then back to the title (2-4 is the last implemented level).
+            scene.debugGrabAxe();
         }
     }
     if (scenario == "w23") {
@@ -418,6 +457,17 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "fireworks") {
         return;
     }
+    if (scenario == "w24") {
+        if (frame < 110) {
+            // Start room: run off the step and hop toward the first pool.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame % 48) < 12;
+        }
+        // After frame 110 the mid-run hook stages the hero at each landmark;
+        // hazard contact snapping / the axe grab are staged deterministically.
+        return;
+    }
     if (scenario == "w23") {
         if (frame < 120) {
             // Start ground, castle and first tree ledge: run and hop.
@@ -547,6 +597,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "w21") return 960;
     if (scenario == "w22") return 1150;
     if (scenario == "w23") return 1000;
+    if (scenario == "w24") return 1050;
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
@@ -751,6 +802,7 @@ int main(int argc, char* argv[]) {
 
     if (scenario == "viewer") {
         superPixelrootScene.setViewerMode(true);
+        const bool world24 = (levelArg == "2-4" || levelArg == "24");
         const bool world23 = (levelArg == "2-3" || levelArg == "23");
         const bool world22 = (levelArg == "2-2" || levelArg == "22");
         const bool world21 = (levelArg == "2-1" || levelArg == "21");
@@ -761,7 +813,8 @@ int main(int argc, char* argv[]) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
                               levelArg == "2");
         superPixelrootScene.setStartLevel(
-            world23 ? superpixelroot::rules::LevelId::World23
+            world24 ? superpixelroot::rules::LevelId::World24
+            : world23 ? superpixelroot::rules::LevelId::World23
             : world22 ? superpixelroot::rules::LevelId::World22
             : world21 ? superpixelroot::rules::LevelId::World21
             : world14 ? superpixelroot::rules::LevelId::World14
@@ -792,6 +845,8 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World22);
     } else if (scenario == "w23") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World23);
+    } else if (scenario == "w24") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World24);
     } else if (scenario == "underground") {
         superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
     } else if (scenario == "slide" || scenario == "crawl") {

@@ -39,6 +39,7 @@
 #include "generated/tilemaps/superpixelroot_level_2_1.h"
 #include "generated/tilemaps/superpixelroot_level_2_2.h"
 #include "generated/tilemaps/superpixelroot_level_2_3.h"
+#include "generated/tilemaps/superpixelroot_level_2_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -162,6 +163,17 @@ const LevelVisuals kLevelVisuals[] = {
         &level_2_3::behavior_layers[0],
         &level_2_3::init,
         237 * 15,
+    },
+    {
+        // World 2-4: one 160x15 castle room (bricks, ? block, coins, rope
+        // tiles; lava, lifts, fire bars, Podoboos, Bowser bridge and axe are
+        // drawn dynamically by the scene).
+        &level_2_4::background,
+        nullptr,
+        &level_2_4::SUPERPIXELROOT_LEVEL_2_4_ROOM_LAYER,
+        &level_2_4::behavior_layers[0],
+        &level_2_4::init,
+        160 * 15,
     },
 };
 
@@ -954,7 +966,7 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 2-1 -> 1-1),
+    // it). Start: next level (1-1 -> 1-2 -> ... -> 2-3 -> 2-4 -> 1-1),
     // always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
@@ -976,6 +988,7 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World14) ? rules::LevelId::World21
             : (world.level == rules::LevelId::World21) ? rules::LevelId::World22
             : (world.level == rules::LevelId::World22) ? rules::LevelId::World23
+            : (world.level == rules::LevelId::World23) ? rules::LevelId::World24
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }
