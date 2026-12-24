@@ -1,0 +1,37 @@
+{
+ "question": 11,
+ "brick": 12,
+ "hard": 13,
+ "coin": 47,
+ "wave": 78,
+ "castle_wall": 26,
+ "ground_top": 59,
+ "floor_top": 62,
+ "cloud_block": 72,
+ "pipeseeds": [
+  [
+   32,
+   10
+  ],
+  [
+   38,
+   9
+  ],
+  [
+   57,
+   10
+  ],
+  [
+   67,
+   11
+  ],
+  [
+   103,
+   9
+  ],
+  [
+   109,
+   26
+  ]
+ ]
+}
