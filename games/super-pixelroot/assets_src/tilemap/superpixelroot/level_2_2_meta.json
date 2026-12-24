@@ -1,0 +1,14 @@
+{
+ "coin": 49,
+ "wave": 79,
+ "water_block": 80,
+ "coral": 81,
+ "water_pipe_top": 82,
+ "water_pipe_bottom": 83,
+ "water_pipe_seed": [
+  [
+   189,
+   7
+  ]
+ ]
+}
