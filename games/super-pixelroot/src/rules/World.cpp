@@ -174,6 +174,9 @@ void World::buildBlocks(uint8_t roomIndex) {
             case level_data::kBlockVine:
                 b.kind = BlockKind::VineBrick;
                 break;
+            case level_data::kBlockHiddenCoin:
+                b.kind = BlockKind::HiddenCoin;
+                break;
             default:
                 b.kind = BlockKind::QuestionCoin;
                 break;
@@ -331,6 +334,7 @@ void World::armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
     bossTick_ = 0;
     collapseTimer_ = 0;
     collapseNeeded_ = false;
+    bossAwake_ = true;  // debug/tool boss setups are immediately active
     bridge.present = true;
     bridge.x = static_cast<uint8_t>(bridgeTx);
     bridge.y = static_cast<uint8_t>(bridgeTy);
@@ -366,6 +370,9 @@ void World::buildBossRoom(uint8_t roomIndex) {
     if (d.bossRoom < 0 || roomIndex != d.bossRoom) return;
     armBossRoom(d.world, d.bossX, d.bossY, d.axeX, d.axeY,
                 d.bridgeX, d.bridgeY, d.bridgeWidth);
+    // An authored boss room gates Bowser like SMB1's enemy loader: he sleeps
+    // until the screen right + 48 px reaches his column.
+    bossAwake_ = false;
 }
 
 void World::debugStartBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
@@ -555,6 +562,10 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     fireworksLeft_ = 0;
     fireworkTimer_ = 0;
     fireworkLaunchCount_ = 0;
+    bossAwake_ = true;
+    flameStreamArmed_ = false;
+    flameStreamTimer_ = 0;
+    flameStreamSpawnCount_ = 0;
     initCoins();
     initPlatforms();
     loadRoomObjects(room);
@@ -690,9 +701,11 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World12, true);
     } else if (level == LevelId::World12) {
         startLevelWithCard(LevelId::World13, true);
+    } else if (level == LevelId::World13) {
+        startLevelWithCard(LevelId::World14, true);
     } else {
-        // Last level implemented so far: back to the title, keeping the
-        // session Hard Mode unlock / world selection.
+        // Last level implemented so far (World 1-4): back to the title,
+        // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
         coinsCollected = 0;
@@ -1138,6 +1151,23 @@ void World::bumpBlockAt(int tx, int ty) {
                 b.bumpTimer = 8;
                 spawnItem(ItemType::OneUp, tx, ty);
                 emitSfx(Sfx::PowerupAppear);
+                bumpEnemiesOnBlock(tx, ty);
+            } else {
+                b.bumpTimer = 4;
+                emitSfx(Sfx::Bump);
+            }
+            break;
+
+        case BlockKind::HiddenCoin:
+            // SMB1 hidden coin block: invisible until bumped from below, then
+            // one coin and a used block.
+            if (b.state == BlockState::Active) {
+                b.state = BlockState::Used;
+                b.bumpTimer = 8;
+                addCoin();
+                addScorePopup(200, static_cast<float>(tx) * 16.0f + 8.0f,
+                              static_cast<float>(ty) * 16.0f);
+                emitSfx(Sfx::Coin);
                 bumpEnemiesOnBlock(tx, ty);
             } else {
                 b.bumpTimer = 4;
@@ -3151,6 +3181,37 @@ void World::stepPodoboos() {
     }
 }
 
+void World::stepFlameStream() {
+    const LevelDef& d = def();
+    if (d.flameSpawnX < 0 || bossAwake_) return;
+    if (!flameStreamArmed_) {
+        // SMB1 enemy loader: the $15 frenzy object activates once the screen
+        // right edge + 48 px reaches its column.
+        const float trigger = cameraX + static_cast<float>(kScreenW) + 48.0f;
+        if (static_cast<float>(d.flameSpawnX) * 16.0f > trigger) return;
+        flameStreamArmed_ = true;
+        flameStreamTimer_ = 0;
+    }
+    if (flameStreamTimer_ > 0) {
+        --flameStreamTimer_;
+        return;
+    }
+    // SMB1 InitBowserFlame: FrenzyEnemyTimer from FlameTimerData + $20
+    // (-$10 in Hard Mode), Y from FlameYPosData (deterministic 2-bit cycle
+    // stand-in for PseudoRandomBitReg) and X 32 px beyond the right edge.
+    const uint8_t idx = static_cast<uint8_t>(flameStreamSpawnCount_ & 7u);
+    uint16_t timer = static_cast<uint16_t>(kFlameTimerData[idx]) +
+                     kFlameTimerBase;
+    if (hardMode_) {
+        timer = timer > kFlameTimerHardCut ? timer - kFlameTimerHardCut : 0;
+    }
+    flameStreamTimer_ = timer;
+    const int y = kFlameStreamY[flameStreamSpawnCount_ & 3u];
+    spawnFlame(cameraX + static_cast<float>(kScreenW) + kFlameEdgeOffset,
+               static_cast<float>(y), y);
+    ++flameStreamSpawnCount_;
+}
+
 void World::stepFlames() {
     for (auto& f : flames) {
         if (!f.active) continue;
@@ -3262,6 +3323,14 @@ void World::stepHammers() {
 
 void World::stepBoss() {
     if (!boss.active) return;
+    if (!bossAwake_) {
+        // SMB1 enemy loader gate for an authored boss room: Bowser is not
+        // active until the screen right edge + 48 px reaches his column.
+        const float trigger = cameraX + static_cast<float>(kScreenW) + 48.0f;
+        if (static_cast<float>(boss.originX) > trigger) return;
+        bossAwake_ = true;
+        flameStreamArmed_ = false;  // SpawnFromMouth clears the frenzy buffer
+    }
     if (boss.defeated) {
         // SMB1 defeated Bowser: slow fall (MoveEnemySlowVert) off the screen.
         boss.vy += kBossGravity;
@@ -3663,6 +3732,7 @@ void World::endTick() {
     if (phase != Phase::Playing) return;
     stepPodoboos();
     if (phase != Phase::Playing) return;
+    stepFlameStream();
     stepFlames();
     if (phase != Phase::Playing) return;
     stepBoss();

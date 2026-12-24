@@ -17,7 +17,9 @@ namespace superpixelroot::rules {
  * `LevelDef` entry here.
  */
 
-enum class LevelId : uint8_t { World11 = 0, World12 = 1, World13 = 2, Count = 3 };
+enum class LevelId : uint8_t {
+    World11 = 0, World12 = 1, World13 = 2, World14 = 3, Count = 4
+};
 
 enum class RoomTheme : uint8_t {
     Overworld = 0, Underground = 1, Athletic = 2, Castle = 3, Underwater = 4
@@ -119,8 +121,12 @@ struct LevelDef {
     int bossX, bossY;                          ///< spawn column, feet tile row
     int axeX, axeY;                            ///< axe tile
     int bridgeX, bridgeY, bridgeWidth;         ///< bridge span in tiles
-    /// SMB1 level time limit in seconds (400 for 1-1/1-2, 300 for 1-3).
+    /// SMB1 level time limit in seconds (400 for 1-1/1-2, 300 for 1-3/1-4).
     uint16_t timeLimit;
+    /// SMB1 standalone Bowser's Flame (enemy object $15) spawn column in the
+    /// boss room, -1 = none: once the screen right + 48 px reaches it, flames
+    /// stream in from 32 px past the right edge until Bowser is on screen.
+    int flameSpawnX;
 };
 
 const LevelDef& levelDef(LevelId id);

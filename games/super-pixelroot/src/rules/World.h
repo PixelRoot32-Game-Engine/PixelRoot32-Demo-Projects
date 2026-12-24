@@ -91,7 +91,7 @@ struct PlayerState {
 
 enum class BlockKind : uint8_t {
     QuestionCoin, QuestionPower, Brick, TenCoinBrick, HiddenOneUp, StarBrick,
-    PowerBrick, OneUpBrick, VineBrick
+    PowerBrick, OneUpBrick, VineBrick, HiddenCoin
 };
 enum class BlockState : uint8_t { Active, Used, Broken };
 
@@ -491,6 +491,17 @@ public:
     static constexpr float kBossKillY = 0xE0;           ///< SMB1 KillAllEnemies at Y >= 224
     static constexpr uint8_t kBossBreathTicks = 0x40;   ///< SMB1 short flame timer
     static constexpr uint8_t kBridgeCollapseTicks = 4;  ///< one tile per 4 ticks
+    /// SMB1 standalone Bowser's Flame frenzy (enemy object $15, World 1-4 col
+    /// 104): flames spawn 32 px past the right screen edge at one of the
+    /// FlameYPosData heights, paced by FlameTimerData + $20 ticks (Hard Mode
+    /// -$10), and stop once Bowser is on screen (InitBowserFlame SpawnFromMouth
+    /// clears the frenzy and Bowser breathes through the existing boss path).
+    static constexpr float kFlameEdgeOffset = 0x20;
+    static constexpr int kFlameStreamY[4] = {0x90, 0x80, 0x70, 0x90};
+    static constexpr uint8_t kFlameTimerData[8] = {0xbf, 0x40, 0xbf, 0xbf,
+                                                   0xbf, 0x40, 0x40, 0xbf};
+    static constexpr uint16_t kFlameTimerBase = 0x20;
+    static constexpr uint16_t kFlameTimerHardCut = 0x10;
     static constexpr float kHammerSpeedX = 1.0f;        ///< SMB1 HammerXSpdData $10
     static constexpr float kHammerSpeedY = 2.0f;        ///< SMB1 $FE
     static constexpr float kHammerGravity = 0x10 / 256.0f;  ///< SMB1 ProcHammerObj
@@ -800,6 +811,11 @@ public:
     void fireBarBall(const FireBar& bar, int part, float& bx, float& by) const;
     /// Spawns a Bowser flame at (x, y) drifting toward target row targetY.
     void spawnFlame(float x, float y, int targetY);
+    /// True once an authored boss room's Bowser woke (screen right + 48 px
+    /// reached his column); debug/host boss setups start awake.
+    bool bossAwake() const { return bossAwake_; }
+    /// True while the authored Bowser's Flame stream is armed (world 1-4).
+    bool flameStreamArmed() const { return flameStreamArmed_; }
 
     /// True when the bridge tile (tx, ty) is still standing.
     bool isBridgeSolid(int tx, int ty) const;
@@ -886,6 +902,12 @@ private:
     bool ending_ = false;             ///< CastleMessage is the Princess ending
     uint8_t castleMsgStage_ = 0;      ///< lines revealed (0-based)
     uint8_t castleMsgTimer_ = 0;      ///< ticks on the current message line
+    /// Authored boss room: Bowser sleeps until the screen reaches him.
+    bool bossAwake_ = true;
+    /// Authored Bowser's Flame stream ($15 object) state.
+    bool flameStreamArmed_ = false;
+    uint16_t flameStreamTimer_ = 0;
+    uint8_t flameStreamSpawnCount_ = 0;
     uint8_t timeTick_ = 0;
     uint8_t pendingWarp_ = 0xFF;
     uint8_t fireworksDue_ = 0;      ///< bursts earned by the timer digit at the flag
@@ -964,6 +986,7 @@ private:
     void stepTrampolines();
     void stepFireBars();
     void stepPodoboos();
+    void stepFlameStream();
     void stepFlames();
     void stepBoss();
     void stepHammers();

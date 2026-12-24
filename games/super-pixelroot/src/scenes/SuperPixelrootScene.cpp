@@ -34,6 +34,7 @@
 #include "generated/tilemaps/superpixelroot_level_1_1.h"
 #include "generated/tilemaps/superpixelroot_level_1_2.h"
 #include "generated/tilemaps/superpixelroot_level_1_3.h"
+#include "generated/tilemaps/superpixelroot_level_1_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -117,6 +118,14 @@ const LevelVisuals kLevelVisuals[] = {
         &level_1_3::behavior_layers[0],
         &level_1_3::init,
         164 * 15,
+    },
+    {
+        &level_1_4::background,
+        nullptr,
+        &level_1_4::SUPERPIXELROOT_LEVEL_1_4_ROOM_LAYER,
+        &level_1_4::behavior_layers[0],
+        &level_1_4::init,
+        160 * 15,
     },
 };
 
@@ -410,6 +419,7 @@ void SuperPixelrootScene::buildBlockBodies() {
     for (int i = 0; i < world.blockCount && i < rules::World::kMaxBlocks; ++i) {
         const rules::Block& b = world.blocks[i];
         if (b.kind != rules::BlockKind::HiddenOneUp &&
+            b.kind != rules::BlockKind::HiddenCoin &&
             b.kind != rules::BlockKind::VineBrick) {
             continue;
         }
@@ -908,7 +918,7 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> 1-2 -> 1-3 -> 1-1), always room 0.
+    // it). Start: next level (1-1 -> 1-2 -> 1-3 -> 1-4 -> 1-1), always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
             const uint8_t r = (world.room == 0)
@@ -925,6 +935,7 @@ void SuperPixelrootScene::updateViewer() {
         const rules::LevelId next =
             (world.level == rules::LevelId::World11) ? rules::LevelId::World12
             : (world.level == rules::LevelId::World12) ? rules::LevelId::World13
+            : (world.level == rules::LevelId::World13) ? rules::LevelId::World14
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }

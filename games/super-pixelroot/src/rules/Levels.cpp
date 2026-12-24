@@ -81,7 +81,7 @@ const LevelDef kLevel11 = {
     0, 198, 2, 12, 202, 8,
     false, 80, 2,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
-    400,
+    400, -1,
 };
 
 // ---------------------------------------------------------------------------
@@ -137,7 +137,7 @@ const LevelDef kLevel12 = {
     3, 22, 2, 12, 26, 8,
     true, 96, 4,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
-    400,
+    400, -1,
 };
 
 // ---------------------------------------------------------------------------
@@ -172,7 +172,44 @@ const LevelDef kLevel13 = {
     0, 152, 2, 12, 157, 8,
     false, 65, -1,
     1, -1, 0, 0, 0, 0, 0, 0, 0,
-    300,
+    300, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 1-4: one 160x15 castle room (MarioWiki NES map + SMB1 L_CastleArea1 /
+// E_CastleArea1). Stairs down to lava pits, one power-up ? block, 7 short
+// slow fire bars, 6 hidden coin blocks, horizontal lift over the bridge,
+// fake Bowser (world 1) on the bridge over lava, axe on the pillar, retainer
+// message; 300-second timer, no checkpoint (halfway page 0).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms14[] = {
+    {RoomTheme::Castle, 160, 15, ld::level_1_4::kRoomSolid0, false},
+};
+
+const LevelDef kLevel14 = {
+    "1-4",
+    kRooms14, 1,
+    0, 2, 7,
+    ld::level_1_4::kBlocks, ld::level_1_4::kBlockCount,
+    ld::level_1_4::kHiddenBlocks, ld::level_1_4::kHiddenBlocksCount,
+    ld::level_1_4::kEnemies, ld::level_1_4::kEnemyCount,
+    ld::level_1_4::kCoins, ld::level_1_4::kCoinCount,
+    nullptr, 0,
+    ld::level_1_4::kPlatforms, ld::level_1_4::kPlatformCount,
+    ld::level_1_4::kTrampolines, ld::level_1_4::kTrampolineCount,
+    ld::level_1_4::kLava, ld::level_1_4::kLavaCount,
+    ld::level_1_4::kFireBars, ld::level_1_4::kFireBarCount,
+    ld::level_1_4::kPodoboos, ld::level_1_4::kPodobooCount,
+    ld::level_1_4::kCurrents, ld::level_1_4::kCurrentCount,
+    ld::level_1_4::kCorals, ld::level_1_4::kCoralCount,
+    ld::level_1_4::kCannons, ld::level_1_4::kCannonCount,
+    ld::level_1_4::kTexts, ld::level_1_4::kTextCount,
+    nullptr, 0,
+    -1, 0, 0, 0, 0, 0,
+    false, -1, -1,
+    1, 0, 135, 10, 141, 8, 128, 10, 13,
+    300, 104,
 };
 
 }  // namespace
@@ -181,6 +218,7 @@ const LevelDef& levelDef(LevelId id) {
     switch (id) {
         case LevelId::World12: return kLevel12;
         case LevelId::World13: return kLevel13;
+        case LevelId::World14: return kLevel14;
         default: return kLevel11;
     }
 }
@@ -189,6 +227,7 @@ LevelId nextLevel(LevelId id) {
     switch (id) {
         case LevelId::World11: return LevelId::World12;
         case LevelId::World12: return LevelId::World13;
+        case LevelId::World13: return LevelId::World14;
         default: return LevelId::World11;
     }
 }
