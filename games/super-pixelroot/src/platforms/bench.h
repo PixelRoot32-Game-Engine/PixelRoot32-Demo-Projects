@@ -10,10 +10,10 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | w23 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
 //                 (default: runjump)
 //   frames        frame count override
-//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22); default 1-1
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22) | 2-3 (or 23); default 1-1
 //   --room <n>    with --level, start in a room of that level (default 0)
 //   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
@@ -49,6 +49,10 @@
 //             room, stage the start/coral/blocks, first whirlpool + Cheep
 //             frenzy, the second/third currents and the exit water pipe into
 //             the ending room's Piranha pipe + flagpole
+//   w23       start in World 2-3: run/jump the start ground and tree ledge,
+//             stage the first bridges, high bridge with the power-up ? block,
+//             the airborne red Cheep-cheep frenzy over bridge/coins, the end
+//             tree ledge and stop steps, then the staircase + flagpole
 //   underground  start directly in the 1-2 underground room (densest room)
 //   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
 //             gap), crouch-slides under it and stands up after; must pass x=896
@@ -223,6 +227,31 @@ void applyMidRun(const std::string& scenario, int frame,
             scene.debugTeleportPlayer(17.0f * 16.0f + 2.0f, 13.0f * 16.0f);
         }
     }
+    if (scenario == "w23") {
+        if (frame == 120) {
+            // First bridge (cols 15..30) on the solid deck row 10.
+            scene.debugTeleportPlayer(20.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 220) {
+            // Bridge at cols 85..94 with the pillar pair and coins 97..99.
+            scene.debugTeleportPlayer(88.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 300) {
+            // High bridge (cols 100..104, deck row 9) with the power-up ?
+            // block at (102,5) and its coins on screen.
+            scene.debugTeleportPlayer(99.0f * 16.0f + 2.0f, 9.0f * 16.0f);
+        } else if (frame == 360) {
+            // Fresh run on the bridge at cols 128..142: the airborne red
+            // Cheep-cheep frenzy has been active since the col 26 page.
+            scene.debugStartInLevel(superpixelroot::rules::LevelId::World23);
+            scene.debugTeleportPlayer(137.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 560) {
+            // End tree ledge (cols 192..204): camera passes the col 197 stop
+            // object so the frenzy ends before the stone steps.
+            scene.debugTeleportPlayer(204.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 620) {
+            // End ground after the staircase, before the flagpole (col 225).
+            scene.debugTeleportPlayer(218.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
 }
 
 void applyScript(const std::string& scenario, int frame, InputState& in) {
@@ -389,6 +418,38 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
     if (scenario == "fireworks") {
         return;
     }
+    if (scenario == "w23") {
+        if (frame < 120) {
+            // Start ground, castle and first tree ledge: run and hop.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame % 48) < 12;
+        } else if (frame < 190) {
+            // First bridge across cols 20..30.
+            in.right = true;
+            in.run = true;
+        } else if (frame < 220) {
+            // Rest on the bridge before the next stage.
+        } else if (frame < 260) {
+            // Bridge at cols 88..94.
+            in.right = true;
+            in.run = true;
+        } else if (frame < 300) {
+            // Rest before the high bridge.
+        } else if (frame < 330) {
+            // High bridge from the col 99 pillar toward the col 102 ? block.
+            in.right = true;
+            in.run = true;
+        } else if (frame < 620) {
+            // Idle on the bridge/tree ledge while Cheep-cheeps leap past.
+        } else {
+            // Run and jump to the flagpole base at col 225.
+            in.right = true;
+            in.run = true;
+            in.jump = ((frame - 620) % 40) < 12;
+        }
+        return;
+    }
     if (scenario == "w21") {
         if (frame < 300) {
             // Start room: run right and jump up the col 20..24 staircase,
@@ -485,6 +546,7 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "w14") return 900;
     if (scenario == "w21") return 960;
     if (scenario == "w22") return 1150;
+    if (scenario == "w23") return 1000;
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
@@ -689,6 +751,7 @@ int main(int argc, char* argv[]) {
 
     if (scenario == "viewer") {
         superPixelrootScene.setViewerMode(true);
+        const bool world23 = (levelArg == "2-3" || levelArg == "23");
         const bool world22 = (levelArg == "2-2" || levelArg == "22");
         const bool world21 = (levelArg == "2-1" || levelArg == "21");
         const bool world14 = (levelArg == "1-4" || levelArg == "14" ||
@@ -698,7 +761,8 @@ int main(int argc, char* argv[]) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
                               levelArg == "2");
         superPixelrootScene.setStartLevel(
-            world22 ? superpixelroot::rules::LevelId::World22
+            world23 ? superpixelroot::rules::LevelId::World23
+            : world22 ? superpixelroot::rules::LevelId::World22
             : world21 ? superpixelroot::rules::LevelId::World21
             : world14 ? superpixelroot::rules::LevelId::World14
             : world13 ? superpixelroot::rules::LevelId::World13
@@ -726,6 +790,8 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World21);
     } else if (scenario == "w22") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World22);
+    } else if (scenario == "w23") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World23);
     } else if (scenario == "underground") {
         superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
     } else if (scenario == "slide" || scenario == "crawl") {
@@ -862,12 +928,14 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugSetTimeLeft(99);
     } else if (!levelArg.empty()) {
+        const bool world23 = (levelArg == "2-3" || levelArg == "23");
         const bool world22 = (levelArg == "2-2" || levelArg == "22");
         const bool world21 = (levelArg == "2-1" || levelArg == "21");
         const bool world14 = (levelArg == "1-4" || levelArg == "14" || levelArg == "4");
         const bool world13 = (levelArg == "1-3" || levelArg == "13" || levelArg == "3");
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
-        const auto id = world22 ? superpixelroot::rules::LevelId::World22
+        const auto id = world23 ? superpixelroot::rules::LevelId::World23
+                      : world22 ? superpixelroot::rules::LevelId::World22
                       : world21 ? superpixelroot::rules::LevelId::World21
                       : world14 ? superpixelroot::rules::LevelId::World14
                       : world13 ? superpixelroot::rules::LevelId::World13

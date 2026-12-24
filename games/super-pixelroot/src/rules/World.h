@@ -528,6 +528,14 @@ public:
     static constexpr float kCheepLeapSpeedX = 1.0f;   ///< FlyCCXSpeedData $10
     static constexpr float kCheepLeapOffsets[3] = {0x80, 0x30, 0x40};
     static constexpr int kFlyingCheepMax = 3;         ///< SMB1 max in the air
+    /// SMB1 dry-room airborne Cheep-cheep frenzy (World 2-3 `$14` object,
+    /// InitFlyingCheepCheep / FlyCCTimerData / FlyCCXPositionData): the port
+    /// cycles the four SMB1 spawn intervals and the 16 spawn offsets
+    /// deterministically instead of the LFSR draws.
+    static constexpr uint8_t kFlyingFrenzyTimers[4] = {0x10, 0x60, 0x20, 0x48};
+    static constexpr float kFlyingFrenzyOffsets[16] = {
+        0x80, 0x30, 0x40, 0x80, 0x30, 0x50, 0x50, 0x70,
+        0x20, 0x40, 0x80, 0xA0, 0x70, 0x40, 0x90, 0x68};
     /// Swimming Cheep-cheep (MoveSwimmingCheepCheep): constant left swim at
     /// SwimCCXMoveData 0x40 (gray) / 0x80 (red) px/tick and a +-15 px vertical
     /// wave at 0x20/256 px/tick around the spawn row.
@@ -909,6 +917,8 @@ private:
     uint8_t waterFrenzyTimer_ = 0;    ///< frenzy spawn countdown (SMB1 $078f)
     uint8_t waterFrenzyYIndex_ = 0;   ///< Enemy17YPosData row cursor
     uint8_t waterFrenzySpawnCount_ = 0;  ///< spawned Cheeps (color parity)
+    uint8_t flyingFrenzyTimer_ = 0;      ///< airborne Cheep spawn countdown
+    uint8_t flyingFrenzySpawnCount_ = 0; ///< airborne Cheep spawn cursor
     uint8_t collapseTimer_ = 0;       ///< ticks until the next bridge tile drops
     bool collapseNeeded_ = false;     ///< living boss: the bridge collapses
     bool underwaterOverride_ = false; ///< test/tool forced swim mode (no theme)
@@ -1018,6 +1028,7 @@ private:
 
     void stepEnemies();
     void stepWaterFrenzy();
+    void stepFlyingFrenzy();
     void stepPiranha(Enemy& e);
     void stepBlooper(Enemy& e);
     void stepHammerBro(Enemy& e, int enemyIndex);

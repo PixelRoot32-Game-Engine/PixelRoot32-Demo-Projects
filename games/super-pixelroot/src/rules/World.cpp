@@ -569,6 +569,8 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     waterFrenzyTimer_ = 0;
     waterFrenzyYIndex_ = 0;
     waterFrenzySpawnCount_ = 0;
+    flyingFrenzyTimer_ = 0;
+    flyingFrenzySpawnCount_ = 0;
     initCoins();
     initPlatforms();
     loadRoomObjects(room);
@@ -712,8 +714,10 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World21, true);
     } else if (level == LevelId::World21) {
         startLevelWithCard(LevelId::World22, true);
+    } else if (level == LevelId::World22) {
+        startLevelWithCard(LevelId::World23, true);
     } else {
-        // Last level implemented so far (World 2-2): back to the title,
+        // Last level implemented so far (World 2-3): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
@@ -818,6 +822,8 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     waterFrenzyTimer_ = 0;
     waterFrenzyYIndex_ = 0;
     waterFrenzySpawnCount_ = 0;
+    flyingFrenzyTimer_ = 0;
+    flyingFrenzySpawnCount_ = 0;
     ++levelRevision;
     musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
 }
@@ -1599,8 +1605,69 @@ void World::stepWaterFrenzy() {
     waterFrenzyTimer_ = kWaterFrenzyInterval - 1;
 }
 
+void World::stepFlyingFrenzy() {
+    // SMB1 InitFlyingCheepCheep (World 2-3 `$14` FrenzyEnemyBuffer): the
+    // area frenzy objects at cols 26/137 keep airborne red Cheep-cheeps
+    // leaping in from below the screen until the col 197 Stop_Frenzy stone
+    // steps. At most 3 in the air (4 in Hard Mode); each spawn is offset
+    // from the hero by one FlyCCXPositionData entry and starts the next
+    // FlyCCTimerData countdown.
+    const LevelDef& d = def();
+    if (d.flyingFrenzyRoom < 0 || room != d.flyingFrenzyRoom) return;
+    if (cameraX < static_cast<float>(d.flyingFrenzyStartX) * 16.0f) return;
+    if (d.flyingFrenzyStopX >= 0 &&
+        cameraX >= static_cast<float>(d.flyingFrenzyStopX) * 16.0f) return;
+    if (flyingFrenzyTimer_ > 0) {
+        --flyingFrenzyTimer_;
+        return;
+    }
+    int active = 0;
+    for (int i = 0; i < enemyCount; ++i) {
+        const Enemy& e = enemies[i];
+        if (e.type == EnemyType::CheepRed && e.state == EnemyState::Walk) {
+            ++active;
+        }
+    }
+    if (active >= (hardMode_ ? kFlyingCheepMaxHard : kFlyingCheepMax)) return;
+    int slot = -1;
+    for (int i = 0; i < enemyCount; ++i) {
+        if (enemies[i].state == EnemyState::Dead) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (enemyCount >= kMaxEnemies) return;
+        slot = enemyCount++;
+    }
+    const uint8_t k = flyingFrenzySpawnCount_;
+    ++flyingFrenzySpawnCount_;
+    Enemy& e = enemies[slot];
+    e = Enemy{};
+    e.type = EnemyType::CheepRed;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.spawnRoom = room;
+    const bool fromRight = ((k & 1) == 0);
+    const float off = kFlyingFrenzyOffsets[k & 15];
+    e.dir = fromRight ? -1 : 1;
+    e.w = kCheepW;
+    e.h = kCheepH;
+    e.x = player.x + (fromRight ? off : -off);
+    e.y = kCheepLeapSpawnY;
+    e.baseY = e.y;
+    e.vx = static_cast<float>(e.dir) * kCheepLeapSpeedX;
+    e.vy = -kCheepLeapSpeedUp;
+    e.animTicks = 0;
+    e.timer = 0;
+    // Reaches 0 after FlyCCTimerData ticks (the spawn tick counts as 0).
+    flyingFrenzyTimer_ =
+        static_cast<uint8_t>(kFlyingFrenzyTimers[k & 3] - 1);
+}
+
 void World::stepEnemies() {
     stepWaterFrenzy();
+    stepFlyingFrenzy();
     for (int i = 0; i < enemyCount; ++i) {
         Enemy& e = enemies[i];
         if (!e.spawned) {

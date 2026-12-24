@@ -320,6 +320,48 @@ const LevelDef kLevel22 = {
     -1, 1, 80, 192,
 };
 
+// ---------------------------------------------------------------------------
+// World 2-3: one 237x15 athletic sky room (MarioWiki NES map + SMB1
+// L_GroundArea8 / E_GroundArea8, area `$27`, header `$90 $11`). Cloud
+// scenery, start/end ground, 3 tree ledges, 13 bridges, hard-block
+// pillars/steps, start/end castles, one power-up ? block at (102,5), 35
+// coins, flagpole col 225, checkpoint page 7 (col 112), 300-second timer.
+// Normal mode has no placed enemies (E_GroundArea8 entries are all
+// Hard-Mode-only); endless airborne red Cheep-cheeps spawn from col 26 and
+// stop at the stone steps at col 197.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms23[] = {
+    {RoomTheme::Athletic, 237, 15, ld::level_2_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel23 = {
+    "2-3",
+    kRooms23, 1,
+    0, 2, 13,
+    ld::level_2_3::kBlocks, ld::level_2_3::kBlockCount,
+    ld::level_2_3::kHiddenBlocks, ld::level_2_3::kHiddenBlocksCount,
+    ld::level_2_3::kEnemies, ld::level_2_3::kEnemyCount,
+    ld::level_2_3::kCoins, ld::level_2_3::kCoinCount,
+    nullptr, 0,
+    ld::level_2_3::kPlatforms, ld::level_2_3::kPlatformCount,
+    ld::level_2_3::kTrampolines, ld::level_2_3::kTrampolineCount,
+    ld::level_2_3::kLava, ld::level_2_3::kLavaCount,
+    ld::level_2_3::kFireBars, ld::level_2_3::kFireBarCount,
+    ld::level_2_3::kPodoboos, ld::level_2_3::kPodobooCount,
+    ld::level_2_3::kCurrents, ld::level_2_3::kCurrentCount,
+    ld::level_2_3::kCorals, ld::level_2_3::kCoralCount,
+    ld::level_2_3::kCannons, ld::level_2_3::kCannonCount,
+    ld::level_2_3::kTexts, ld::level_2_3::kTextCount,
+    nullptr, 0,
+    0, 225, 2, 12, 230, 8,
+    false, 112, -1,
+    2, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+    0, 26, 197,
+};
+
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
@@ -329,6 +371,7 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World14: return kLevel14;
         case LevelId::World21: return kLevel21;
         case LevelId::World22: return kLevel22;
+        case LevelId::World23: return kLevel23;
         default: return kLevel11;
     }
 }
@@ -340,6 +383,7 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World13: return LevelId::World14;
         case LevelId::World14: return LevelId::World21;
         case LevelId::World21: return LevelId::World22;
+        case LevelId::World22: return LevelId::World23;
         default: return LevelId::World11;
     }
 }

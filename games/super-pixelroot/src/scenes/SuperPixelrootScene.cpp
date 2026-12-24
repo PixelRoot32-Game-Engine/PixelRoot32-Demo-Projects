@@ -38,6 +38,7 @@
 #include "generated/tilemaps/superpixelroot_level_1_4.h"
 #include "generated/tilemaps/superpixelroot_level_2_1.h"
 #include "generated/tilemaps/superpixelroot_level_2_2.h"
+#include "generated/tilemaps/superpixelroot_level_2_3.h"
 
 namespace pr32 = pixelroot32;
 
@@ -151,6 +152,16 @@ const LevelVisuals kLevelVisuals[] = {
         &level_2_2::behavior_layers[0],
         &level_2_2::init,
         192 * 30,
+    },
+    {
+        // World 2-3: one 237x15 athletic sky room (clouds, tree ledges,
+        // bridge rail/deck rows, pillars, staircase, flagpole and castle).
+        &level_2_3::background,
+        nullptr,
+        &level_2_3::SUPERPIXELROOT_LEVEL_2_3_ROOM_LAYER,
+        &level_2_3::behavior_layers[0],
+        &level_2_3::init,
+        237 * 15,
     },
 };
 
@@ -374,7 +385,7 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     const int h = static_cast<int>(room.rows);
     if (layer.data == nullptr || w <= 0 || h <= 0) return;
     if (colStart < 0 || rowStart < 0 || colStart + w > layerW || rowStart + h > layerH) return;
-    if (w > 213 || h > 255) return;
+    if (w > 237 || h > 255) return;
 
     // Broken bricks are excluded so the player can walk through them; every
     // other solid cell (including active bricks and interactive blocks) is
@@ -398,7 +409,7 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     // while the whole width stays solid. Fewer StaticActor bodies means fewer
     // entries scanned by every collision query (the engine's checkCollision is
     // a linear scan over the collision system's entity list).
-    uint8_t coverEnd[213];
+    uint8_t coverEnd[237];
     std::memset(coverEnd, 0, sizeof(coverEnd));
     for (int y = 0; y < h; ++y) {
         int x = 0;
@@ -964,6 +975,7 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World13) ? rules::LevelId::World14
             : (world.level == rules::LevelId::World14) ? rules::LevelId::World21
             : (world.level == rules::LevelId::World21) ? rules::LevelId::World22
+            : (world.level == rules::LevelId::World22) ? rules::LevelId::World23
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }

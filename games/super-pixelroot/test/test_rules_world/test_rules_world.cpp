@@ -3007,7 +3007,8 @@ void test_level_spawns_are_clear(void) {
     // covered by the bench `walk --level 1-2` / `walk --level 1-1` runs.)
     const LevelId levels[] = {LevelId::World11, LevelId::World12,
                               LevelId::World13, LevelId::World14,
-                              LevelId::World21, LevelId::World22};
+                              LevelId::World21, LevelId::World22,
+                              LevelId::World23};
     for (LevelId id : levels) {
         World w;
         w.debugStartInLevel(id);
@@ -6019,7 +6020,8 @@ void test_world22_layout_rooms_terrain_enemies_and_coins(void) {
     TEST_ASSERT_FALSE(we.isCellSolid(27, 9));   // end castle non-solid
     // Progression helper knows 2-1 -> 2-2.
     TEST_ASSERT_TRUE(nextLevel(LevelId::World21) == LevelId::World22);
-    TEST_ASSERT_TRUE(nextLevel(LevelId::World22) == LevelId::World11);
+    TEST_ASSERT_TRUE(nextLevel(LevelId::World22) == LevelId::World23);
+    TEST_ASSERT_TRUE(nextLevel(LevelId::World23) == LevelId::World11);
 }
 
 void test_world22_intro_water_exit_and_flagpole(void) {
@@ -6098,16 +6100,18 @@ void test_world22_intro_water_exit_and_flagpole(void) {
         w.debugStep(InputState{});
     }
     TEST_ASSERT_TRUE(w.phase == Phase::LevelComplete);
-    // 2-2 is the last implemented level: Start returns to the title with the
-    // run reset (lives/score/coins/continue), session state kept.
+    // 2-2 now advances to World 2-3 behind the WORLD 2-3 card, keeping the
+    // hero's power form.
     InputState start;
     start.start = true;
     w.debugStep(start);
-    TEST_ASSERT_TRUE(w.phase == Phase::Title);
-    TEST_ASSERT_EQUAL_UINT8(3, w.lives);
-    TEST_ASSERT_EQUAL_UINT32(0, w.score);
-    TEST_ASSERT_EQUAL_UINT16(0, w.coinsCollected);
-    TEST_ASSERT_FALSE(w.continueAvailable());
+    TEST_ASSERT_TRUE(w.phase == Phase::WorldCard);
+    TEST_ASSERT_TRUE(w.cardLevel() == LevelId::World23);
+    stepN(w, World::kWorldCardTicks);
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World23);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_TRUE(w.player.big);
 }
 
 void test_world22_checkpoint_ending_respawn_and_hole_death(void) {
@@ -6209,6 +6213,295 @@ void test_world22_water_cheep_frenzy(void) {
                              f.enemies[0].baseY);
 }
 
+void test_world23_layout_room_terrain_blocks_and_coins(void) {
+    World w;
+    w.debugStartInLevel(LevelId::World23);
+    TEST_ASSERT_TRUE(w.level == LevelId::World23);
+    TEST_ASSERT_EQUAL_UINT8(0, w.room);
+    TEST_ASSERT_EQUAL_STRING("2-3", w.def().label);
+    TEST_ASSERT_EQUAL_INT(2, w.def().world);
+    TEST_ASSERT_EQUAL_UINT16(300, w.def().timeLimit);
+    TEST_ASSERT_EQUAL_UINT16(300, w.timeLeft);
+    TEST_ASSERT_EQUAL_INT(1, w.def().roomCount);
+    TEST_ASSERT_TRUE(w.roomTheme() == RoomTheme::Athletic);
+    TEST_ASSERT_FALSE(w.inSubRoom());
+    TEST_ASSERT_FALSE(w.underwater());
+    TEST_ASSERT_TRUE(w.musicCue == MusicCue::Overworld);
+    TEST_ASSERT_FALSE(w.def().autoIntro);
+    TEST_ASSERT_EQUAL_INT(112, w.def().checkpointX);
+    TEST_ASSERT_EQUAL_INT(0, w.def().flagRoom);
+    TEST_ASSERT_EQUAL_INT(225, w.def().flagpoleX);
+    TEST_ASSERT_EQUAL_INT(2, w.def().flagpoleTopY);
+    TEST_ASSERT_EQUAL_INT(12, w.def().flagpoleBaseY);
+    TEST_ASSERT_EQUAL_INT(230, w.def().castleX);
+    TEST_ASSERT_EQUAL_INT(8, w.def().castleY);
+    TEST_ASSERT_EQUAL_INT(-1, w.def().coinHeavenRoom);
+    TEST_ASSERT_EQUAL_INT(-1, w.def().waterFrenzyRoom);
+    TEST_ASSERT_EQUAL_INT(0, w.def().flyingFrenzyRoom);
+    TEST_ASSERT_EQUAL_INT(26, w.def().flyingFrenzyStartX);
+    TEST_ASSERT_EQUAL_INT(197, w.def().flyingFrenzyStopX);
+    TEST_ASSERT_EQUAL_UINT8(2, w.def().startTileX);
+    TEST_ASSERT_EQUAL_UINT8(13, w.def().startFeetY);
+    TEST_ASSERT_EQUAL_INT(237, w.mapWidth());
+    TEST_ASSERT_EQUAL_INT(15, w.mapHeight());
+    TEST_ASSERT_EQUAL_INT(1, w.blockCount);
+    TEST_ASSERT_EQUAL_INT(0, w.def().hiddenBlockCount);
+    TEST_ASSERT_EQUAL_INT(0, w.enemyCount);
+    TEST_ASSERT_EQUAL_INT(35, w.coinCount);
+    TEST_ASSERT_TRUE(w.blocks[0].kind == BlockKind::QuestionPower);
+    TEST_ASSERT_EQUAL_UINT8(102, w.blocks[0].tx);
+    TEST_ASSERT_EQUAL_UINT8(5, w.blocks[0].ty);
+
+    // Start ground cols 0..6 and end ground cols 207..236 (rows 13..14);
+    // open sky between (col 206 is before the col 206 alter takes effect).
+    for (int x = 0; x <= 6; ++x) {
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 13));
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 14));
+    }
+    for (int x = 207; x <= 236; ++x) {
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 13));
+        TEST_ASSERT_TRUE(w.isCellSolid(x, 14));
+    }
+    TEST_ASSERT_FALSE(w.isCellSolid(7, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(7, 14));
+    TEST_ASSERT_FALSE(w.isCellSolid(206, 13));
+    TEST_ASSERT_FALSE(w.isCellSolid(206, 14));
+
+    // Tree ledges: solid green top row 13, non-solid brown shaft row 14
+    // under the middle columns.
+    const struct { uint8_t x, len; } kLedg[3] = {
+        {8, 8}, {112, 8}, {192, 13},
+    };
+    for (const auto& l : kLedg) {
+        for (int i = 0; i < l.len; ++i) {
+            TEST_ASSERT_TRUE(w.isCellSolid(l.x + i, 13));
+            if (i > 0 && i < l.len - 1) {
+                TEST_ASSERT_FALSE(w.isCellSolid(l.x + i, 14));
+            }
+        }
+    }
+    // Bridges: non-solid railing row, solid deck row one below.
+    const struct { uint8_t x, len, rail, deck; } kBr[8] = {
+        {15, 16, 9, 10}, {100, 5, 8, 9}, {122, 3, 9, 10},
+        {128, 15, 9, 10}, {147, 8, 11, 12}, {160, 8, 9, 10},
+        {184, 9, 9, 10}, {32, 15, 9, 10},
+    };
+    for (const auto& b : kBr) {
+        for (int i = 0; i < b.len; ++i) {
+            TEST_ASSERT_FALSE(w.isCellSolid(b.x + i, b.rail));
+            TEST_ASSERT_TRUE(w.isCellSolid(b.x + i, b.deck));
+        }
+    }
+    // Hard-block pillars/steps, staircase and flagpole base.
+    for (int y = 10; y <= 12; ++y) {
+        TEST_ASSERT_TRUE(w.isCellSolid(13, y));
+        TEST_ASSERT_TRUE(w.isCellSolid(14, y));
+    }
+    for (int y = 9; y <= 14; ++y) TEST_ASSERT_TRUE(w.isCellSolid(99, y));
+    for (int y = 9; y <= 14; ++y) TEST_ASSERT_TRUE(w.isCellSolid(105, y));
+    for (int y = 10; y <= 14; ++y) TEST_ASSERT_TRUE(w.isCellSolid(63, y));
+    for (int y = 10; y <= 11; ++y) TEST_ASSERT_TRUE(w.isCellSolid(193, y));
+    for (int x = 193; x <= 196; ++x) TEST_ASSERT_TRUE(w.isCellSolid(x, 12));
+    TEST_ASSERT_TRUE(w.isCellSolid(208, 12));
+    for (int y = 4; y <= 12; ++y) TEST_ASSERT_TRUE(w.isCellSolid(216, y));
+    TEST_ASSERT_FALSE(w.isCellSolid(216, 3));
+    TEST_ASSERT_TRUE(w.isCellSolid(225, 12));
+    TEST_ASSERT_FALSE(w.isCellSolid(225, 6));
+    // Decorative start/end castles are non-solid.
+    TEST_ASSERT_FALSE(w.isCellSolid(2, 10));
+    TEST_ASSERT_FALSE(w.isCellSolid(232, 9));
+    // The one power-up ? block is solid.
+    TEST_ASSERT_TRUE(w.isCellSolid(102, 5));
+
+    // 35 coins from the 13 SMB1 row_coins objects.
+    bool coin369 = false, coin564 = false, coin1498 = false;
+    bool coin1786 = false, coin1385 = false;
+    for (int i = 0; i < w.coinCount; ++i) {
+        const Coin& c = w.coins[i];
+        TEST_ASSERT_EQUAL_UINT8(0, c.room);
+        if (c.tx == 36 && c.ty == 5) coin369 = true;
+        if (c.tx == 56 && c.ty == 6) coin564 = true;
+        if (c.tx == 149 && c.ty == 8) coin1498 = true;
+        if (c.tx == 178 && c.ty == 6) coin1786 = true;
+        if (c.tx == 138 && c.ty == 5) coin1385 = true;
+    }
+    TEST_ASSERT_TRUE(coin369 && coin564 && coin1498 && coin1786 && coin1385);
+    TEST_ASSERT_TRUE(nextLevel(LevelId::World22) == LevelId::World23);
+    TEST_ASSERT_TRUE(nextLevel(LevelId::World23) == LevelId::World11);
+}
+
+void test_world23_airborne_cheep_frenzy_stop_and_reset(void) {
+    World f;
+    f.debugStartInLevel(LevelId::World23);
+    f.enemyCount = 0;
+    stepN(f, 10);
+    TEST_ASSERT_EQUAL_INT(0, f.enemyCount);  // camera before col 26: no spawn
+
+    // Stand on the first bridge deck (col 40, row 10): camera passes col 26.
+    f.teleportPlayerFeet(40.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+    f.player.onGround = true;
+    f.debugStep(InputState{});  // camera catches up this tick
+    TEST_ASSERT_TRUE(f.cameraX >= 26.0f * 16.0f);
+    TEST_ASSERT_EQUAL_INT(0, f.enemyCount);
+    f.debugStep(InputState{});  // first spawn (then moves one tick)
+    TEST_ASSERT_EQUAL_INT(1, f.enemyCount);
+    const Enemy& e0 = f.enemies[0];
+    TEST_ASSERT_TRUE(e0.type == EnemyType::CheepRed);
+    TEST_ASSERT_TRUE(e0.spawned && e0.state == EnemyState::Walk);
+    TEST_ASSERT_EQUAL_INT(14, e0.w);
+    TEST_ASSERT_EQUAL_INT(14, e0.h);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             f.player.x + World::kFlyingFrenzyOffsets[0] -
+                                 World::kCheepLeapSpeedX,
+                             e0.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             World::kCheepLeapSpawnY - World::kCheepLeapSpeedUp +
+                                 World::kCheepLeapGravity,
+                             e0.y);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f,
+                             -World::kCheepLeapSpeedUp + World::kCheepLeapGravity,
+                             e0.vy);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, -1.0f, e0.vx);
+
+    // Second spawn after FlyCCTimerData[0] = 0x10 ticks, from the left.
+    stepN(f, 15);
+    TEST_ASSERT_EQUAL_INT(1, f.enemyCount);
+    stepN(f, 1);
+    TEST_ASSERT_EQUAL_INT(2, f.enemyCount);
+    const Enemy& e1 = f.enemies[1];
+    TEST_ASSERT_TRUE(e1.type == EnemyType::CheepRed);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             f.player.x - World::kFlyingFrenzyOffsets[1] +
+                                 World::kCheepLeapSpeedX,
+                             e1.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, e1.vx);
+
+    // Third spawn after FlyCCTimerData[1] = 0x60 ticks; cap 3 active.
+    stepN(f, 95);
+    TEST_ASSERT_EQUAL_INT(2, f.enemyCount);
+    stepN(f, 1);
+    TEST_ASSERT_EQUAL_INT(3, f.enemyCount);
+    const Enemy& e2 = f.enemies[2];
+    TEST_ASSERT_TRUE(e2.type == EnemyType::CheepRed);
+    stepN(f, 72);
+    TEST_ASSERT_EQUAL_INT(3, f.enemyCount);  // fourth attempt blocked by cap
+
+    // Hard Mode raises the airborne Cheep cap to 4.
+    World h;
+    h.debugSetHardMode(true);
+    h.debugStartInLevel(LevelId::World23);
+    h.enemyCount = 0;
+    h.teleportPlayerFeet(40.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+    h.player.onGround = true;
+    h.debugStep(InputState{});
+    stepN(h, 1);
+    stepN(h, 16);
+    stepN(h, 96);
+    stepN(h, 32);
+    TEST_ASSERT_EQUAL_INT(4, h.enemyCount);
+
+    // Freeing a slot lets the next tick reuse it.
+    f.enemies[0].state = EnemyState::Dead;
+    f.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(3, f.enemyCount);
+    TEST_ASSERT_TRUE(f.enemies[0].type == EnemyType::CheepRed);
+    TEST_ASSERT_TRUE(f.enemies[0].spawned &&
+                     f.enemies[0].state == EnemyState::Walk);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             f.player.x - World::kFlyingFrenzyOffsets[3] +
+                                 World::kCheepLeapSpeedX,
+                             f.enemies[0].x);
+
+    // Past the col 197 Stop_Frenzy camera page no new Cheeps spawn.
+    f.teleportPlayerFeet(204.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    f.debugStep(InputState{});  // camera catches up past col 197
+    TEST_ASSERT_TRUE(f.cameraX >= 197.0f * 16.0f);
+    for (int i = 0; i < f.enemyCount; ++i) {
+        f.enemies[i].state = EnemyState::Dead;
+    }
+    const int before = f.enemyCount;
+    stepN(f, 120);
+    TEST_ASSERT_EQUAL_INT(before, f.enemyCount);
+    for (int i = 0; i < f.enemyCount; ++i) {
+        TEST_ASSERT_FALSE(f.enemies[i].state == EnemyState::Walk);
+    }
+
+    // Re-entering the level resets the frenzy timer/state (fresh first
+    // Cheep at the first offset).
+    f.debugStartInLevel(LevelId::World23);
+    f.enemyCount = 0;
+    f.teleportPlayerFeet(40.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+    f.player.onGround = true;
+    f.debugStep(InputState{});
+    f.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(1, f.enemyCount);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,
+                             f.player.x + World::kFlyingFrenzyOffsets[0] -
+                                 World::kCheepLeapSpeedX,
+                             f.enemies[0].x);
+}
+
+void test_world23_checkpoint_flagpole_and_title_flow(void) {
+    // Before the col 112 checkpoint a death restarts at the level start.
+    World a;
+    a.debugStartInLevel(LevelId::World23);
+    a.enemyCount = 0;
+    a.hurtPlayerForTest();
+    for (int i = 0; i < 300 && a.phase == Phase::Dying; ++i) {
+        a.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(a.phase == Phase::Playing);
+    TEST_ASSERT_EQUAL_UINT8(2, a.lives);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 2.0f * 16.0f + 2.0f, a.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, a.cameraX);
+
+    // After the page-7 checkpoint (col 112) a death respawns at col 112 on
+    // the second tree ledge.
+    World w;
+    w.debugStartInLevel(LevelId::World23);
+    w.enemyCount = 0;
+    w.teleportPlayerFeet(118.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.cameraX >= 112.0f * 16.0f);
+    w.hurtPlayerForTest();
+    for (int i = 0; i < 300 && w.phase == Phase::Dying; ++i) {
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_EQUAL_UINT8(2, w.lives);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 112.0f * 16.0f + 2.0f, w.player.x);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 112.0f * 16.0f, w.cameraX);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 13.0f * 16.0f,
+                             w.player.y + static_cast<float>(w.player.height));
+
+    // Flagpole clear at col 225; 2-3 is the last implemented level, so Start
+    // returns to the title with the run reset (lives/score/coins/continue).
+    World f;
+    f.debugStartInLevel(LevelId::World23);
+    f.enemyCount = 0;
+    f.player.big = true;
+    f.player.height = kPlayerBigHeight;
+    f.player.x = 225.0f * 16.0f + 8.0f - static_cast<float>(f.player.width);
+    f.player.y = 150.0f;
+    f.player.onGround = false;
+    f.debugStep(InputState{});
+    TEST_ASSERT_TRUE(f.phase == Phase::FlagSlide);
+    int guard = 0;
+    while (f.phase != Phase::LevelComplete && guard++ < 2000) {
+        f.debugStep(InputState{});
+    }
+    TEST_ASSERT_TRUE(f.phase == Phase::LevelComplete);
+    InputState start;
+    start.start = true;
+    f.debugStep(start);
+    TEST_ASSERT_TRUE(f.phase == Phase::Title);
+    TEST_ASSERT_EQUAL_UINT8(3, f.lives);
+    TEST_ASSERT_EQUAL_UINT32(0, f.score);
+    TEST_ASSERT_EQUAL_UINT16(0, f.coinsCollected);
+    TEST_ASSERT_FALSE(f.continueAvailable());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -6306,5 +6599,8 @@ int main(int, char**) {
     RUN_TEST(test_world22_intro_water_exit_and_flagpole);
     RUN_TEST(test_world22_checkpoint_ending_respawn_and_hole_death);
     RUN_TEST(test_world22_water_cheep_frenzy);
+    RUN_TEST(test_world23_layout_room_terrain_blocks_and_coins);
+    RUN_TEST(test_world23_airborne_cheep_frenzy_stop_and_reset);
+    RUN_TEST(test_world23_checkpoint_flagpole_and_title_flow);
     return UNITY_END();
 }

@@ -19,7 +19,7 @@ namespace superpixelroot::rules {
 
 enum class LevelId : uint8_t {
     World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4,
-    World22 = 5, Count = 6
+    World22 = 5, World23 = 6, Count = 7
 };
 
 enum class RoomTheme : uint8_t {
@@ -139,6 +139,12 @@ struct LevelDef {
     int waterFrenzyRoom;
     int waterFrenzyStartX;
     int waterFrenzyStopX;
+    /// SMB1 airborne red Cheep-cheep frenzy (World 2-3 `$14` object):
+    /// room index, activation column (col 26) and stop column (col 197,
+    /// `$18` Stop_Frenzy). `flyingFrenzyRoom < 0` disables the spawner.
+    int flyingFrenzyRoom = -1;
+    int flyingFrenzyStartX = 0;
+    int flyingFrenzyStopX = -1;
 };
 
 const LevelDef& levelDef(LevelId id);
