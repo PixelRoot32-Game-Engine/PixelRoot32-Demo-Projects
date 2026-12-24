@@ -838,7 +838,9 @@ keeping score, coins, lives and power form:
   shared tileset gains only five flat tiles appended after 2-1: `water_wave`
   (non-solid white wave crest on the water surface row 2), `water_block`
   (solid green rock), `coral` (solid red coral), `water_pipe_top` and
-  `water_pipe_bottom`; the 1-1..2-1 exports stay byte-identical.
+  `water_pipe_bottom` (horizontal ribbed exit-pipe mouth, 2 tiles tall); the
+  old wide castle doorway tiles and old vertical pipe art were retired from
+  the shared tileset (82 cells), and the 1-1..2-1 exports stay byte-identical.
 - Start intro (room 0, Overworld): same pipe-intro layout as 1-2 (decorative
   castle cols 0..4, side pipe cols 10..13 rows 9..12, `autoIntro` walks the
   hero right into the pipe mouth local col 10 rows 11..12) -> room 1
@@ -858,7 +860,8 @@ keeping score, coins, lives and power form:
   rows8..12, x72 rows10..12, x129 rows9..12, x130 rows11..12, x131 rows2..4,
   x140 rows11..12, x141 rows9..12, x156 rows5..12, x164 rows5..12, x186
   rows11..12 and x187 rows10..12. 28 coins across the 11 SMB1 row_coins
-  objects; exit water pipe at local col 189 rows 7..8 (`RightIntoMouth`) ->
+  objects; horizontal exit water pipe (ribbed mouth facing left, 1 tile wide
+  x 2 tall) at local col 189 rows 7..8 (`RightIntoMouth`) ->
   room 2 `EmergeStanding` on the pipe (toX 4, feet row 11). Checkpoint page 5
   (`checkpointX = 80`).
 - Enemies/currents: 6 Bloopers at local (22,13), (46,11), (55,12), (83,10),
@@ -1166,8 +1169,14 @@ Verified:
   `f790.png`: ending-room pipe arrival with staircase; `f830.png`: hero at
   the pipe/staircase; `f870.png`: flagpole grab; `f930.png`: flagpole base,
   castle and 400 popup; viewer `v0.png` `VIEW 2-2 R1/3 COL 1/16` and
-  `v1.png` `VIEW 2-2 R2/3 COL 1/192`). Verification is bench captures +
-  host tests only; no human playthrough of 2-2 yet.
+  `v1.png` `VIEW 2-2 R2/3 COL 1/192`). Water-pipe/tileset fix: the exit pipe
+  is the horizontal ribbed mouth art (`p765_pipe.png` inspected: top light
+  half with dark ribs, bottom shade half with light strip) and the retired
+  wide castle doorway tiles are gone from `tileset.png` (82 cells; 1-1..2-1
+  exports still byte-identical); host 113/113 PASS, all four builds SUCCESS
+  with unchanged ESP32 size, bench `w22` over_16_7ms=0 final
+  px=450.00 py=193.00 score=8300. Verification is bench captures + host tests
+  only; no human playthrough of 2-2 yet.
 - Player animation adoption (iso tilemap demo pattern): `assets/PlayerSprites.{h,cpp}`
   wraps the Mario banks into `PlayerFrame{ sprite, flipX, footY }` tables and
   `drawPlayer` resolves poses instead of the old duplicated small/big
