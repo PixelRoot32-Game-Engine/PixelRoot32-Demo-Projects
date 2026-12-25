@@ -416,7 +416,7 @@ struct Vine {
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
-    static constexpr int kMaxCoins = 64;
+    static constexpr int kMaxCoins = 80;
     static constexpr int kMaxEnemies = 36;
     static constexpr int kMaxItems = 8;
     static constexpr int kMaxFireballs = 4;
@@ -661,6 +661,14 @@ static constexpr int kMaxLoops = 4;  ///< SMB1 loop commands per level (4-4 has 
         (16.0f - static_cast<float>(kBulletBillH)) * 0.5f;
     /// Off-screen erase margin beyond the camera edges (SMB1 OffscreenBoundsCheck).
     static constexpr float kBulletBillOffscreen = 16.0f;
+    /// SMB1 Bullet Bill frenzy (World 5-3 `$17` object, DoBulletBills /
+    /// Enemy17YPosData): one bill at a time, 32-tick ($20) timer, spawned
+    /// 32 px past the right screen edge at a rotating Y row (+8 px in
+    /// CheckpointEnemyID; the 14 px hitbox adds the barrel-centre offset).
+    static constexpr uint8_t kBulletBillFrenzyInterval = 0x20;
+    static constexpr float kBulletBillFrenzyEdgeOffset = 0x20;
+    static constexpr float kBulletBillFrenzyYPos[8] = {
+        0x40, 0x30, 0x90, 0x50, 0x20, 0x60, 0xA0, 0x70};
 
     // --- SMB1 beanstalk/vine and Coin Heaven (T15) --------------------------
     /// VineObjectHandler grows 1 px on frames where FrameCounter bit 1 is set
@@ -920,6 +928,8 @@ private:
     uint8_t waterFrenzySpawnCount_ = 0;  ///< spawned Cheeps (color parity)
     uint8_t flyingFrenzyTimer_ = 0;      ///< airborne Cheep spawn countdown
     uint8_t flyingFrenzySpawnCount_ = 0; ///< airborne Cheep spawn cursor
+    uint8_t bulletFrenzyTimer_ = 0;      ///< Bullet Bill frenzy spawn countdown
+    uint8_t bulletFrenzyYIndex_ = 0;     ///< Enemy17YPosData row cursor
     uint8_t collapseTimer_ = 0;       ///< ticks until the next bridge tile drops
     bool collapseNeeded_ = false;     ///< living boss: the bridge collapses
     bool underwaterOverride_ = false; ///< test/tool forced swim mode (no theme)
@@ -996,6 +1006,9 @@ private:
     void initCoins();
     void initPlatforms();
     MusicCue roomMusic() const;
+    /// SMB1 SecondaryHardMode: the level's forced flag (5-3/5-4) or the
+    /// session's PrimaryHardMode (which implies secondary in SMB1).
+    bool secondaryHard() const { return def().secondaryHardMode || hardMode_; }
 
     // --- Tick pieces ------------------------------------------------------
     void emitSfx(Sfx s);
@@ -1032,6 +1045,7 @@ private:
     bool touchesLava() const;
 
     void stepEnemies();
+    void stepBulletBillFrenzy();
     void stepWaterFrenzy();
     void stepFlyingFrenzy();
     void stepPiranha(Enemy& e);

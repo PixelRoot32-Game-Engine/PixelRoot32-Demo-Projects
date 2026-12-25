@@ -357,7 +357,8 @@ void World::armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
     boss.y = static_cast<float>(by) * 16.0f - static_cast<float>(kBossHeight);
     boss.dir = -1;
     boss.frameTimer = kBossJumpPeriod;
-    boss.breathTimer = kBossBreathTicks;
+    boss.breathTimer = static_cast<uint8_t>(
+        kBossBreathTicks - (secondaryHard() ? kFlameTimerHardCut : 0));
     boss.onGround = true;
 }
 
@@ -574,6 +575,8 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     waterFrenzySpawnCount_ = 0;
     flyingFrenzyTimer_ = 0;
     flyingFrenzySpawnCount_ = 0;
+    bulletFrenzyTimer_ = 0;
+    bulletFrenzyYIndex_ = 0;
     initCoins();
     initPlatforms();
     loadRoomObjects(room);
@@ -742,8 +745,18 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World43, true);
     } else if (level == LevelId::World43) {
         startLevelWithCard(LevelId::World44, true);
+    } else if (level == LevelId::World44) {
+        // World 4-4's retainer message moves on to World 5-1, keeping the
+        // hero's power form.
+        startLevelWithCard(LevelId::World51, true);
+    } else if (level == LevelId::World51) {
+        startLevelWithCard(LevelId::World52, true);
+    } else if (level == LevelId::World52) {
+        startLevelWithCard(LevelId::World53, true);
+    } else if (level == LevelId::World53) {
+        startLevelWithCard(LevelId::World54, true);
     } else {
-        // Last level implemented so far (World 4-4): back to the title,
+        // Last level implemented so far (World 5-4): back to the title,
         // keeping the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
@@ -1631,6 +1644,68 @@ void World::stepWaterFrenzy() {
     waterFrenzyTimer_ = kWaterFrenzyInterval - 1;
 }
 
+void World::stepBulletBillFrenzy() {
+    // SMB1 BulletBillCheepCheep / DoBulletBills: the `$17` frenzy objects
+    // (World 5-3 cols 18 and 82, Stop_Frenzy at col 141) fire Bullet Bills
+    // from 32 px past the right screen edge (Enemy17YPosData + 8 px) one at
+    // a time on the shared 32-tick FrenzyEnemyTimer. A bill already in flight
+    // holds the timer at 0 so the next one launches the tick after it leaves
+    // the screen (or is defeated).
+    const LevelDef& d = def();
+    if (d.bulletFrenzyRoom < 0 || room != d.bulletFrenzyRoom) return;
+    if (cameraX < static_cast<float>(d.bulletFrenzyStartX) * 16.0f) return;
+    if (d.bulletFrenzyStopX >= 0 &&
+        cameraX >= static_cast<float>(d.bulletFrenzyStopX) * 16.0f) {
+        return;
+    }
+    if (bulletFrenzyTimer_ > 0) {
+        --bulletFrenzyTimer_;
+        return;
+    }
+    int active = 0;
+    for (int i = 0; i < enemyCount; ++i) {
+        const Enemy& e = enemies[i];
+        if (e.spawned && e.state == EnemyState::Walk &&
+            e.type == EnemyType::BulletBill) {
+            ++active;
+        }
+    }
+    if (active > 0) return;
+    int slot = -1;
+    for (int i = 0; i < enemyCount; ++i) {
+        if (enemies[i].state == EnemyState::Dead) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (enemyCount >= kMaxEnemies) return;
+        slot = enemyCount++;
+    }
+    Enemy& e = enemies[slot];
+    e = Enemy{};
+    e.type = EnemyType::BulletBill;
+    e.state = EnemyState::Walk;
+    e.spawned = true;
+    e.spawnRoom = room;
+    e.w = kBulletBillW;
+    e.h = kBulletBillH;
+    e.dir = -1;
+    e.x = cameraX + static_cast<float>(kScreenW) + kBulletBillFrenzyEdgeOffset;
+    // Enemy17YPosData entry + 8 px (CheckpointEnemyID); the 14 px hitbox is
+    // centred in the 16 px cell (+1 px).
+    e.y = kBulletBillFrenzyYPos[bulletFrenzyYIndex_ & 7] + 8.0f +
+          kBulletBillBarrelCenterOffset;
+    e.baseY = e.y;
+    e.vx = -kBulletBillSpeed;
+    e.vy = 0.0f;
+    ++bulletFrenzyYIndex_;
+    emitSfx(Sfx::Firework);
+    // Reaches 0 after kBulletBillFrenzyInterval ticks (the spawn tick counts
+    // as 0).
+    bulletFrenzyTimer_ = kBulletBillFrenzyInterval - 1;
+}
+
 void World::stepFlyingFrenzy() {
     // SMB1 InitFlyingCheepCheep (World 2-3 `$14` FrenzyEnemyBuffer): the
     // area frenzy objects at cols 26/137 keep airborne red Cheep-cheeps
@@ -1694,6 +1769,7 @@ void World::stepFlyingFrenzy() {
 void World::stepEnemies() {
     stepWaterFrenzy();
     stepFlyingFrenzy();
+    stepBulletBillFrenzy();
     for (int i = 0; i < enemyCount; ++i) {
         Enemy& e = enemies[i];
         if (!e.spawned) {
@@ -1909,10 +1985,14 @@ void World::stepEnemies() {
             e.vx = static_cast<float>(e.dir) * kBulletBillSpeed;
             e.x += e.vx;
             ++e.animTicks;
+            // SMB1 OffscreenBoundsCheck: the right bound leaves room for the
+            // frenzy's PutAtRightExtent spawn 32 px off-screen when the bill
+            // heads left into view.
+            const float rightMargin = (e.dir < 0) ? kBulletBillFrenzyEdgeOffset
+                                                  : kBulletBillOffscreen;
             if (e.x + static_cast<float>(e.w) <
                     cameraX - kBulletBillOffscreen ||
-                e.x > cameraX + static_cast<float>(kScreenW) +
-                    kBulletBillOffscreen) {
+                e.x > cameraX + static_cast<float>(kScreenW) + rightMargin) {
                 e.state = EnemyState::Dead;
             }
             continue;
@@ -3183,7 +3263,10 @@ void World::handleWarps() {
 }
 
 bool World::standingOnPlatform(const Platform& p) const {
-    if (!player.onGround) return false;
+    // Underwater the hero swims (onGround stays false) and can still rest on
+    // or be pushed by a lift (5-2 water LargeLiftDown); on land the rider
+    // must be grounded.
+    if (!player.onGround && !underwater()) return false;
     const float feet = player.y + static_cast<float>(player.height);
     if (std::fabs(feet - p.y) > 2.0f) return false;
     const float cx = player.x + static_cast<float>(player.width) * 0.5f;
@@ -3278,7 +3361,7 @@ void World::stepPlatforms() {
 }
 
 void World::applyPlatformCarry() {
-    if (!player.onGround) return;
+    if (!player.onGround && !underwater()) return;
     for (int i = 0; i < platformCount; ++i) {
         const Platform& p = platforms[i];
         if (p.wrapped) continue;
@@ -3456,7 +3539,7 @@ void World::stepFlameStream() {
     const uint8_t idx = static_cast<uint8_t>(flameStreamSpawnCount_ & 7u);
     uint16_t timer = static_cast<uint16_t>(kFlameTimerData[idx]) +
                      kFlameTimerBase;
-    if (hardMode_) {
+    if (secondaryHard()) {
         timer = timer > kFlameTimerHardCut ? timer - kFlameTimerHardCut : 0;
     }
     flameStreamTimer_ = timer;
@@ -3469,11 +3552,13 @@ void World::stepFlameStream() {
 void World::stepFlames() {
     for (auto& f : flames) {
         if (!f.active) continue;
-        // SMB1 ProcBowserFlame: X_MoveForce -= 0x40 each tick; the flame moves
-        // left 1 px plus a borrow (2, 1, 1, 1 ... -> 1.25 px/tick) and drifts
+        // SMB1 ProcBowserFlame: X_MoveForce -= $40 (or $60 with
+        // SecondaryHardMode) each tick; the flame moves left 1 px plus a
+        // borrow (2, 1, 1, 1 ... -> 1.25 px/tick; 1.375 with $60) and drifts
         // 1 px/tick toward its FlameYPosData row.
-        const bool borrow = f.moveForce < 0x40;
-        f.moveForce = static_cast<uint8_t>(f.moveForce - 0x40);
+        const uint8_t force = secondaryHard() ? 0x60 : 0x40;
+        const bool borrow = f.moveForce < force;
+        f.moveForce = static_cast<uint8_t>(f.moveForce - force);
         f.x -= borrow ? 2.0f : 1.0f;
         if (f.yDir != 0) {
             const float target = static_cast<float>(f.targetY);
@@ -3645,7 +3730,8 @@ void World::stepBoss() {
             boss.mouthOpen = !boss.mouthOpen;
             spawnFlame(boss.x - 14.0f, boss.y + 8.0f, kFlameY[boss.breathCount & 3]);
             boss.breathCount = static_cast<uint8_t>((boss.breathCount + 1) & 3);
-            boss.breathTimer = kBossBreathTicks;
+            boss.breathTimer = static_cast<uint8_t>(
+                kBossBreathTicks - (secondaryHard() ? kFlameTimerHardCut : 0));
         }
     }
     if (overlapPlayer(boss.x, boss.y, kBossWidth, kBossHeight)) {

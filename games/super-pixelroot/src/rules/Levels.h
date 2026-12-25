@@ -21,7 +21,8 @@ enum class LevelId : uint8_t {
     World11 = 0, World12 = 1, World13 = 2, World14 = 3, World21 = 4,
     World22 = 5, World23 = 6, World24 = 7, World31 = 8, World32 = 9,
     World33 = 10, World34 = 11, World41 = 12, World42 = 13, World43 = 14,
-    World44 = 15, Count = 16
+    World44 = 15, World51 = 16, World52 = 17, World53 = 18, World54 = 19,
+    Count = 20
 };
 
 enum class RoomTheme : uint8_t {
@@ -166,6 +167,15 @@ struct LevelDef {
     /// SMB1 loop commands (World 4-4 maze): empty for every other level.
     const LoopDef* loops = nullptr;
     int loopCount = 0;
+    /// SMB1 Bullet Bill frenzy (World 5-3 `$17` objects): room index,
+    /// activation column (camera left page 18) and stop column (the col 141
+    /// Stop_Frenzy object). `bulletFrenzyRoom < 0` disables the spawner.
+    int bulletFrenzyRoom = -1;
+    int bulletFrenzyStartX = 0;
+    int bulletFrenzyStopX = -1;
+    /// SMB1 SecondaryHardMode forced on for World 5-3/5-4 (world 5 level >= 3):
+    /// flame speeds/cadence take the secondary parameters even in Normal Mode.
+    bool secondaryHardMode = false;
 };
 
 const LevelDef& levelDef(LevelId id);
