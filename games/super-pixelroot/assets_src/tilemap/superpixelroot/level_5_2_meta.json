@@ -1,0 +1,74 @@
+{
+ "question": 11,
+ "brick": 12,
+ "hard": 13,
+ "coin": 47,
+ "castle_wall": 26,
+ "ground_top": 59,
+ "ground_body": 42,
+ "ground_body_acc": 61,
+ "wave": 78,
+ "water_block": 79,
+ "coral": 80,
+ "water_pipe_top": 50,
+ "water_pipe_bottom": 55,
+ "cloud_block": 72,
+ "cannons": [
+  [
+   17,
+   7,
+   2
+  ],
+  [
+   107,
+   11,
+   2
+  ]
+ ],
+ "trampolines": [
+  [
+   25,
+   11
+  ]
+ ],
+ "currents": [
+  [
+   21,
+   5
+  ],
+  [
+   27,
+   5
+  ],
+  [
+   37,
+   3
+  ],
+  [
+   41,
+   3
+  ]
+ ],
+ "hidden_coin": [
+  84,
+  9
+ ],
+ "pipeseeds": [
+  [
+   55,
+   10
+  ],
+  [
+   115,
+   11
+  ],
+  [
+   173,
+   11
+  ],
+  [
+   62,
+   22
+  ]
+ ]
+}

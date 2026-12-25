@@ -1,0 +1,15 @@
+{
+ "question": 11,
+ "hard": 13,
+ "coin": 47,
+ "ground_top": 59,
+ "ground_body": 42,
+ "ground_body_accent": 61,
+ "athletic_top": 66,
+ "athletic_shaft": 68,
+ "bullet_frenzy": [
+  18,
+  82,
+  141
+ ]
+}
