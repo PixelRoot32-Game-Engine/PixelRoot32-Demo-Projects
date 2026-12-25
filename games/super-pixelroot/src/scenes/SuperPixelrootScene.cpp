@@ -56,6 +56,9 @@
 #include "generated/tilemaps/superpixelroot_level_6_2.h"
 #include "generated/tilemaps/superpixelroot_level_6_3.h"
 #include "generated/tilemaps/superpixelroot_level_6_4.h"
+#include "generated/tilemaps/superpixelroot_level_7_1.h"
+#include "generated/tilemaps/superpixelroot_level_7_3.h"
+#include "generated/tilemaps/superpixelroot_level_7_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -363,6 +366,51 @@ const LevelVisuals kLevelVisuals[] = {
         &level_6_4::behavior_layers[0],
         &level_6_4::init,
         160 * 15,
+    },
+    {
+        // World 7-1: main 192x15 Overworld + underground bonus 16x15 in one
+        // 192x30 scene; foreground holds the 5 Piranha pipes and the bonus
+        // exit pipe mouth. Cannons, coins and Bullet Bills drawn by the scene.
+        &level_7_1::background,
+        &level_7_1::foreground,
+        &level_7_1::SUPERPIXELROOT_LEVEL_7_1_ROOM_LAYER,
+        &level_7_1::behavior_layers[0],
+        &level_7_1::init,
+        192 * 30,
+    },
+    {
+        // World 7-2: identical SMB1 streams to 2-2 (area $29 intro, $01 water,
+        // $25 page 11 ending); D4 reuses the existing level_2_2 scene symbols.
+        // 14 enemies, water/coin/current tables live in kLevel72.
+        &level_2_2::background,
+        &level_2_2::foreground,
+        &level_2_2::SUPERPIXELROOT_LEVEL_2_2_ROOM_LAYER,
+        &level_2_2::behavior_layers[0],
+        &level_2_2::init,
+        192 * 30,
+    },
+    {
+        // World 7-3: one 237x15 Athletic room (clouds, tree ledges, bridge
+        // rail/deck rows, pillars, staircase capped at 8, foreground wall,
+        // flagpole and tall castle; flying Paratroopas drawn by the scene).
+        &level_7_3::background,
+        nullptr,
+        &level_7_3::SUPERPIXELROOT_LEVEL_7_3_ROOM_LAYER,
+        &level_7_3::behavior_layers[0],
+        &level_7_3::init,
+        237 * 15,
+    },
+    {
+        // World 7-4: one 224x15 castle room (gray bricks, 1 hard fire-bar
+        // pivot; 4 lava pools, 2 flimsy lifts, 1 fire bar, 2 Podoboos, flame
+        // stream, 6 grouped loop checks, bridge/axe, Bowser and retainer
+        // drawn dynamically by the scene).
+        &level_7_4::background,
+        nullptr,
+        &level_7_4::SUPERPIXELROOT_LEVEL_7_4_ROOM_LAYER,
+        &level_7_4::behavior_layers[0],
+        &level_7_4::init,
+        224 * 15,
     },
 };
 
@@ -1155,7 +1203,7 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> ... -> 5-4 -> 6-1 -> 6-2 -> 6-3 -> 6-4
+    // it). Start: next level (1-1 -> ... -> 6-4 -> 7-1 -> 7-2 -> 7-3 -> 7-4
     // -> 1-1), always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
@@ -1194,6 +1242,10 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World61) ? rules::LevelId::World62
             : (world.level == rules::LevelId::World62) ? rules::LevelId::World63
             : (world.level == rules::LevelId::World63) ? rules::LevelId::World64
+            : (world.level == rules::LevelId::World64) ? rules::LevelId::World71
+            : (world.level == rules::LevelId::World71) ? rules::LevelId::World72
+            : (world.level == rules::LevelId::World72) ? rules::LevelId::World73
+            : (world.level == rules::LevelId::World73) ? rules::LevelId::World74
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }
@@ -2093,7 +2145,10 @@ void SuperPixelrootScene::drawEnemies(pr32::graphics::Renderer& renderer) {
                 // Koopa art is 16x24 (NES size) bottom-aligned in its 16x32
                 // cell, so the 24 px hitbox lines up with the feet and cap.
                 uint8_t base = red ? kKoopaRedWalk0 : kKoopaWalk0;
-                if (e.type == rules::EnemyType::ParatroopaGreen) base = kKoopaParaWalk0;
+                if (e.type == rules::EnemyType::ParatroopaGreen ||
+                    e.type == rules::EnemyType::ParatroopaGreenFly) {
+                    base = kKoopaParaWalk0;
+                }
                 if (e.type == rules::EnemyType::ParatroopaRed) base = kKoopaRedParaWalk0;
                 const Sprite4bpp* spr =
                     &kEnemies[base + (e.animTicks / 8) % kKoopaWalkFrames];

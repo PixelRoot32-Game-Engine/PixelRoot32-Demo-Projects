@@ -1179,6 +1179,215 @@ const LevelDef kLevel64 = {
     -1, 0, -1, true, -1,
 };
 
+// ---------------------------------------------------------------------------
+// World 7-1: room 0 main (192x15 Overworld, SMB1 L_GroundArea20) + room 1
+// underground bonus (16x15 Underground sub-room, L_UndergroundArea3 page 0).
+// 400 s; 51 blocks (40 main + 11 bonus) + hidden 1-Up (93,5); 19 bonus coins;
+// 15 enemies (10 stream incl. 4 hard-only + 5 Piranha); 13 Turtle Cannons
+// (double stacks at 28/56/146); trampoline (151,11); foreground pipe layer;
+// warp pipe (93,10) -> bonus, bonus exit mouth -> main pipe 115 (emerge col
+// 116 feet row 11); flagpole 179, end castle 183, checkpoint col 96.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms71[] = {
+    {RoomTheme::Overworld, 192, 15, ld::level_7_1::kRoomSolid0, false},
+    {RoomTheme::Underground, 16, 15, ld::level_7_1::kRoomSolid1, true},
+};
+
+const WarpDef kWarps71[] = {
+    // Main warp pipe (cols 93..94, top row 10): press Down -> drop into the
+    // underground bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 93, 10, 0, 1, WarpArrival::DropFromTop, 2, 0},
+    // Bonus exit mouth (cols 13..15, rows 11..12): walk right -> emerge on
+    // the main return pipe (cols 115..116, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding,
+     116, 11},
+};
+
+const LevelDef kLevel71 = {
+    "7-1",
+    kRooms71, 2,
+    0, 2, 13,
+    ld::level_7_1::kBlocks, ld::level_7_1::kBlockCount,
+    ld::level_7_1::kHiddenBlocks, ld::level_7_1::kHiddenBlocksCount,
+    ld::level_7_1::kEnemies, ld::level_7_1::kEnemyCount,
+    ld::level_7_1::kCoins, ld::level_7_1::kCoinCount,
+    nullptr, 0,
+    ld::level_7_1::kPlatforms, ld::level_7_1::kPlatformCount,
+    ld::level_7_1::kTrampolines, ld::level_7_1::kTrampolineCount,
+    ld::level_7_1::kLava, ld::level_7_1::kLavaCount,
+    ld::level_7_1::kFireBars, ld::level_7_1::kFireBarCount,
+    ld::level_7_1::kPodoboos, ld::level_7_1::kPodobooCount,
+    ld::level_7_1::kCurrents, ld::level_7_1::kCurrentCount,
+    ld::level_7_1::kCorals, ld::level_7_1::kCoralCount,
+    ld::level_7_1::kCannons, ld::level_7_1::kCannonCount,
+    ld::level_7_1::kTexts, ld::level_7_1::kTextCount,
+    kWarps71, 2,
+    0, 179, 2, 12, 183, 8,
+    false, 96, -1,
+    7, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 7-2: same SMB1 streams as 2-2 (area `$29` intro -> `$01` L_WaterArea2
+// -> `$25` page 11 ending; D4 reuses the level_2_2 tilemap scene). 400 s; 0
+// blocks; 28 coins, 3 currents, 14 enemies (13 effective Bloopers + ending
+// Piranha; the raw (1,71,10) never spawns); water Cheep frenzy room 1 cols
+// 80..192; intro 16x15, water 192x15, ending 32x15; checkpoint 80, ending
+// flagpole 22 / castle 26; secondary hard on (13 Bloopers, 4-Cheep cap,
+// 16-tick Blooper steering).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms72[] = {
+    {RoomTheme::Overworld, 16, 15, ld::level_7_2::kRoomSolid0, false},
+    {RoomTheme::Underwater, 192, 15, ld::level_7_2::kRoomSolid1, false},
+    {RoomTheme::Overworld, 32, 15, ld::level_7_2::kRoomSolid2, true},
+};
+
+const WarpDef kWarps72[] = {
+    // Intro pipe mouth (local col 10, rows 11..12): auto-walk right -> drop
+    // into the water room at column 2.
+    {0, WarpTrigger::RightIntoMouth, 10, 11, 2, 1, WarpArrival::DropFromTop, 2, 0},
+    // Water exit pipe at local col 189, rows 7..8: swim right -> emerge on
+    // the ending room's pipe (cols 3..4, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 189, 7, 2, 2, WarpArrival::EmergeStanding, 4, 11},
+};
+
+const LevelDef kLevel72 = {
+    "7-2",
+    kRooms72, 3,
+    0, 6, 13,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_7_2::kEnemies, ld::level_7_2::kEnemyCount,
+    ld::level_7_2::kCoins, ld::level_7_2::kCoinCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_7_2::kCurrents, ld::level_7_2::kCurrentCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    kWarps72, 2,
+    2, 22, 2, 12, 26, 8,
+    true, 80, -1,
+    7, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, 1, 80, 192,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 7-3: one 237x15 Athletic room (SMB1 L_GroundArea8 / E_GroundArea8,
+// shared with 2-3, area `$27`, header `$90 $11`). 300 s; 1 power `?` at
+// (102,5); 35 coins; 7 placed `$4x` enemies (1 green Koopa, 3 red Koopas, 1
+// jumping green Paratroopa `$0e` and 2 flying green Paratroopas `$10` =
+// ParatroopaGreenFly); airborne red Cheep frenzy 26..197; checkpoint col 112;
+// flagpole 225; tall castle 230; foreground wall cols 228..236; no
+// warps/platforms/trampolines/pipes; secondary hard on.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms73[] = {
+    {RoomTheme::Athletic, 237, 15, ld::level_7_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel73 = {
+    "7-3",
+    kRooms73, 1,
+    0, 2, 13,
+    ld::level_7_3::kBlocks, ld::level_7_3::kBlockCount,
+    ld::level_7_3::kHiddenBlocks, ld::level_7_3::kHiddenBlocksCount,
+    ld::level_7_3::kEnemies, ld::level_7_3::kEnemyCount,
+    ld::level_7_3::kCoins, ld::level_7_3::kCoinCount,
+    nullptr, 0,
+    ld::level_7_3::kPlatforms, ld::level_7_3::kPlatformCount,
+    ld::level_7_3::kTrampolines, ld::level_7_3::kTrampolineCount,
+    ld::level_7_3::kLava, ld::level_7_3::kLavaCount,
+    ld::level_7_3::kFireBars, ld::level_7_3::kFireBarCount,
+    ld::level_7_3::kPodoboos, ld::level_7_3::kPodobooCount,
+    ld::level_7_3::kCurrents, ld::level_7_3::kCurrentCount,
+    ld::level_7_3::kCorals, ld::level_7_3::kCoralCount,
+    ld::level_7_3::kCannons, ld::level_7_3::kCannonCount,
+    ld::level_7_3::kTexts, ld::level_7_3::kTextCount,
+    nullptr, 0,
+    0, 225, 2, 12, 230, 8,
+    false, 112, -1,
+    7, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+    0, 26, 197,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 7-4: one 224x15 Castle room (SMB1 L_CastleArea5 / E_CastleArea5, area
+// `$64`, header `$5b $07`). 400 s; 1113 gray castle brick cells + 1 hard
+// EmptyBlock pivot at (103,7); 0 blocks/coins/hidden/enemies; 4 lava pools;
+// 1 short slow clockwise fire bar; 2 Podoboos; 2 flimsy lifts at (18,7) and
+// (22,8); Bowser's Flame stream from col 182; fake Bowser world 7 = Hammer
+// Bro (fakeKind 7: hammers, no breath) at (199,10) on the bridge 192/10/13;
+// axe (205,8), chain (204,9) and retainer col 217 blank/meta only. D3: 6 loop
+// commands in 2 groups of 3 (`puzzle` 1: bottom/middle/top around marker A
+// (28,10); `puzzle` 2: top/middle/top around marker B (96,13)); any miss in
+// a group triggers ONE loopback after its 3rd check. No checkpoint, flagpole,
+// castle or warps; secondary hard on.
+// ---------------------------------------------------------------------------
+
+const LoopDef kLoops74[] = {
+    // Puzzle 1 (triggers 47/63/79): feet rows 13 -> 10 -> 6; dest marker A.
+    {0, 47, 13, 28, 10, 1},
+    {0, 63, 10, 28, 10, 1},
+    {0, 79, 6, 28, 10, 1},
+    // Puzzle 2 (triggers 111/127/143): feet rows 6 -> 10 -> 6; dest marker B.
+    {0, 111, 6, 96, 13, 2},
+    {0, 127, 10, 96, 13, 2},
+    {0, 143, 6, 96, 13, 2},
+};
+
+const RoomDef kRooms74[] = {
+    {RoomTheme::Castle, 224, 15, ld::level_7_4::kRoomSolid0, false},
+};
+
+const LevelDef kLevel74 = {
+    "7-4",
+    kRooms74, 1,
+    0, 2, 7,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_7_4::kPlatforms, ld::level_7_4::kPlatformCount,
+    nullptr, 0,
+    ld::level_7_4::kLava, ld::level_7_4::kLavaCount,
+    ld::level_7_4::kFireBars, ld::level_7_4::kFireBarCount,
+    ld::level_7_4::kPodoboos, ld::level_7_4::kPodobooCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    -1, 0, 0, 0, 0, 0,
+    false, -1, -1,
+    7, 0, 199, 10, 205, 8, 192, 10, 13,
+    400, 182,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    kLoops74, 6,
+    -1, 0, -1, true, -1,
+};
+
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
@@ -1206,6 +1415,10 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World62: return kLevel62;
         case LevelId::World63: return kLevel63;
         case LevelId::World64: return kLevel64;
+        case LevelId::World71: return kLevel71;
+        case LevelId::World72: return kLevel72;
+        case LevelId::World73: return kLevel73;
+        case LevelId::World74: return kLevel74;
         default: return kLevel11;
     }
 }
@@ -1235,7 +1448,11 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World61: return LevelId::World62;
         case LevelId::World62: return LevelId::World63;
         case LevelId::World63: return LevelId::World64;
-        case LevelId::World64: return LevelId::World11;
+        case LevelId::World64: return LevelId::World71;
+        case LevelId::World71: return LevelId::World72;
+        case LevelId::World72: return LevelId::World73;
+        case LevelId::World73: return LevelId::World74;
+        case LevelId::World74: return LevelId::World11;
         default: return LevelId::World11;
     }
 }

@@ -138,7 +138,11 @@ enum class EnemyType : uint8_t {
     Spiny,
     /// SMB1 Bullet Bill fired by a Turtle Cannon: straight flight, immune to
     /// fireballs; the cannon holds fire while the hero is right next to it.
-    BulletBill
+    BulletBill,
+    /// SMB1 `$10` GreenParatroopaFly (World 7-3 cols 140/156): horizontal
+    /// flight with the XMove counter ramp/reversal and a +/-1 px vertical
+    /// every-fourth-tick sway, no gravity and no floor dependency.
+    ParatroopaGreenFly
 };
 enum class EnemyState : uint8_t {
     Inactive, Walk, Squashed, ShellIdle, ShellMoving, Piranha, Dead
@@ -188,6 +192,10 @@ struct Enemy {
     /// SMB1 ShellChainCounter for a moving shell: enemies defeated by this
     /// kick award 500, 800, 1000, 2000, 4000, 5000, 8000, then 1-UP each.
     uint8_t shellChain = 0;
+    /// SMB1 GreenParatroopaFly XMovePrimaryCounter / XMoveSecondaryCounter
+    /// (secondary doubles as the 4.4 fixed horizontal speed, max $13).
+    uint8_t flyPrimary = 0;
+    uint8_t flySecondary = 0;
 };
 
 enum class ItemType : uint8_t { Mushroom, OneUp, FireFlower, Star };
@@ -427,13 +435,13 @@ public:
     static constexpr int kMaxTrampolines = 4;
     static constexpr int kMaxLava = 8;
     static constexpr int kMaxFireBars = 12;
-static constexpr int kMaxLoops = 4;  ///< SMB1 loop commands per level (4-4 has 2)
+    static constexpr int kMaxLoops = 6;  ///< SMB1 loop commands (4-4: 2, 7-4: 6)
     static constexpr int kMaxPodoboos = 8;
     static constexpr int kMaxFlames = 4;
     static constexpr int kMaxHammers = 4;
     static constexpr int kMaxCurrents = 5;  ///< SMB1 whirlpool slots
     static constexpr int kMaxCorals = 8;
-    static constexpr int kMaxCannons = 6;   ///< SMB1 Cannon_Offset cycles 0..5
+    static constexpr int kMaxCannons = 16;  ///< 7-1: 13 stacks (SMB1 ring 6 slots)
     static constexpr int kMaxVines = 4;
     static constexpr int kMaxFireworks = 6;
 
@@ -979,9 +987,11 @@ private:
     uint8_t vineReturnRoom_ = 0;
     uint8_t vineReturnTx_ = 0;
     uint8_t vineReturnBlockTy_ = 0;
-    /// World 4-4 loop commands: armed once the hero is left of the trigger
-    /// column (re-armed on every loop-back).
+    /// Loop commands: legacy 4-4 entries are armed once the hero is left of
+    /// the trigger column (re-armed on every loop-back); nonzero `puzzle`
+    /// entries record a pass/fail verdict until the group's last check acts.
     bool loopArmed_[kMaxLoops] = {};
+    bool loopPassed_[kMaxLoops] = {};
 
     // --- Setup ------------------------------------------------------------
     void startLevel(LevelId id, bool keepPlayerPower);
@@ -1030,6 +1040,12 @@ private:
     void handleFlagpole();
     void handleWarps();
     void handleLoops();
+    /// Loops: reset all armed/verdict state (startLevel / room reload).
+    void resetLoopState();
+    /// Loops: teleport to destTileX/destFeetRow, rewind camera, rebuild the
+    /// room's blocks/enemies/fire bars/Podoboos/boss and play Sfx::Pipe.
+    void performLoopback(const LoopDef& lp);
+    void stepFlyingParatroopa(Enemy& e);
     bool standingOnPlatform(const Platform& p) const;
     bool canShiftPlayerX(float dx) const;
     void stepPlatforms();

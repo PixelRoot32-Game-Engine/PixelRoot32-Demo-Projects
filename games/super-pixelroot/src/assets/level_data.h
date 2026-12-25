@@ -4527,8 +4527,8 @@ inline constexpr EnemyDef kEnemies[] = {
     {0, 79, 10, 2, 0},
     {0, 95, 10, 2, 0},
     {0, 119, 13, 2, 0},
-    {0, 140, 8, 4, 0},
-    {0, 156, 10, 4, 0},
+    {0, 140, 8, 13, 0},
+    {0, 156, 10, 13, 0},
 };
 inline constexpr int kEnemyCount = 7;
 inline constexpr CoinDef kCoins[] = {

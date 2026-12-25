@@ -78,6 +78,7 @@ HurtBox enemyHurtBox(const Enemy& e) {
         case EnemyType::Koopa:
         case EnemyType::RedKoopa:
         case EnemyType::ParatroopaGreen:
+        case EnemyType::ParatroopaGreenFly:
         case EnemyType::ParatroopaRed:
         case EnemyType::Buzzy:
         case EnemyType::Lakitu:
@@ -126,6 +127,7 @@ uint16_t enemyPoints(EnemyType type) {
         case EnemyType::Lakitu:
             return 200;
         case EnemyType::ParatroopaGreen:
+        case EnemyType::ParatroopaGreenFly:
         case EnemyType::ParatroopaRed:
             return 400;
         case EnemyType::HammerBro:
@@ -218,6 +220,7 @@ void World::buildEnemies(uint8_t roomIndex) {
             case 10: e.type = EnemyType::HammerBro; break;
             case 11: e.type = EnemyType::Lakitu; break;
             case 12: e.type = EnemyType::Spiny; break;
+            case 13: e.type = EnemyType::ParatroopaGreenFly; break;
             default: e.type = EnemyType::Goomba; break;
         }
         // SMB1 Hard Mode: Little Goombas (single and group entries) become
@@ -476,7 +479,9 @@ void World::buildCorals(uint8_t roomIndex) {
 
 void World::buildCannons(uint8_t roomIndex) {
     // Turtle Cannons: solid objects that fire Bullet Bills (SMB1
-    // BulletBillCannon / SetupCannon). Up to 6 per room (Cannon_Offset).
+    // BulletBillCannon / SetupCannon). SMB1 renders all cannon stacks and
+    // cycles Cannon_Offset 0..5 only for which cannons are processed at once;
+    // the port keeps every authored stack (kMaxCannons 16, World 7-1 has 13).
     cannonCount = 0;
     const LevelDef& d = def();
     for (int i = 0; i < d.cannonCount && cannonCount < kMaxCannons; ++i) {
@@ -609,7 +614,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
     paused = false;
     freezeTick_ = false;
     checkpointReached_ = false;
-    for (int i = 0; i < kMaxLoops; ++i) loopArmed_[i] = true;
+    resetLoopState();
     underwaterOverride_ = false;
     inCurrent_ = false;
     phase = Phase::Playing;
@@ -767,8 +772,18 @@ void World::advanceLevel() {
     } else if (level == LevelId::World63) {
         startLevelWithCard(LevelId::World64, true);
     } else if (level == LevelId::World64) {
-        // World 6-4's retainer message: SMB1 would show the WORLD 7-1 card,
-        // but World 7 is not implemented (D8), so return to the title with
+        // World 6-4's retainer message moves on to World 7-1 behind the
+        // WORLD 7-1 card, keeping the hero's power form (D9).
+        startLevelWithCard(LevelId::World71, true);
+    } else if (level == LevelId::World71) {
+        startLevelWithCard(LevelId::World72, true);
+    } else if (level == LevelId::World72) {
+        startLevelWithCard(LevelId::World73, true);
+    } else if (level == LevelId::World73) {
+        startLevelWithCard(LevelId::World74, true);
+    } else if (level == LevelId::World74) {
+        // World 7-4's retainer message: SMB1 would show the WORLD 8-1 card,
+        // but World 8 is not implemented (D8), so return to the title with
         // the run reset, keeping the session Hard Mode unlock / world select.
         lives = 3;
         score = 0;
@@ -884,6 +899,7 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     waterFrenzySpawnCount_ = 0;
     flyingFrenzyTimer_ = 0;
     flyingFrenzySpawnCount_ = 0;
+    resetLoopState();
     ++levelRevision;
     musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
 }
@@ -1926,6 +1942,11 @@ void World::stepEnemies() {
             ++e.animTicks;
             continue;
         }
+        if (e.type == EnemyType::ParatroopaGreenFly &&
+            e.state == EnemyState::Walk) {
+            stepFlyingParatroopa(e);
+            continue;
+        }
         if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) continue;
         if (e.state == EnemyState::Squashed) {
             if (e.type == EnemyType::HammerBro ||
@@ -2155,6 +2176,39 @@ void World::stepPiranha(Enemy& e) {
             break;
     }
     e.y = static_cast<float>(e.spawnFeetRow) * 16.0f - static_cast<float>(e.emerge);
+    ++e.animTicks;
+}
+
+void World::stepFlyingParatroopa(Enemy& e) {
+    // SMB1 MoveFlyGreenPTroopa: XMoveCntr_GreenPTroopa (secondary max $13,
+    // updated every 4th frame) + MoveWithXMCntrs horizontal flight + the
+    // every-4th-frame +/-1 px vertical sway from FrameCounter bit 6. No
+    // gravity and no tile/floor collision.
+    const uint8_t fc = static_cast<uint8_t>(frameCounter_ & 0xFF);
+    if ((fc & 0x03) == 0) {
+        if ((e.flyPrimary & 0x01) == 0) {
+            if (e.flySecondary == 0x13) {
+                ++e.flyPrimary;
+            } else {
+                ++e.flySecondary;
+            }
+        } else if (e.flySecondary == 0) {
+            ++e.flyPrimary;
+        } else {
+            --e.flySecondary;
+        }
+    }
+    // MoveWithXMCntrs: primary d1 set moves right, otherwise left; the
+    // secondary counter is the 4.4 fixed speed (0..$13 = 0..19/16 px/tick).
+    const bool right = (e.flyPrimary & 0x02) != 0;
+    e.dir = right ? 1 : -1;
+    e.x += static_cast<float>(e.dir) *
+           (static_cast<float>(e.flySecondary) / 16.0f);
+    if ((fc & 0x03) == 0) {
+        e.y += (fc & 0x40) ? 1.0f : -1.0f;
+    }
+    e.vx = 0.0f;
+    e.vy = 0.0f;
     ++e.animTicks;
 }
 
@@ -2999,6 +3053,7 @@ void World::stepPlayerEnemyInteractions() {
                     // Cheep-cheeps and Blooper award their table value.
                     chainStomp = (e.type == EnemyType::Goomba);
                 } else if (e.type == EnemyType::ParatroopaGreen ||
+                           e.type == EnemyType::ParatroopaGreenFly ||
                            e.type == EnemyType::ParatroopaRed) {
                     // Stomping a Paratroopa removes its wings; it becomes a
                     // green Koopa Troopa (red ones fall and walk like green)
@@ -3129,6 +3184,45 @@ void World::updateCamera() {
 // Level triggers
 // ---------------------------------------------------------------------------
 
+void World::resetLoopState() {
+    for (int i = 0; i < kMaxLoops; ++i) {
+        loopArmed_[i] = true;
+        loopPassed_[i] = false;
+    }
+}
+
+void World::performLoopback(const LoopDef& lp) {
+    // SMB1 ExecGameLoopback: four pages back to the loop start (standing on
+    // the destination surface) and reload the room's objects/hazards
+    // (KillAllEnemies + area reload).
+    const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
+    player.height = standH;
+    player.crouching = false;
+    player.skidding = false;
+    player.climbing = false;
+    player.x = static_cast<float>(lp.destTileX) * 16.0f + 8.0f -
+               static_cast<float>(player.width) * 0.5f;
+    player.y = static_cast<float>(lp.destFeetRow) * 16.0f -
+               static_cast<float>(standH);
+    player.vx = 0.0f;
+    player.vy = 0.0f;
+    player.onGround = true;
+    player.animTicks = 0;
+    player.animDistance = 0.0f;
+    const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
+    float cam = player.x + static_cast<float>(player.width) * 0.5f -
+                kCameraAnchor;
+    if (cam < 0.0f) cam = 0.0f;
+    if (cam > maxCam) cam = maxCam;
+    cameraX = cam;
+    buildBlocks(room);
+    buildEnemies(room);
+    buildFireBars(room);
+    buildPodoboos(room);
+    buildBossRoom(room);
+    emitSfx(Sfx::Pipe);
+}
+
 void World::handleLoops() {
     const LevelDef& d = def();
     for (int i = 0; i < d.loopCount && i < kMaxLoops; ++i) {
@@ -3145,37 +3239,48 @@ void World::handleLoops() {
         const float feet = player.y + static_cast<float>(player.height);
         const bool onSpot = player.onGround &&
             std::fabs(feet - static_cast<float>(lp.reqFeetRow) * 16.0f) <= 1.5f;
-        if (onSpot) continue;   // the hero took the correct path
-        // SMB1 ExecGameLoopback: four pages back to the loop start (standing
-        // on the destination surface) and reload the room's objects/hazards
-        // (KillAllEnemies + area reload).
-        loopArmed_[i] = true;
-        const int standH = player.big ? kPlayerBigHeight : kPlayerSmallHeight;
-        player.height = standH;
-        player.crouching = false;
-        player.skidding = false;
-        player.climbing = false;
-        player.x = static_cast<float>(lp.destTileX) * 16.0f + 8.0f -
-                   static_cast<float>(player.width) * 0.5f;
-        player.y = static_cast<float>(lp.destFeetRow) * 16.0f -
-                   static_cast<float>(standH);
-        player.vx = 0.0f;
-        player.vy = 0.0f;
-        player.onGround = true;
-        player.animTicks = 0;
-        player.animDistance = 0.0f;
-        const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
-        float cam = player.x + static_cast<float>(player.width) * 0.5f -
-                    kCameraAnchor;
-        if (cam < 0.0f) cam = 0.0f;
-        if (cam > maxCam) cam = maxCam;
-        cameraX = cam;
-        buildBlocks(room);
-        buildEnemies(room);
-        buildFireBars(room);
-        buildPodoboos(room);
-        buildBossRoom(room);
-        emitSfx(Sfx::Pipe);
+
+        if (lp.puzzle == 0) {
+            // Legacy immediate loop (World 4-4): pass keeps going, miss loops
+            // back at once.
+            if (onSpot) continue;
+            loopArmed_[i] = true;
+            performLoopback(lp);
+            return;
+        }
+
+        // Grouped tally (World 7-4): record this check's verdict; only the
+        // group's LAST entry acts (all passed -> reset and continue; any
+        // miss -> ONE loopback to the shared destination after reset).
+        loopPassed_[i] = onSpot;
+        int last = i;
+        bool allPassed = true;
+        for (int j = 0; j < d.loopCount && j < kMaxLoops; ++j) {
+            const LoopDef& other = d.loops[j];
+            if (other.room != lp.room || other.puzzle != lp.puzzle) continue;
+            if (j > last) last = j;
+            if (!loopPassed_[j]) allPassed = false;
+        }
+        if (i != last) continue;
+        if (allPassed) {
+            // All three passed: reset the tally; disarm each check so it
+            // only re-arms once the hero is back to its left (the hero is
+            // past these checks and moves on to the next puzzle).
+            for (int j = 0; j < d.loopCount && j < kMaxLoops; ++j) {
+                const LoopDef& other = d.loops[j];
+                if (other.room != lp.room || other.puzzle != lp.puzzle) continue;
+                loopArmed_[j] = false;
+                loopPassed_[j] = false;
+            }
+            continue;
+        }
+        performLoopback(lp);
+        for (int j = 0; j < d.loopCount && j < kMaxLoops; ++j) {
+            const LoopDef& other = d.loops[j];
+            if (other.room != lp.room || other.puzzle != lp.puzzle) continue;
+            loopArmed_[j] = true;
+            loopPassed_[j] = false;
+        }
         return;
     }
 }

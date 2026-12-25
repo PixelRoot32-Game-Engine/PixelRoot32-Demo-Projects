@@ -10,10 +10,10 @@
 // driver, no audio device) unless --window is passed.
 //
 // Options:
-//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | w23 | w24 | w31 | w32 | w33 | w34 | w41 | w42 | w43 | w44 | w51 | w52 | w53 | w54 | w61 | w62 | w63 | w64 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
+//   scenario      idle | walk | runjump | pipe | viewer | bonus | full | auto | w12 | w13 | w14 | w21 | w22 | w23 | w24 | w31 | w32 | w33 | w34 | w41 | w42 | w43 | w44 | w51 | w52 | w53 | w54 | w61 | w62 | w63 | w64 | w71 | w72 | w73 | w74 | underground | slide | crawl | title | trampoline | castle | boss | ending | underwater | leaping | water | buzzy | hardmode | hammerbro | lakitu | bulletbill | vine | climb | anim | pause
 //                 (default: runjump)
 //   frames        frame count override
-//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22) | 2-3 (or 23) | 2-4 (or 24) | 3-1 (or 31) | 3-2 (or 32) | 3-3 (or 33) | 3-4 (or 34) | 4-1 (or 41) | 4-2 (or 42) | 4-3 (or 43) | 4-4 (or 44) | 5-1 (or 51) | 5-2 (or 52) | 5-3 (or 53) | 5-4 (or 54) | 6-1 (or 61) | 6-2 (or 62) | 6-3 (or 63) | 6-4 (or 64); default 1-1
+//   --level <id>  start in a level: 1-1 (or 11) | 1-2 (or 12) | 1-3 (or 13) | 1-4 (or 14) | 2-1 (or 21) | 2-2 (or 22) | 2-3 (or 23) | 2-4 (or 24) | 3-1 (or 31) | 3-2 (or 32) | 3-3 (or 33) | 3-4 (or 34) | 4-1 (or 41) | 4-2 (or 42) | 4-3 (or 43) | 4-4 (or 44) | 5-1 (or 51) | 5-2 (or 52) | 5-3 (or 53) | 5-4 (or 54) | 6-1 (or 61) | 6-2 (or 62) | 6-3 (or 63) | 6-4 (or 64) | 7-1 (or 71) | 7-2 (or 72) | 7-3 (or 73) | 7-4 (or 74); default 1-1
 //   --room <n>    with --level, start in a room of that level (default 0)
 //   --teleport <x>,<feetY>   teleport the player (room-local pixels) after start
 //   --csv <path>  per-frame CSV (frame,update_us,draw_us,total_us,state...)
@@ -125,7 +125,30 @@
 //   w64       start in World 6-4: start stairs, first lava pool, corridor fire
 //             bars, wider hall + hanging bars, hidden-block room floor,
 //             bridge (Bloober Bowser); grab the axe: bridge collapse, retainer
-//             message and title (session unlock kept)
+//             message and the WORLD 7-1 card keeping power
+//   w71       start in World 7-1: start castle/ground, cannon 19, bricks/query
+//             rows 27..29 + 39..42, cannons 56/64/68, pipe 76 + Piranha, warp
+//             pipe 93 -> underground bonus room (coins/exit pipe), return pipe
+//             115, floating cannon 104, pipe 109, bricks 134..138 + Hammer
+//             Bros, hard col 141, cannon 146, jump board 151, staircases
+//             153..158 / 162..170 + Buzzy, flagpole 179 / end castle 183
+//   w72       start in World 7-2 (same map as 2-2, 13 effective Bloopers in
+//             secondary hard mode): auto-walk intro pipe into water, start
+//             coral/blocks, first whirlpool 66..70, page 5 checkpoint 80 +
+//             water Cheep frenzy, exit water pipe 189 -> ending room Piranha
+//             pipe + flagpole 22/castle 26
+//   w73       start in World 7-3: start castle/tree ledge/staircase, bridges,
+//             green Koopa 39, jumping Paratroopa 52, red Koopas 79/95, high
+//             bridge 100..104 + power ? 102,5, checkpoint 112 tree ledge 112..119
+//             + Koopa 119, flying Paratroopa 140 over bridge 128..142, low
+//             bridge 147..154 + flying Paratroopa 156 over the gap, short
+//             bridges 171..192, stone steps 193..196 + tree ledge 192..204,
+//             end ground 207..236 + flagpole 225/tall castle 230
+//   w74       start in World 7-4 castle: start stairs, puzzle-1 marker A
+//             (28,10) + checks 47/63/79, puzzle-2 checks 111/127/143, gap
+//             teeth 160..191, fire-bar pit / flame stream 182, boss bridge
+//             192..204 (Hammer Bro Bowser 199,10, Podoboo 196), axe (205,8):
+//             bridge collapse, retainer message and title reset
 //   underground  start directly in the 1-2 underground room (densest room)
 //   slide     big hero runs at the 1-2 low brick overhang (cols 54..55, one-tile
 //             gap), crouch-slides under it and stands up after; must pass x=896
@@ -1089,7 +1112,195 @@ void applyMidRun(const std::string& scenario, int frame,
             scene.debugTeleportPlayer(129.0f * 16.0f + 2.0f, 10.0f * 16.0f);
         } else if (frame == 746) {
             // Touch the axe: bridge collapse, Bowser fall, retainer message,
-            // then the title (session unlock kept).
+            // then the WORLD 7-1 card.
+            scene.debugGrabAxe();
+        }
+    }
+    if (scenario == "w71") {
+        if (frame == 100) {
+            // Start view: tall castle, foreground wall cols 5/6, ground 0..72.
+            // Clear the room's enemies so the staged teleports stay
+            // deterministic.
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 180) {
+            // Cannon 19 (h2), bricks/query 27..29 with PowerBrick (27,5),
+            // cannons 28 (double stack), qrow 39..42, cannon 36, hole 73 ahead.
+            scene.debugTeleportPlayer(19.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 260) {
+            // Pipe 76 + Piranha, bricks 62/63/66, hard (64,9), TenCoinBrick
+            // (65,9), floating cannon 64, cannons 56 (double stack), cannon 68.
+            scene.debugTeleportPlayer(47.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 340) {
+            // Hammer Bros on bricks 82..88 rows 5/9, warp pipe 93 + Piranha,
+            // hidden 1-Up (93,5).
+            scene.debugTeleportPlayer(82.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 420) {
+            // Underground bonus room (room 1): drop in at col 2; 19 coins in
+            // rows 5/7/9 and the exit pipe cols 13..15 rows 11..12.
+            scene.debugStartInRoom(superpixelroot::rules::LevelId::World71, 1);
+        } else if (frame == 500) {
+            // Back in the main room: pipe 109 + Piranha, cannon 104, return
+            // pipe 115, cannon 122, bricks 134..138 rows 5/9 + Hammer Bros,
+            // hard col 141.
+            scene.debugStartInLevel(superpixelroot::rules::LevelId::World71);
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(105.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 580) {
+            // Pipe 128 + Piranha, cannons 122/146 (double stack), bricks
+            // 134..138, col 141, bricks (149,150,8), staircase 153..158.
+            scene.debugTeleportPlayer(125.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 660) {
+            // Jump board (151,11) -> PowerBrick (151,2), hole 152, bricks
+            // (153,154,6), staircase 153..158.
+            scene.debugTeleportPlayer(150.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 740) {
+            // Second staircase 162..170 (heights 1..8,8), Buzzy (169,4),
+            // flagpole 179 ahead.
+            scene.debugTeleportPlayer(162.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 820) {
+            // Flagpole 179 and end castle 183..187; hold right to clear.
+            scene.debugTeleportPlayer(175.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
+    if (scenario == "w72") {
+        if (frame == 160) {
+            // Water room after the intro pipe: clear the 13 Bloopers and stage
+            // the open start area (coral col 11, block row at 18).
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(6.0f * 16.0f + 2.0f, 8.0f * 16.0f);
+        } else if (frame == 300) {
+            // First whirlpool pit (cols 66..70), solid columns 64/65/71/72
+            // and the coins.
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(55.0f * 16.0f + 2.0f, 7.0f * 16.0f);
+        } else if (frame == 440) {
+            // Page 5: checkpoint col 80 + water Cheep frenzy (cap 4) with the
+            // coral/block cluster at cols 82..84 on screen.
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(88.0f * 16.0f + 2.0f, 8.0f * 16.0f);
+        } else if (frame == 760) {
+            // Exit water pipe mouth at col 189, rows 7..8: swim right in.
+            scene.debugTeleportPlayer(189.0f * 16.0f - 14.0f, 9.0f * 16.0f);
+        } else if (frame == 800) {
+            // Ending room: step off the arrival pipe for its Piranha.
+            scene.debugTeleportPlayer(8.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 850) {
+            // Run from the staircase to the flagpole at col 22.
+            scene.debugTeleportPlayer(17.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
+    if (scenario == "w73") {
+        if (frame == 100) {
+            // Start view: short castle, ground 0..6, tree ledge 8..15, start
+            // staircase 10..12. Clear placed enemies so the staged teleports
+            // stay deterministic (enemies are re-added before their landmarks).
+            scene.debugClearEnemies();
+            scene.debugTeleportPlayer(3.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 180) {
+            // First tree ledge (8..15, row 13), start staircase 10..12.
+            scene.debugTeleportPlayer(9.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 260) {
+            // Mid bridge 15..30 deck row 10; rails non-solid row 9; pillar 31.
+            scene.debugTeleportPlayer(16.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 340) {
+            // Bridge 32..46 deck row 10; green Koopa at 39; coins 36..39.
+            scene.debugAddEnemy(superpixelroot::rules::EnemyType::Koopa, 39, 10);
+            scene.debugTeleportPlayer(32.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 420) {
+            // Bridge 48..63 deck row 10; jumping green Paratroopa at 52;
+            // coins 55..59 rows 5/6; pillars 63/68 ahead.
+            scene.debugAddEnemy(superpixelroot::rules::EnemyType::ParatroopaGreen,
+                                52, 10);
+            scene.debugTeleportPlayer(53.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 500) {
+            // Bridge 69..78 deck row 10; coins 72..75; pillar 79 + red Koopa.
+            scene.debugAddEnemy(superpixelroot::rules::EnemyType::RedKoopa, 79, 10);
+            scene.debugTeleportPlayer(72.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 580) {
+            // Bridge 85..94 deck row 10; red Koopa at 95; coins 97..99; high
+            // bridge 100..104 row 9 + ? block (102,5) ahead; pillars 99/105.
+            scene.debugAddEnemy(superpixelroot::rules::EnemyType::RedKoopa, 95, 10);
+            scene.debugTeleportPlayer(86.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 660) {
+            // High bridge 100..104 deck row 9; ? block (102,5); coins 97..99
+            // and 108..110; pillar 105; tree ledge 112..119 ahead.
+            scene.debugTeleportPlayer(101.0f * 16.0f + 2.0f, 9.0f * 16.0f);
+        } else if (frame == 740) {
+            // Tree ledge 112..119 row 13 (checkpoint 112); red Koopa at 119;
+            // bridges 122..124 / 128..142 and coins 133..138 ahead.
+            scene.debugAddEnemy(superpixelroot::rules::EnemyType::RedKoopa, 119, 13);
+            scene.debugTeleportPlayer(113.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 820) {
+            // Bridge 128..142 deck row 10; coins 133..138; flying green
+            // Paratroopa ($10) at 140; pillar 143; low bridge 147..154 ahead.
+            scene.debugAddEnemy(
+                superpixelroot::rules::EnemyType::ParatroopaGreenFly, 140, 8);
+            scene.debugTeleportPlayer(130.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 900) {
+            // Low bridge 147..154 deck row 12; pillars 146/155; flying green
+            // Paratroopa ($10) at 156 over the gap; bridge 160..167 ahead.
+            scene.debugAddEnemy(
+                superpixelroot::rules::EnemyType::ParatroopaGreenFly, 156, 10);
+            scene.debugTeleportPlayer(148.0f * 16.0f + 2.0f, 12.0f * 16.0f);
+        } else if (frame == 980) {
+            // Bridge 160..167 deck row 10; pillar 168; short bridges
+            // 171..172 / 175..176 / 179..180; coins 173..178; bridge 184..192.
+            scene.debugTeleportPlayer(161.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 1060) {
+            // Stone steps row_solid 193..196 row 12; pillars 193..195; tree
+            // ledge 192..204 row 13; Stop_Frenzy col 197; staircase 208..216.
+            scene.debugTeleportPlayer(194.0f * 16.0f + 2.0f, 12.0f * 16.0f);
+        } else if (frame == 1140) {
+            // End ground 207..236, foreground wall 228..236, tall castle
+            // 230..234, flagpole 225; hold right into the flagpole.
+            scene.debugTeleportPlayer(217.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        }
+    }
+    if (scenario == "w74") {
+        if (frame == 110) {
+            // Puzzle-1 marker A / pillar top (cols 27..31 row 10).
+            scene.debugTeleportPlayer(28.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 160) {
+            // Bottom corridor under the band; the run crosses check 1 at col
+            // 47 on feet row 13 (pass).
+            scene.debugTeleportPlayer(45.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 220) {
+            // Row-10 walkway; the run crosses check 2 at col 63 (feet 10).
+            scene.debugTeleportPlayer(60.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 280) {
+            // Band top 70..91; the run crosses check 3 at col 79 (feet 6).
+            scene.debugTeleportPlayer(75.0f * 16.0f + 2.0f, 6.0f * 16.0f);
+        } else if (frame == 340) {
+            // Band top 110..115; the run crosses check 4 at col 111 (feet 6).
+            scene.debugTeleportPlayer(110.0f * 16.0f + 2.0f, 6.0f * 16.0f);
+        } else if (frame == 400) {
+            // Row-10 platform 124..130; the run crosses check 5 at col 127.
+            scene.debugTeleportPlayer(124.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 460) {
+            // Row-6 walkway 137..152; the run crosses check 6 at col 143.
+            scene.debugTeleportPlayer(139.0f * 16.0f + 2.0f, 6.0f * 16.0f);
+        } else if (frame == 520) {
+            // First row-13 dip of the "teeth" section (cols 160..162).
+            scene.debugTeleportPlayer(160.0f * 16.0f + 2.0f, 13.0f * 16.0f);
+        } else if (frame == 600) {
+            // Row-10 block 163..165 before the gap teeth and flame stream.
+            scene.debugTeleportPlayer(164.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 680) {
+            // Row-10 block 168..175: camera reaches col 164 so the secondary
+            // hard flame stream arms at col 182.
+            scene.debugTeleportPlayer(170.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 760) {
+            // Row-10 block before the boss pool: camera reaches col 181 so
+            // Bowser (Hammer Bro) wakes and the flame stream disarms.
+            scene.debugTeleportPlayer(187.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 840) {
+            // On the bridge (cols 192..204 row 10), Podoboo 196 below,
+            // Hammer Bro Bowser at (199,10), axe at (205,8).
+            scene.debugTeleportPlayer(195.0f * 16.0f + 2.0f, 10.0f * 16.0f);
+        } else if (frame == 846) {
+            // Touch the axe: bridge collapse, retainer message, then the
+            // title reset (session unlock kept).
             scene.debugGrabAxe();
         }
     }
@@ -1455,6 +1666,86 @@ void applyScript(const std::string& scenario, int frame, InputState& in) {
         }
         return;
     }
+    if (scenario == "w71") {
+        if (frame >= 900) {
+            // Run right into the flagpole at col 179.
+            in.right = true;
+            in.run = true;
+        }
+        return;
+    }
+    if (scenario == "w72") {
+        if (frame < 160) {
+            // Intro room: the pipe walk is autonomous.
+        } else if (frame < 300) {
+            // Swim right across the opening water stretch.
+            in.right = true;
+            in.jump = ((frame - 160) % 50) < 6;
+        } else if (frame < 440) {
+            // Swim past the first whirlpool/pillar pair.
+            in.right = true;
+            in.jump = ((frame - 300) % 50) < 6;
+        } else if (frame < 760) {
+            // Hover around page 5 while the Cheep-cheep frenzy spawns.
+            in.jump = ((frame - 440) % 60) < 6;
+        } else if (frame < 790) {
+            // Swim right into the exit pipe mouth (rows 7..8).
+            in.right = true;
+        } else if (frame < 850) {
+            // End room arrival on the pipe, then step off for the Piranha.
+        } else {
+            // Run at the flagpole; a jump near the base clears the solid base.
+            in.right = true;
+            in.run = true;
+            in.jump = ((frame - 850) % 40) < 12;
+        }
+        return;
+    }
+    if (scenario == "w73") {
+        if (frame < 100) {
+            // Start ground: run right and hop; after frame 100 the mid-run
+            // hook stages the hero at each landmark.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame % 48) < 12;
+        } else if (frame >= 1140) {
+            // Run right into the flagpole at col 225.
+            in.right = true;
+            in.run = true;
+        }
+        return;
+    }
+    if (scenario == "w74") {
+        if (frame < 110) {
+            // Start stairs: run right and hop; after frame 110 the mid-run
+            // hook stages the hero and walks across each loop check.
+            in.right = true;
+            in.run = true;
+            in.jump = (frame % 48) < 12;
+        } else if (frame < 160) {
+            in.right = true;
+            in.run = true;
+        } else if (frame >= 160 && frame < 216) {
+            in.right = true;
+            in.run = true;
+        } else if (frame >= 220 && frame < 272) {
+            in.right = true;
+            in.run = true;
+        } else if (frame >= 280 && frame < 338) {
+            in.right = true;
+            in.run = true;
+        } else if (frame >= 340 && frame < 376) {
+            in.right = true;
+            in.run = true;
+        } else if (frame >= 400 && frame < 456) {
+            in.right = true;
+            in.run = true;
+        } else if (frame >= 460 && frame < 512) {
+            in.right = true;
+            in.run = true;
+        }
+        return;
+    }
     if (scenario == "w23") {
         if (frame < 120) {
             // Start ground, castle and first tree ledge: run and hop.
@@ -1601,6 +1892,10 @@ int defaultFrames(const std::string& scenario) {
     if (scenario == "w62") return 1400;
     if (scenario == "w63") return 1240;
     if (scenario == "w64") return 1100;
+    if (scenario == "w71") return 1240;
+    if (scenario == "w72") return 1150;
+    if (scenario == "w73") return 1260;
+    if (scenario == "w74") return 1400;
     if (scenario == "underground") return 900;
     if (scenario == "slide") return 240;
     if (scenario == "crawl") return 300;
@@ -1805,6 +2100,10 @@ int main(int argc, char* argv[]) {
 
     if (scenario == "viewer") {
         superPixelrootScene.setViewerMode(true);
+        const bool world74 = (levelArg == "7-4" || levelArg == "74");
+        const bool world73 = (levelArg == "7-3" || levelArg == "73");
+        const bool world72 = (levelArg == "7-2" || levelArg == "72");
+        const bool world71 = (levelArg == "7-1" || levelArg == "71");
         const bool world64 = (levelArg == "6-4" || levelArg == "64");
         const bool world63 = (levelArg == "6-3" || levelArg == "63");
         const bool world62 = (levelArg == "6-2" || levelArg == "62");
@@ -1832,7 +2131,11 @@ int main(int argc, char* argv[]) {
         const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
                               levelArg == "2");
         superPixelrootScene.setStartLevel(
-            world64 ? superpixelroot::rules::LevelId::World64
+            world74 ? superpixelroot::rules::LevelId::World74
+            : world73 ? superpixelroot::rules::LevelId::World73
+            : world72 ? superpixelroot::rules::LevelId::World72
+            : world71 ? superpixelroot::rules::LevelId::World71
+            : world64 ? superpixelroot::rules::LevelId::World64
             : world63 ? superpixelroot::rules::LevelId::World63
             : world62 ? superpixelroot::rules::LevelId::World62
             : world61 ? superpixelroot::rules::LevelId::World61
@@ -1914,6 +2217,14 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World63);
     } else if (scenario == "w64") {
         superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World64);
+    } else if (scenario == "w71") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World71);
+    } else if (scenario == "w72") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World72);
+    } else if (scenario == "w73") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World73);
+    } else if (scenario == "w74") {
+        superPixelrootScene.debugStartInLevel(superpixelroot::rules::LevelId::World74);
     } else if (scenario == "underground") {
         superPixelrootScene.debugStartInRoom(superpixelroot::rules::LevelId::World12, 1);
     } else if (scenario == "slide" || scenario == "crawl") {
@@ -2050,6 +2361,10 @@ int main(int argc, char* argv[]) {
         superPixelrootScene.debugClearEnemies();
         superPixelrootScene.debugSetTimeLeft(99);
     } else if (!levelArg.empty()) {
+        const bool world74 = (levelArg == "7-4" || levelArg == "74");
+        const bool world73 = (levelArg == "7-3" || levelArg == "73");
+        const bool world72 = (levelArg == "7-2" || levelArg == "72");
+        const bool world71 = (levelArg == "7-1" || levelArg == "71");
         const bool world64 = (levelArg == "6-4" || levelArg == "64");
         const bool world63 = (levelArg == "6-3" || levelArg == "63");
         const bool world62 = (levelArg == "6-2" || levelArg == "62");
@@ -2072,7 +2387,11 @@ int main(int argc, char* argv[]) {
         const bool world14 = (levelArg == "1-4" || levelArg == "14" || levelArg == "4");
         const bool world13 = (levelArg == "1-3" || levelArg == "13" || levelArg == "3");
         const bool world12 = (levelArg == "1-2" || levelArg == "12" || levelArg == "2");
-        const auto id = world64 ? superpixelroot::rules::LevelId::World64
+        const auto id = world74 ? superpixelroot::rules::LevelId::World74
+                      : world73 ? superpixelroot::rules::LevelId::World73
+                      : world72 ? superpixelroot::rules::LevelId::World72
+                      : world71 ? superpixelroot::rules::LevelId::World71
+                      : world64 ? superpixelroot::rules::LevelId::World64
                       : world63 ? superpixelroot::rules::LevelId::World63
                       : world62 ? superpixelroot::rules::LevelId::World62
                       : world61 ? superpixelroot::rules::LevelId::World61

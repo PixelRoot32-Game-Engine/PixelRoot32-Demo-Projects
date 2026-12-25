@@ -23,7 +23,8 @@ enum class LevelId : uint8_t {
     World33 = 10, World34 = 11, World41 = 12, World42 = 13, World43 = 14,
     World44 = 15, World51 = 16, World52 = 17, World53 = 18, World54 = 19,
     World61 = 20, World62 = 21, World63 = 22, World64 = 23,
-    Count = 24
+    World71 = 24, World72 = 25, World73 = 26, World74 = 27,
+    Count = 28
 };
 
 enum class RoomTheme : uint8_t {
@@ -68,17 +69,24 @@ struct WarpDef {
     uint8_t toFeetY;      ///< feet tile row (EmergeStanding)
 };
 
-/// SMB1 loop command (World 4-4): when the hero crosses the trigger tile
-/// column while standing on the surface whose top solid row is `reqFeetRow`,
-/// the loop is passed; otherwise he is sent back to `destTileX` standing on
-/// `destFeetRow`, and the room's blocks/enemies/hazards reload (SMB1
-/// ExecGameLoopback: four pages back).
+/// SMB1 loop command (World 4-4 / World 7-4 maze): when the hero crosses the
+/// trigger tile column while standing on the surface whose top solid row is
+/// `reqFeetRow` (feet within 1.5 px), the check is passed; otherwise it is
+/// missed. `puzzle == 0` acts immediately (World 4-4): a miss sends the hero
+/// back to `destTileX` standing on `destFeetRow` and reloads the room's
+/// blocks/enemies/hazards (SMB1 ExecGameLoopback: four pages back).
+///
+/// A nonzero `puzzle` groups the entries that share the same value (World 7-4
+/// 3-check tallies): each trigger records pass/fail and only the group's LAST
+/// entry acts — all entries passed -> reset and continue; any miss -> ONE
+/// loopback to the group's shared `destTileX`/`destFeetRow`, then reset.
 struct LoopDef {
     uint8_t room;
     uint8_t triggerTileX;
     uint8_t reqFeetRow;
     uint8_t destTileX;
     uint8_t destFeetRow;
+    uint8_t puzzle = 0;   ///< 0 = legacy immediate loop; 1..n = group tally
 };
 
 struct LevelDef {
@@ -165,7 +173,7 @@ struct LevelDef {
     int flyingFrenzyRoom = -1;
     int flyingFrenzyStartX = 0;
     int flyingFrenzyStopX = -1;
-    /// SMB1 loop commands (World 4-4 maze): empty for every other level.
+    /// SMB1 loop commands (World 4-4 / 7-4 maze): empty for other levels.
     const LoopDef* loops = nullptr;
     int loopCount = 0;
     /// SMB1 Bullet Bill frenzy (World 5-3 `$17` objects): room index,
@@ -175,7 +183,7 @@ struct LevelDef {
     int bulletFrenzyStartX = 0;
     int bulletFrenzyStopX = -1;
     /// SMB1 SecondaryHardMode forced on for World 5-3/5-4 (world 5 level >= 3)
-    /// and every World 6 level (WorldNumber > 5): flame speeds/cadence, lift
+    /// and every World 6/7 level (WorldNumber > 5): flame speeds/cadence, lift
     /// widths, Blooper steering and Cheep-cheep caps take the secondary
     /// parameters even in Normal Mode.
     bool secondaryHardMode = false;
