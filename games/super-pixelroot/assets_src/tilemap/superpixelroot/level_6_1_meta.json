@@ -1,0 +1,32 @@
+{
+ "question": 11,
+ "brick": 12,
+ "hard": 13,
+ "coin": 47,
+ "castle_wall": 26,
+ "ground_top": 59,
+ "ground_body": 42,
+ "ground_body_acc": 61,
+ "hidden_blocks": [
+  [
+   90,
+   8
+  ]
+ ],
+ "hidden_coins": [
+  [
+   113,
+   5
+  ],
+  [
+   113,
+   9
+  ]
+ ],
+ "pipeseeds": [
+  [
+   102,
+   10
+  ]
+ ]
+}
