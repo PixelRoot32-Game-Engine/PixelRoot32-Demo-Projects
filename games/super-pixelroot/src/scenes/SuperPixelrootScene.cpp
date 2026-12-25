@@ -52,6 +52,10 @@
 #include "generated/tilemaps/superpixelroot_level_5_2.h"
 #include "generated/tilemaps/superpixelroot_level_5_3.h"
 #include "generated/tilemaps/superpixelroot_level_5_4.h"
+#include "generated/tilemaps/superpixelroot_level_6_1.h"
+#include "generated/tilemaps/superpixelroot_level_6_2.h"
+#include "generated/tilemaps/superpixelroot_level_6_3.h"
+#include "generated/tilemaps/superpixelroot_level_6_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -315,6 +319,49 @@ const LevelVisuals kLevelVisuals[] = {
         &level_5_4::SUPERPIXELROOT_LEVEL_5_4_ROOM_LAYER,
         &level_5_4::behavior_layers[0],
         &level_5_4::init,
+        160 * 15,
+    },
+    {
+        // World 6-1: one 199x15 Night room; foreground holds the single deco
+        // pipe at (102,10) with its Piranha Plant.
+        &level_6_1::background,
+        &level_6_1::foreground,
+        &level_6_1::SUPERPIXELROOT_LEVEL_6_1_ROOM_LAYER,
+        &level_6_1::behavior_layers[0],
+        &level_6_1::init,
+        199 * 15,
+    },
+    {
+        // World 6-2: main 227x15 + bonus1/water/Coin Heaven/bonus2 in one
+        // 227x30 scene; foreground holds the 28 main Piranha pipes and the 3
+        // sub-room exit pipes.
+        &level_6_2::background,
+        &level_6_2::foreground,
+        &level_6_2::SUPERPIXELROOT_LEVEL_6_2_ROOM_LAYER,
+        &level_6_2::behavior_layers[0],
+        &level_6_2::init,
+        227 * 30,
+    },
+    {
+        // World 6-3: one 179x15 Night athletic room (tree ledges, ? block,
+        // coins, flagpole/castle; lifts, pulleys, ropes, trampolines and
+        // Bullet Bills drawn dynamically by the scene).
+        &level_6_3::background,
+        nullptr,
+        &level_6_3::SUPERPIXELROOT_LEVEL_6_3_ROOM_LAYER,
+        &level_6_3::behavior_layers[0],
+        &level_6_3::init,
+        179 * 15,
+    },
+    {
+        // World 6-4: one 160x15 castle room (gray bricks, ? block, 6 hidden
+        // coin blocks; lava, 11 fire bars, 3 Podoboos, lift, bridge/axe,
+        // Bowser and retainer drawn dynamically by the scene).
+        &level_6_4::background,
+        nullptr,
+        &level_6_4::SUPERPIXELROOT_LEVEL_6_4_ROOM_LAYER,
+        &level_6_4::behavior_layers[0],
+        &level_6_4::init,
         160 * 15,
     },
 };
@@ -1108,8 +1155,8 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> 1-2 -> ... -> 4-4 -> 5-1 -> 5-2 -> 5-3
-    // -> 5-4 -> 1-1), always room 0.
+    // it). Start: next level (1-1 -> ... -> 5-4 -> 6-1 -> 6-2 -> 6-3 -> 6-4
+    // -> 1-1), always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
             const uint8_t r = (world.room == 0)
@@ -1143,6 +1190,10 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World51) ? rules::LevelId::World52
             : (world.level == rules::LevelId::World52) ? rules::LevelId::World53
             : (world.level == rules::LevelId::World53) ? rules::LevelId::World54
+            : (world.level == rules::LevelId::World54) ? rules::LevelId::World61
+            : (world.level == rules::LevelId::World61) ? rules::LevelId::World62
+            : (world.level == rules::LevelId::World62) ? rules::LevelId::World63
+            : (world.level == rules::LevelId::World63) ? rules::LevelId::World64
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }

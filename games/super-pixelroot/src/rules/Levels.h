@@ -22,7 +22,8 @@ enum class LevelId : uint8_t {
     World22 = 5, World23 = 6, World24 = 7, World31 = 8, World32 = 9,
     World33 = 10, World34 = 11, World41 = 12, World42 = 13, World43 = 14,
     World44 = 15, World51 = 16, World52 = 17, World53 = 18, World54 = 19,
-    Count = 20
+    World61 = 20, World62 = 21, World63 = 22, World64 = 23,
+    Count = 24
 };
 
 enum class RoomTheme : uint8_t {
@@ -173,9 +174,15 @@ struct LevelDef {
     int bulletFrenzyRoom = -1;
     int bulletFrenzyStartX = 0;
     int bulletFrenzyStopX = -1;
-    /// SMB1 SecondaryHardMode forced on for World 5-3/5-4 (world 5 level >= 3):
-    /// flame speeds/cadence take the secondary parameters even in Normal Mode.
+    /// SMB1 SecondaryHardMode forced on for World 5-3/5-4 (world 5 level >= 3)
+    /// and every World 6 level (WorldNumber > 5): flame speeds/cadence, lift
+    /// widths, Blooper steering and Cheep-cheep caps take the secondary
+    /// parameters even in Normal Mode.
     bool secondaryHardMode = false;
+    /// SMB1 Lakitu Stop_Frenzy column (World 6-1 row-13 object id 10 at col
+    /// 184): once the screen right edge plus 48 px reaches it, no new Lakitu
+    /// spawns or respawns. -1 = no stop.
+    int lakituStopX = -1;
 };
 
 const LevelDef& levelDef(LevelId id);

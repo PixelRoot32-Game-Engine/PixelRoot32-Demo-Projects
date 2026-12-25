@@ -416,14 +416,14 @@ struct Vine {
 class World {
 public:
     static constexpr int kMaxBlocks = 320;
-    static constexpr int kMaxCoins = 80;
-    static constexpr int kMaxEnemies = 36;
+    static constexpr int kMaxCoins = 100;   // World 6-2: 100 open coins
+    static constexpr int kMaxEnemies = 40;  // World 6-2 main: 39 entries
     static constexpr int kMaxItems = 8;
     static constexpr int kMaxFireballs = 4;
     static constexpr int kMaxPopups = 32;
     static constexpr int kMaxDebris = 32;
     static constexpr int kMaxSfxEvents = 12;
-    static constexpr int kMaxPlatforms = 12;
+    static constexpr int kMaxPlatforms = 16;  // World 6-3: 16 platforms
     static constexpr int kMaxTrampolines = 4;
     static constexpr int kMaxLava = 8;
     static constexpr int kMaxFireBars = 12;
@@ -550,6 +550,8 @@ static constexpr int kMaxLoops = 4;  ///< SMB1 loop commands per level (4-4 has 
     /// colors alternate gray/red (deterministic stand-in for the LFSR pick).
     static constexpr uint8_t kWaterFrenzyInterval = 0x20;
     static constexpr int kWaterFrenzyMaxCheeps = 3;
+    /// SMB1 BulletBillCheepCheep allows 4 onscreen under SecondaryHardMode.
+    static constexpr int kWaterFrenzyMaxCheepsHard = 4;
     static constexpr float kWaterFrenzyEdgeOffset = 0x20;
     static constexpr float kWaterFrenzyYPos[8] = {
         0x40, 0x30, 0x90, 0x50, 0x20, 0x60, 0xA0, 0x70};
@@ -1006,9 +1008,12 @@ private:
     void initCoins();
     void initPlatforms();
     MusicCue roomMusic() const;
-    /// SMB1 SecondaryHardMode: the level's forced flag (5-3/5-4) or the
-    /// session's PrimaryHardMode (which implies secondary in SMB1).
+    /// SMB1 SecondaryHardMode: the level's forced flag (5-3/5-4, world 6+) or
+    /// the session's PrimaryHardMode (which implies secondary in SMB1).
     bool secondaryHard() const { return def().secondaryHardMode || hardMode_; }
+    /// SMB1 Lakitu Stop_Frenzy (`lakituStopX`): no new Lakitu spawns or
+    /// respawns once the screen right edge + 48 px reaches the stop column.
+    bool lakituSpawnStopped() const;
 
     // --- Tick pieces ------------------------------------------------------
     void emitSfx(Sfx s);

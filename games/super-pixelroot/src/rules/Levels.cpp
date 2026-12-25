@@ -981,6 +981,204 @@ const LevelDef kLevel54 = {
     -1, 0, -1, true,
 };
 
+// ---------------------------------------------------------------------------
+// World 6-1: one 199x15 Night room (SMB1 L_GroundArea15 / E_GroundArea15, area
+// `$2e`). 400 s; 31 blocks (4 ?: 3 coin + 1 power, 22 plain bricks, PowerBrick
+// (36,5), 2 TenCoinBrick, 2 HiddenCoin (113,5)/(113,9)), hidden 1-Up (90,8);
+// 8 open coins; 2 Lakitu + 1 Piranha on the deco pipe (102,10); Lakitu
+// Stop_Frenzy at col 184 (D7); flagpole 186, end castle 192, checkpoint 96;
+// secondary hard on (D1, world 6). No warps or extra rooms.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms61[] = {
+    {RoomTheme::Night, 199, 15, ld::level_6_1::kRoomSolid0, false},
+};
+
+const LevelDef kLevel61 = {
+    "6-1",
+    kRooms61, 1,
+    0, 2, 13,
+    ld::level_6_1::kBlocks, ld::level_6_1::kBlockCount,
+    ld::level_6_1::kHiddenBlocks, ld::level_6_1::kHiddenBlocksCount,
+    ld::level_6_1::kEnemies, ld::level_6_1::kEnemyCount,
+    ld::level_6_1::kCoins, ld::level_6_1::kCoinCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    0, 186, 2, 12, 192, 8,
+    false, 96, -1,
+    6, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, 184,
+};
+
+// ---------------------------------------------------------------------------
+// World 6-2: five rooms in one 227x30 scene (SMB1 L_GroundArea4 / E_GroundArea4
+// area `$23`): main 227x15 Night, bonus1 16x15 Underground (page 8), water
+// 64x15 Underwater (L_WaterArea1), Coin Heaven 94x15 Night (L_GroundArea21),
+// bonus2 16x15 Underground (page 6). 400 s; 109 blocks (main 47, bonus1 26,
+// bonus2 36 incl. its 12 ceiling bricks per D3); 100 open coins (bonus1 10,
+// water 20, heaven 52, bonus2 18); 42 enemies (main 39 = 28 Piranha + 11
+// stream, water 3 Blooper); 3 platforms (2 water LargeLiftDown 2 tiles, 1
+// Coin Heaven RightPlatform 2 tiles maxCol 94); 4 currents; 7 warps;
+// coinHeavenRoom 3 / exit col 160; water frenzy room 2 from col 32;
+// flagpole 216, castle 220, checkpoint 96; secondary hard on (D1).
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms62[] = {
+    {RoomTheme::Night, 227, 15, ld::level_6_2::kRoomSolid0, false},
+    {RoomTheme::Underground, 16, 15, ld::level_6_2::kRoomSolid1, true},
+    {RoomTheme::Underwater, 64, 15, ld::level_6_2::kRoomSolid2, true},
+    {RoomTheme::Night, 94, 15, ld::level_6_2::kRoomSolid3, true},
+    {RoomTheme::Underground, 16, 15, ld::level_6_2::kRoomSolid4, true},
+};
+
+const WarpDef kWarps62[] = {
+    // Main warp pipe (19,9) -> bonus1.
+    {0, WarpTrigger::DownOnPipe, 19, 9, 0, 1, WarpArrival::DropFromTop, 2, 0},
+    // Bonus1 exit mouth -> main return pipe (35, top row 11, centre 36).
+    {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding,
+     36, 11},
+    // Main warp pipe (56,8) -> water room.
+    {0, WarpTrigger::DownOnPipe, 56, 8, 0, 2, WarpArrival::DropFromTop, 2, 0},
+    // Water exit mouth (62,7..8) -> main return pipe 115 (centre 116).
+    {2, WarpTrigger::RightIntoMouth, 62, 7, 2, 0, WarpArrival::EmergeStanding,
+     116, 11},
+    // Beanstalk above the vine brick (81,5) -> Coin Heaven (room 3).
+    {0, WarpTrigger::VineTop, 0, 0, 0, 3, WarpArrival::DropFromTop, 2, 0},
+    // Main warp pipe (153,10) -> bonus2.
+    {0, WarpTrigger::DownOnPipe, 153, 10, 0, 4, WarpArrival::DropFromTop, 2, 0},
+    // Bonus2 exit mouth -> main return pipe 179 (centre 180).
+    {4, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding,
+     180, 11},
+};
+
+const LevelDef kLevel62 = {
+    "6-2",
+    kRooms62, 5,
+    0, 2, 13,
+    ld::level_6_2::kBlocks, ld::level_6_2::kBlockCount,
+    ld::level_6_2::kHiddenBlocks, ld::level_6_2::kHiddenBlocksCount,
+    ld::level_6_2::kEnemies, ld::level_6_2::kEnemyCount,
+    ld::level_6_2::kCoins, ld::level_6_2::kCoinCount,
+    nullptr, 0,
+    ld::level_6_2::kPlatforms, ld::level_6_2::kPlatformCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_6_2::kCurrents, ld::level_6_2::kCurrentCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    kWarps62, 7,
+    0, 216, 2, 12, 220, 8,
+    false, 96, 3,
+    6, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    160, 2, 32, -1,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 6-3: one 179x15 Night athletic room (SMB1 L_GroundArea14 /
+// E_GroundArea14, area `$2d`). 300 s; 21 tree-ledge islands; 1 power ? at
+// (55,3); 24 coins; 0 placed enemies; 16 two-tile platforms (2 vertical
+// starting up dir -1, 4 horizontal 3-tile windows, 3 balance pairs xOffsetPx 8,
+// 4 flimsy); 2 trampolines (38,11)/(116,11); row-13 Bullet Bill frenzy
+// 104..137; flagpole 167, tall castle 172, checkpoint 97 (D4); secondary hard
+// on (D1). No warps or foreground layer.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms63[] = {
+    {RoomTheme::Night, 179, 15, ld::level_6_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel63 = {
+    "6-3",
+    kRooms63, 1,
+    0, 2, 13,
+    ld::level_6_3::kBlocks, ld::level_6_3::kBlockCount,
+    ld::level_6_3::kHiddenBlocks, ld::level_6_3::kHiddenBlocksCount,
+    ld::level_6_3::kEnemies, ld::level_6_3::kEnemyCount,
+    ld::level_6_3::kCoins, ld::level_6_3::kCoinCount,
+    nullptr, 0,
+    ld::level_6_3::kPlatforms, ld::level_6_3::kPlatformCount,
+    ld::level_6_3::kTrampolines, ld::level_6_3::kTrampolineCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    0, 167, 2, 12, 172, 8,
+    false, 97, -1,
+    6, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    0, 104, 137, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 6-4: one 160x15 Castle room (SMB1 L_CastleArea1 / E_CastleArea1, area
+// `$60`, shared with 1-4). 300 s; 999 gray brick cells; 11 hard EmptyBlock
+// pivots; 1 power ? (30,6); 6 hidden coin blocks (kBlocks 7); 0 open coins;
+// 0 enemies; 4 lava pools; 11 short slow fire bars; 3 Podoboos; 1 horizontal
+// lift (138,6); flame stream col 104; fake Bowser world 6 = Bloober (hammers,
+// no flame breath) at (135,10); bridge 128/10/13; axe (141,8). No checkpoint,
+// flagpole or warps; secondary hard on (D1) loads all 18 E entries.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms64[] = {
+    {RoomTheme::Castle, 160, 15, ld::level_6_4::kRoomSolid0, false},
+};
+
+const LevelDef kLevel64 = {
+    "6-4",
+    kRooms64, 1,
+    0, 2, 7,
+    ld::level_6_4::kBlocks, ld::level_6_4::kBlockCount,
+    ld::level_6_4::kHiddenBlocks, ld::level_6_4::kHiddenBlocksCount,
+    ld::level_6_4::kEnemies, ld::level_6_4::kEnemyCount,
+    ld::level_6_4::kCoins, ld::level_6_4::kCoinCount,
+    nullptr, 0,
+    ld::level_6_4::kPlatforms, ld::level_6_4::kPlatformCount,
+    nullptr, 0,
+    ld::level_6_4::kLava, ld::level_6_4::kLavaCount,
+    ld::level_6_4::kFireBars, ld::level_6_4::kFireBarCount,
+    ld::level_6_4::kPodoboos, ld::level_6_4::kPodobooCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    -1, 0, 0, 0, 0, 0,
+    false, -1, -1,
+    6, 0, 135, 10, 141, 8, 128, 10, 13,
+    300, 104,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
@@ -1004,6 +1202,10 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World52: return kLevel52;
         case LevelId::World53: return kLevel53;
         case LevelId::World54: return kLevel54;
+        case LevelId::World61: return kLevel61;
+        case LevelId::World62: return kLevel62;
+        case LevelId::World63: return kLevel63;
+        case LevelId::World64: return kLevel64;
         default: return kLevel11;
     }
 }
@@ -1029,7 +1231,11 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World51: return LevelId::World52;
         case LevelId::World52: return LevelId::World53;
         case LevelId::World53: return LevelId::World54;
-        case LevelId::World54: return LevelId::World11;
+        case LevelId::World54: return LevelId::World61;
+        case LevelId::World61: return LevelId::World62;
+        case LevelId::World62: return LevelId::World63;
+        case LevelId::World63: return LevelId::World64;
+        case LevelId::World64: return LevelId::World11;
         default: return LevelId::World11;
     }
 }

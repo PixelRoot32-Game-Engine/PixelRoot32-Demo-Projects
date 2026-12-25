@@ -158,7 +158,7 @@ private:
     uint8_t brokenMask[kMaxBrokenBytes];
     uint32_t animCounter = 0;
     // Rooms exported by the Tilemap Editor (same order as rules rooms).
-    pixelroot32::gameplay::RoomGraph<4> roomGraph;
+    pixelroot32::gameplay::RoomGraph<5> roomGraph;
     const rules::InputState* inputOverride_ = nullptr;
     rules::LevelId startLevelOverride_ = rules::LevelId::Count;
     bool viewerMode_ = false;

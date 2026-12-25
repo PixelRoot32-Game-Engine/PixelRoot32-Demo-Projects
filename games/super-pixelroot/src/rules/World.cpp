@@ -286,9 +286,10 @@ void World::initPlatforms() {
               static_cast<float>(pd.xOffsetPx);
         p.y = static_cast<float>(pd.startRow) * 16.0f;
         p.w = static_cast<int>(pd.widthTiles) * 16;
-        if (hardMode_ && p.w > kHardModeLiftWidth) {
-            // SMB1 Hard Mode: wide lifts are drawn/bounded narrow (last two
-            // 8 px sprites off-screen, bound box $20) from the same left edge.
+        if (secondaryHard() && p.w > kHardModeLiftWidth) {
+            // SMB1 SecondaryHardMode (PrimaryHardMode implies it): wide lifts
+            // are drawn/bounded narrow (last two 8 px sprites off-screen,
+            // bound box $20, SPBBox) from the same left edge.
             p.w = kHardModeLiftWidth;
         }
         p.h = 16;
@@ -755,9 +756,29 @@ void World::advanceLevel() {
         startLevelWithCard(LevelId::World53, true);
     } else if (level == LevelId::World53) {
         startLevelWithCard(LevelId::World54, true);
+    } else if (level == LevelId::World54) {
+        // World 5-4's retainer message moves on to World 6-1, keeping the
+        // hero's power form.
+        startLevelWithCard(LevelId::World61, true);
+    } else if (level == LevelId::World61) {
+        startLevelWithCard(LevelId::World62, true);
+    } else if (level == LevelId::World62) {
+        startLevelWithCard(LevelId::World63, true);
+    } else if (level == LevelId::World63) {
+        startLevelWithCard(LevelId::World64, true);
+    } else if (level == LevelId::World64) {
+        // World 6-4's retainer message: SMB1 would show the WORLD 7-1 card,
+        // but World 7 is not implemented (D8), so return to the title with
+        // the run reset, keeping the session Hard Mode unlock / world select.
+        lives = 3;
+        score = 0;
+        coinsCollected = 0;
+        continueAvailable_ = false;
+        continueLevel_ = LevelId::World11;
+        enterTitle();
     } else {
-        // Last level implemented so far (World 5-4): back to the title,
-        // keeping the session Hard Mode unlock / world selection.
+        // Last level implemented so far: back to the title, keeping the
+        // session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
         coinsCollected = 0;
@@ -1612,7 +1633,8 @@ void World::stepWaterFrenzy() {
             ++active;
         }
     }
-    if (active >= kWaterFrenzyMaxCheeps) return;
+    if (active >= (secondaryHard() ? kWaterFrenzyMaxCheepsHard
+                                   : kWaterFrenzyMaxCheeps)) return;
     int slot = -1;
     for (int i = 0; i < enemyCount; ++i) {
         if (enemies[i].state == EnemyState::Dead) {
@@ -1729,7 +1751,7 @@ void World::stepFlyingFrenzy() {
             ++active;
         }
     }
-    if (active >= (hardMode_ ? kFlyingCheepMaxHard : kFlyingCheepMax)) return;
+    if (active >= (secondaryHard() ? kFlyingCheepMaxHard : kFlyingCheepMax)) return;
     int slot = -1;
     for (int i = 0; i < enemyCount; ++i) {
         if (enemies[i].state == EnemyState::Dead) {
@@ -1781,6 +1803,8 @@ void World::stepEnemies() {
                 if (e.type == EnemyType::Lakitu) {
                     // SMB1 Lakitu frenzy: the cloud always appears 32 px past
                     // the right screen edge at Y = $20 (PutAtRightExtent).
+                    // Stop_Frenzy (lakituStopX) ends new spawns from there on.
+                    if (lakituSpawnStopped()) continue;
                     e.spawned = true;
                     activateLakitu(e);
                     continue;
@@ -1795,7 +1819,7 @@ void World::stepEnemies() {
                             ++inAir;
                         }
                     }
-                    if (inAir >= (hardMode_ ? kFlyingCheepMaxHard : kFlyingCheepMax)) {
+                    if (inAir >= (secondaryHard() ? kFlyingCheepMaxHard : kFlyingCheepMax)) {
                         continue;  // retry next tick
                     }
                     e.spawned = true;
@@ -1882,7 +1906,8 @@ void World::stepEnemies() {
         // extent once its respawn countdown expires (SMB1 Lakitu frenzy).
         if (e.type == EnemyType::Lakitu && e.state == EnemyState::Inactive &&
             e.spawned) {
-            if (e.lakituRespawnTimer > 0 && --e.lakituRespawnTimer == 0) {
+            if (e.lakituRespawnTimer > 0 && --e.lakituRespawnTimer == 0 &&
+                !lakituSpawnStopped()) {
                 activateLakitu(e);
             }
             continue;
@@ -2138,8 +2163,8 @@ void World::stepBlooper(Enemy& e) {
     // on the NES (mask 0x3F; 0x03 in SecondaryHardMode); deterministic
     // stand-in: turn toward the hero every kBlooperSteerTicks ticks.
     ++e.animTicks;
-    const uint8_t steerTicks = hardMode_ ? kBlooperSteerTicksHard
-                                         : kBlooperSteerTicks;
+    const uint8_t steerTicks = secondaryHard() ? kBlooperSteerTicksHard
+                                               : kBlooperSteerTicks;
     if ((e.animTicks % steerTicks) == 0) {
         const float pcx = player.x + static_cast<float>(player.width) * 0.5f;
         const float ecx = e.x + static_cast<float>(e.w) * 0.5f;
@@ -2283,6 +2308,15 @@ bool World::hasFloorUnder(const Enemy& e) const {
     const int row = static_cast<int>(
         std::floor((e.y + static_cast<float>(e.h) + 1.0f) / 16.0f));
     return isCellSolid(col, row);
+}
+
+bool World::lakituSpawnStopped() const {
+    // SMB1 Stop_Frenzy row-13 object (World 6-1 col 184): the leftover
+    // enemy-load boundary ends Lakitu spawns and respawns.
+    const int stopX = def().lakituStopX;
+    return stopX >= 0 &&
+           cameraX + static_cast<float>(kScreenW) + 48.0f >=
+               static_cast<float>(stopX) * 16.0f;
 }
 
 void World::activateLakitu(Enemy& e) {
