@@ -24,7 +24,8 @@ enum class LevelId : uint8_t {
     World44 = 15, World51 = 16, World52 = 17, World53 = 18, World54 = 19,
     World61 = 20, World62 = 21, World63 = 22, World64 = 23,
     World71 = 24, World72 = 25, World73 = 26, World74 = 27,
-    Count = 28
+    World81 = 28, World82 = 29, World83 = 30, World84 = 31,
+    Count = 32
 };
 
 enum class RoomTheme : uint8_t {
@@ -60,12 +61,12 @@ enum class WarpArrival : uint8_t {
 struct WarpDef {
     uint8_t fromRoom;
     WarpTrigger trigger;
-    uint8_t x;            ///< pipe left tile (DownOnPipe) or mouth left tile (RightIntoMouth)
+    uint16_t x;           ///< pipe left tile (DownOnPipe) or mouth left tile (RightIntoMouth)
     uint8_t topY;         ///< pipe top row / mouth top row
     uint8_t rows;         ///< mouth height in tiles (RightIntoMouth); 0 for pipes
     uint8_t toRoom;
     WarpArrival arrival;
-    uint8_t toX;          ///< drop column (DropFromTop) or pipe centre tile (EmergeStanding)
+    uint16_t toX;         ///< drop column (DropFromTop) or pipe centre tile (EmergeStanding)
     uint8_t toFeetY;      ///< feet tile row (EmergeStanding)
 };
 
@@ -82,9 +83,9 @@ struct WarpDef {
 /// loopback to the group's shared `destTileX`/`destFeetRow`, then reset.
 struct LoopDef {
     uint8_t room;
-    uint8_t triggerTileX;
+    uint16_t triggerTileX;
     uint8_t reqFeetRow;
-    uint8_t destTileX;
+    uint16_t destTileX;
     uint8_t destFeetRow;
     uint8_t puzzle = 0;   ///< 0 = legacy immediate loop; 1..n = group tally
 };
@@ -183,7 +184,7 @@ struct LevelDef {
     int bulletFrenzyStartX = 0;
     int bulletFrenzyStopX = -1;
     /// SMB1 SecondaryHardMode forced on for World 5-3/5-4 (world 5 level >= 3)
-    /// and every World 6/7 level (WorldNumber > 5): flame speeds/cadence, lift
+    /// and every World 6/7/8 level (WorldNumber > 5): flame speeds/cadence, lift
     /// widths, Blooper steering and Cheep-cheep caps take the secondary
     /// parameters even in Normal Mode.
     bool secondaryHardMode = false;

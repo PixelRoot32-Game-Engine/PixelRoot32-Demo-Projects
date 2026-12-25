@@ -343,12 +343,12 @@ void World::armBossRoom(int worldNumber, int bx, int by, int axeTx, int axeTy,
     collapseNeeded_ = false;
     bossAwake_ = true;  // debug/tool boss setups are immediately active
     bridge.present = true;
-    bridge.x = static_cast<uint8_t>(bridgeTx);
+    bridge.x = static_cast<uint16_t>(bridgeTx);
     bridge.y = static_cast<uint8_t>(bridgeTy);
-    bridge.width = static_cast<uint8_t>(bridgeWidth);
+    bridge.width = static_cast<uint16_t>(bridgeWidth);
     bridge.removed = 0;
     axe.present = true;
-    axe.tx = static_cast<uint8_t>(axeTx);
+    axe.tx = static_cast<uint16_t>(axeTx);
     axe.ty = static_cast<uint8_t>(axeTy);
     axe.collected = false;
     boss.active = true;
@@ -782,18 +782,21 @@ void World::advanceLevel() {
     } else if (level == LevelId::World73) {
         startLevelWithCard(LevelId::World74, true);
     } else if (level == LevelId::World74) {
-        // World 7-4's retainer message: SMB1 would show the WORLD 8-1 card,
-        // but World 8 is not implemented (D8), so return to the title with
-        // the run reset, keeping the session Hard Mode unlock / world select.
-        lives = 3;
-        score = 0;
-        coinsCollected = 0;
-        continueAvailable_ = false;
-        continueLevel_ = LevelId::World11;
-        enterTitle();
+        // World 7-4's retainer message moves on to World 8-1 behind the
+        // WORLD 8-1 card, keeping the hero's power form.
+        startLevelWithCard(LevelId::World81, true);
+    } else if (level == LevelId::World81) {
+        startLevelWithCard(LevelId::World82, true);
+    } else if (level == LevelId::World82) {
+        startLevelWithCard(LevelId::World83, true);
+    } else if (level == LevelId::World83) {
+        // World 8-3's flagpole clear moves on to World 8-4 behind the
+        // WORLD 8-4 card, keeping the hero's power form.
+        startLevelWithCard(LevelId::World84, true);
     } else {
-        // Last level implemented so far: back to the title, keeping the
-        // session Hard Mode unlock / world selection.
+        // World 8-4 ends through castleEnding() (Princess ending, never
+        // advanceLevel); any future level falls back to the title, keeping
+        // the session Hard Mode unlock / world selection.
         lives = 3;
         score = 0;
         coinsCollected = 0;
@@ -803,7 +806,7 @@ void World::advanceLevel() {
     }
 }
 
-void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint8_t toFeetY) {
+void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint16_t toX, uint8_t toFeetY) {
     const LevelDef& d = def();
     const RoomDef& target = d.rooms[targetRoom];
     const bool toSub = target.subRoom;
@@ -900,6 +903,19 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint
     flyingFrenzyTimer_ = 0;
     flyingFrenzySpawnCount_ = 0;
     resetLoopState();
+    // SMB1 skips page loop commands the area parser has already passed: a warp
+    // that lands right of an earlier trigger (World 8-4 forward pipes) must
+    // not fire that loop on the next tick.
+    {
+        const float cx = player.x + static_cast<float>(player.width) * 0.5f;
+        for (int i = 0; i < d.loopCount && i < kMaxLoops; ++i) {
+            const LoopDef& lp = d.loops[i];
+            if (lp.room == room &&
+                cx >= static_cast<float>(lp.triggerTileX) * 16.0f) {
+                loopArmed_[i] = false;
+            }
+        }
+    }
     ++levelRevision;
     musicCue = player.starTicks > 0 ? MusicCue::Star : roomMusic();
 }
@@ -1902,11 +1918,11 @@ void World::stepEnemies() {
                     e.dir = (pcx >= ecx) ? 1 : -1;
                 } else if (e.type == EnemyType::HammerBro) {
                     // SMB1 InitHammerBro: walking timer starts at $80/$50
-                    // interval ticks (hard mode $50); the jump timer starts
-                    // at 0 so the first ProcHammerBro tick hops immediately;
-                    // the throwing timer starts at 0 so a hammer is readied
-                    // on the second tick.
-                    e.hammerWalkTimer = hardMode_
+                    // interval ticks (SecondaryHardMode $50); the jump timer
+                    // starts at 0 so the first ProcHammerBro tick hops
+                    // immediately; the throwing timer starts at 0 so a hammer
+                    // is readied on the second tick.
+                    e.hammerWalkTimer = secondaryHard()
                         ? kHammerBroWalkTicksHard : kHammerBroWalkTicks;
                     e.hammerJumpTimer = 0;
                     e.hammerThrowTimer = 0;
@@ -2269,8 +2285,8 @@ void World::stepHammerBro(Enemy& e, int enemyIndex) {
             e.x + static_cast<float>(e.w) <= cameraX + static_cast<float>(kScreenW);
         if (onScreen) {
             if (e.hammerThrowTimer == 0) {
-                e.hammerThrowTimer = hardMode_ ? kHammerBroThrowTicksHard
-                                               : kHammerBroThrowTicks;
+                e.hammerThrowTimer = secondaryHard() ? kHammerBroThrowTicksHard
+                                                     : kHammerBroThrowTicks;
                 if (!spawnHammerBroHammer(enemyIndex)) {
                     --e.hammerThrowTimer;  // SMB1 DecHT: retry next tick
                 }
@@ -2295,7 +2311,7 @@ void World::stepHammerBro(Enemy& e, int enemyIndex) {
         }
         e.vy = -up;
         e.hammerJumping = true;
-        e.hammerAirTimer = (hardMode_ && mask != 0 && lsb2)
+        e.hammerAirTimer = (secondaryHard() && mask != 0 && lsb2)
             ? kHammerBroJumpAirTicksHard : kHammerBroJumpAirTicks;
         e.hammerJumpTimer = static_cast<uint8_t>(
             kHammerBroJumpTimerBase |
@@ -2518,7 +2534,7 @@ void World::stepCannons() {
         Cannon& c = cannons[i];
         if (c.timer > 0) --c.timer;
         if (c.timer != 0) continue;
-        c.timer = hardMode_ ? kCannonFireTicksHard : kCannonFireTicks;
+        c.timer = secondaryHard() ? kCannonFireTicksHard : kCannonFireTicks;
         spawnBulletBill(c);
     }
 }
@@ -3220,6 +3236,7 @@ void World::performLoopback(const LoopDef& lp) {
     buildFireBars(room);
     buildPodoboos(room);
     buildBossRoom(room);
+    initPlatforms();
     emitSfx(Sfx::Pipe);
 }
 
@@ -3946,6 +3963,11 @@ void World::stepCastleMessage() {
 }
 
 bool World::touchesLava() const {
+    // D7: a hero standing on a moving platform is supported above the surface
+    // (the 8-4 HoriPlatform rides row 13 over the lava pool 66..74).
+    for (int i = 0; i < platformCount; ++i) {
+        if (standingOnPlatform(platforms[i])) return false;
+    }
     const float feet = player.y + static_cast<float>(player.height);
     const float left = player.x;
     const float right = player.x + static_cast<float>(player.width);
@@ -3994,13 +4016,45 @@ void World::respawnAfterDeath() {
         mapH_ = r.height;
         loadRoomObjects(room);
         initPlatforms();
-        const float rx = (respawnRoom == startRoom)
-            ? static_cast<float>(startTileX) * 16.0f + 2.0f
-            : 2.0f * 16.0f + 2.0f;
-        player.x = rx;
-        player.y = static_cast<float>(startFeetY) * 16.0f -
-                   static_cast<float>(player.height);
-        cameraX = 0.0f;
+        musicCue = roomMusic();
+        // SMB1 area respawn: place the hero on the arrival into that room when
+        // a warp targets it (8-4 water: pipe B, EmergeStanding local toX 4,
+        // feet row 11, camera clamped like enterRoom); otherwise keep the
+        // legacy start-column placement.
+        const WarpDef* arrivalWarp = nullptr;
+        for (int i = 0; i < def().warpCount; ++i) {
+            const WarpDef& w = def().warps[i];
+            if (w.toRoom == respawnRoom &&
+                (w.arrival == WarpArrival::EmergeStanding ||
+                 w.arrival == WarpArrival::DropFromTop)) {
+                arrivalWarp = &w;
+                break;
+            }
+        }
+        if (arrivalWarp != nullptr && arrivalWarp->arrival == WarpArrival::DropFromTop) {
+            player.x = static_cast<float>(arrivalWarp->toX) * 16.0f + 2.0f;
+            player.y = -static_cast<float>(player.height);
+            cameraX = 0.0f;
+        } else if (arrivalWarp != nullptr) {
+            player.x = static_cast<float>(arrivalWarp->toX) * 16.0f -
+                       static_cast<float>(player.width) * 0.5f;
+            player.y = static_cast<float>(arrivalWarp->toFeetY) * 16.0f -
+                       static_cast<float>(player.height);
+            float targetCam = player.x + static_cast<float>(player.width) * 0.5f -
+                              kCameraAnchor;
+            const float maxCam = static_cast<float>(mapW_ * 16 - kScreenW);
+            if (targetCam < 0.0f) targetCam = 0.0f;
+            if (targetCam > maxCam) targetCam = maxCam;
+            cameraX = targetCam;
+        } else {
+            const float rx = (respawnRoom == startRoom)
+                ? static_cast<float>(startTileX) * 16.0f + 2.0f
+                : 2.0f * 16.0f + 2.0f;
+            player.x = rx;
+            player.y = static_cast<float>(startFeetY) * 16.0f -
+                       static_cast<float>(player.height);
+            cameraX = 0.0f;
+        }
     }
     if (hadCheckpoint && cpX >= 0) {
         // SMB1 halfway page: restart at the left edge of the checkpoint page.

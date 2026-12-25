@@ -102,7 +102,7 @@ enum class BlockState : uint8_t { Active, Used, Broken };
 struct Block {
     BlockKind kind = BlockKind::QuestionCoin;
     BlockState state = BlockState::Active;
-    uint8_t tx = 0;
+    uint16_t tx = 0;
     uint8_t ty = 0;
     uint8_t bumpTimer = 0;
     uint8_t coinsLeft = 0;
@@ -110,7 +110,7 @@ struct Block {
 
 struct Coin {
     uint8_t room = 0;
-    uint8_t tx = 0;
+    uint16_t tx = 0;
     uint8_t ty = 0;
     bool collected = false;
 };
@@ -156,7 +156,8 @@ struct Enemy {
     int w = 14, h = 14;
     uint32_t animTicks = 0;
     uint8_t timer = 0;
-    uint8_t spawnX = 0, spawnFeetRow = 13;
+    uint16_t spawnX = 0;
+    uint8_t spawnFeetRow = 13;
     uint8_t spawnRoom = 0;
     /// 0 = single at its column; 1..3 = group member spawned at screen edge.
     uint8_t spawnGroup = 0;
@@ -278,7 +279,7 @@ struct Platform {
 /// tick of stage 4 launches him upward. A fresh A press during stages 2-4
 /// raises the launch speed from 7 to 12 px/tick (SMB1 JumpspringForce).
 struct Trampoline {
-    uint8_t tx = 0;      ///< left tile column (the board is 1 tile wide)
+    uint16_t tx = 0;     ///< left tile column (the board is 1 tile wide)
     uint8_t ty = 0;      ///< top tile row (the board occupies ty and ty+1)
     uint8_t anim = 0;    ///< 0 idle; 1..4 SMB1 animation control
     uint8_t timer = 0;   ///< ticks elapsed in the current stage
@@ -294,7 +295,8 @@ constexpr float trampolineTopOffset(uint8_t anim) {
 /// Lava pool region (room-local tiles). The top row is the surface: touching
 /// it kills the hero like a pit (SMB1 water/lava metatiles, pit-equivalent).
 struct Lava {
-    uint8_t tx = 0, ty = 0;
+    uint16_t tx = 0;
+    uint8_t ty = 0;
     uint8_t w = 0, h = 0;
 };
 
@@ -305,7 +307,8 @@ struct Lava {
 /// SMB1 FirebarSpinSpeed byte (0x28 slow, 0x38 fast); `dir` +1 = clockwise
 /// (state increases), -1 = counter-clockwise.
 struct FireBar {
-    uint8_t tx = 0, ty = 0;   ///< pivot tile (ball at its centre)
+    uint16_t tx = 0;
+    uint8_t ty = 0;   ///< pivot tile (ball at its centre)
     uint8_t length = 0;
     uint16_t spin = 0;
     uint8_t speed = 0x28;
@@ -314,7 +317,8 @@ struct FireBar {
 
 /// SMB1 Podoboo: an 8x8 lava bubble that leaps out of a lava pool.
 struct Podoboo {
-    uint8_t tx = 0, ty = 0;  ///< column and lava surface tile row
+    uint16_t tx = 0;
+    uint8_t ty = 0;  ///< column and lava surface tile row
     float y = 0.0f;          ///< bubble centre y (px)
     float vy = 0.0f;
     uint8_t wait = 0;        ///< hidden ticks left before the next leap
@@ -370,21 +374,24 @@ struct Hammer {
 /// Boss-room bridge over the lava, collapsed from the right end.
 struct Bridge {
     bool present = false;
-    uint8_t x = 0, y = 0, width = 0;
+    uint16_t x = 0;
+    uint8_t y = 0;
+    uint16_t width = 0;
     uint8_t removed = 0;  ///< tiles already collapsed from the right end
 };
 
 /// SMB1 axe at the right end of the boss bridge.
 struct Axe {
     bool present = false;
-    uint8_t tx = 0, ty = 0;
+    uint16_t tx = 0;
+    uint8_t ty = 0;
     bool collected = false;
 };
 
 /// SMB1 whirlpool current in a water room: a horizontal extent around whose
 /// centre the hero is pulled.
 struct Current {
-    uint8_t tx = 0;           ///< left extent tile column
+    uint16_t tx = 0;          ///< left extent tile column
     uint8_t widthTiles = 0;   ///< extent width in tiles
     float left() const { return static_cast<float>(tx) * 16.0f; }
     float right() const { return static_cast<float>(tx + widthTiles) * 16.0f; }
@@ -393,16 +400,18 @@ struct Current {
 
 /// Underwater coral reef rectangle (solid green rock, SMB1 water metatiles).
 struct Coral {
-    uint8_t tx = 0, ty = 0;
+    uint16_t tx = 0;
+    uint8_t ty = 0;
     uint8_t w = 0, h = 0;
 };
 
 /// SMB1 Bullet Bill cannon ("Turtle Cannon"): a solid vertical stack of
 /// tiles whose top (barrel) row is `ty`. It fires one Bullet Bill every
-/// kCannonFireTicks (kCannonFireTicksHard in Hard Mode) unless the hero is
-/// horizontally within the SMB1 40 px self-destruct window of the barrel.
+/// kCannonFireTicks (kCannonFireTicksHard under SecondaryHardMode) unless the
+/// hero is horizontally within the SMB1 40 px self-destruct window of the
+/// barrel.
 struct Cannon {
-    uint8_t tx = 0;
+    uint16_t tx = 0;
     uint8_t ty = 0;             ///< top (barrel) tile row
     uint8_t heightTiles = 1;    ///< stack height in tiles
     uint8_t timer = 0;          ///< ticks until the next fire attempt (0 = now)
@@ -425,7 +434,7 @@ class World {
 public:
     static constexpr int kMaxBlocks = 320;
     static constexpr int kMaxCoins = 100;   // World 6-2: 100 open coins
-    static constexpr int kMaxEnemies = 40;  // World 6-2 main: 39 entries
+    static constexpr int kMaxEnemies = 64;  // World 8-1 main: 62 entries
     static constexpr int kMaxItems = 8;
     static constexpr int kMaxFireballs = 4;
     static constexpr int kMaxPopups = 32;
@@ -596,12 +605,12 @@ public:
     /// the upper-screen bit choice lines up.
     static constexpr uint8_t kHammerBroJumpAirTicks = 0x20;
     static constexpr uint8_t kHammerBroJumpAirTicksHard = 0x37;
-    /// HammerThrowTmrData: $30 (48 ticks) normal, $1C (28) hard mode.
+    /// HammerThrowTmrData: $30 (48 ticks) normal, $1C (28) SecondaryHardMode.
     static constexpr uint8_t kHammerBroThrowTicks = 0x30;
     static constexpr uint8_t kHammerBroThrowTicksHard = 0x1C;
     /// SMB1 interval timers tick every 21 frames (DecTimers); HBroWalkingTimer
-    /// is EnemyIntervalTimer = $80 (normal) / $50 (hard) interval ticks before
-    /// the Hammer Bro walks left toward the hero (~100 time units).
+    /// is EnemyIntervalTimer = $80 (normal) / $50 (SecondaryHardMode) interval
+    /// ticks before the Hammer Bro walks left toward the hero (~100 time units).
     static constexpr uint16_t kIntervalTickFrames = 21;
     static constexpr uint16_t kHammerBroWalkTicks =
         static_cast<uint16_t>(0x80u * kIntervalTickFrames);
@@ -650,9 +659,10 @@ public:
 
     // --- SMB1 Bullet Bills and Turtle Cannons (T14) -------------------------
     /// ProcessCannons cadence: SMB1's LFSR picks one of three slots per frame
-    /// (1/16 chance per cannon in $0e decrement ticks, 1/8 in Hard Mode), so
-    /// 15 picks average about 80 frames normally and 40 in Hard Mode. The
-    /// port uses that deterministic interval directly.
+    /// (1/16 chance per cannon in $0e decrement ticks, 1/8 under
+    /// SecondaryHardMode), so 15 picks average about 80 frames normally and 40
+    /// under SecondaryHardMode. The port uses that deterministic interval
+    /// directly.
     static constexpr uint8_t kCannonFireTicks = 80;
     static constexpr uint8_t kCannonFireTicksHard = 40;
     /// BulletBillXSpdData $18/$E8: 24/16 px per tick straight flight.
@@ -999,7 +1009,7 @@ private:
     void enterTitle();
     void startFromTitle(bool continueRun);
     void advanceLevel();
-    void enterRoom(uint8_t targetRoom, WarpArrival arrival, uint8_t toX, uint8_t toFeetY);
+    void enterRoom(uint8_t targetRoom, WarpArrival arrival, uint16_t toX, uint8_t toFeetY);
     void applyWarp(const WarpDef& warp);
     void buildBlocks(uint8_t roomIndex);
     void buildEnemies(uint8_t roomIndex);

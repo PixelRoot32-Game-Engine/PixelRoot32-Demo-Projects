@@ -59,6 +59,10 @@
 #include "generated/tilemaps/superpixelroot_level_7_1.h"
 #include "generated/tilemaps/superpixelroot_level_7_3.h"
 #include "generated/tilemaps/superpixelroot_level_7_4.h"
+#include "generated/tilemaps/superpixelroot_level_8_1.h"
+#include "generated/tilemaps/superpixelroot_level_8_2.h"
+#include "generated/tilemaps/superpixelroot_level_8_3.h"
+#include "generated/tilemaps/superpixelroot_level_8_4.h"
 
 namespace pr32 = pixelroot32;
 
@@ -412,6 +416,52 @@ const LevelVisuals kLevelVisuals[] = {
         &level_7_4::init,
         224 * 15,
     },
+    {
+        // World 8-1: main 389x15 Overworld + underground bonus 16x15 in one
+        // 389x30 scene; foreground holds the 12 main Piranha pipes and the
+        // bonus exit pipe mouth. 38 blocks + hidden 1-Up, 32 coins, 62 enemies.
+        &level_8_1::background,
+        &level_8_1::foreground,
+        &level_8_1::SUPERPIXELROOT_LEVEL_8_1_ROOM_LAYER,
+        &level_8_1::behavior_layers[0],
+        &level_8_1::init,
+        389 * 30,
+    },
+    {
+        // World 8-2: main 227x15 Overworld + underground bonus 16x15 in one
+        // 227x30 scene; foreground holds the 4 main Piranha pipes and the
+        // bonus exit pipe mouth. 71 blocks, 10 cannons, 1 trampoline, 23 enemies.
+        &level_8_2::background,
+        &level_8_2::foreground,
+        &level_8_2::SUPERPIXELROOT_LEVEL_8_2_ROOM_LAYER,
+        &level_8_2::behavior_layers[0],
+        &level_8_2::init,
+        227 * 30,
+    },
+    {
+        // World 8-3: one 229x15 Overworld room (foreground wall, 33 bricks,
+        // 3 Piranha pipes, 3 cannons, 14 enemies; cannons drawn by the scene).
+        &level_8_3::background,
+        &level_8_3::foreground,
+        &level_8_3::SUPERPIXELROOT_LEVEL_8_3_ROOM_LAYER,
+        &level_8_3::behavior_layers[0],
+        &level_8_3::init,
+        229 * 15,
+    },
+    {
+        // World 8-4: castle 320x15 + underwater 72x15 in one 392x15 scene;
+        // foreground holds the 15 main Piranha pipes, the water deco pipe and
+        // the water side exit pipe. 1117+364 bricks, hidden coin (150,9),
+        // 6 lava pools, HoriPlatform, Podoboo, flying Cheep frenzy, 5 water
+        // fire bars, 3 Bloopers, 3 immediate loops, bridge/axe/Bowser drawn
+        // dynamically by the scene.
+        &level_8_4::background,
+        &level_8_4::foreground,
+        &level_8_4::SUPERPIXELROOT_LEVEL_8_4_ROOM_LAYER,
+        &level_8_4::behavior_layers[0],
+        &level_8_4::init,
+        392 * 15,
+    },
 };
 
 inline const LevelVisuals& visualsFor(rules::LevelId level) {
@@ -634,7 +684,8 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     const int h = static_cast<int>(room.rows);
     if (layer.data == nullptr || w <= 0 || h <= 0) return;
     if (colStart < 0 || rowStart < 0 || colStart + w > layerW || rowStart + h > layerH) return;
-    if (w > 240 || h > 255) return;
+    // Widest room grid: World 8-1 main 389x15 and World 8-4 castle 320x15.
+    if (w > 392 || h > 255) return;
 
     // Broken bricks are excluded so the player can walk through them; every
     // other solid cell (including active bricks and interactive blocks) is
@@ -658,7 +709,7 @@ void SuperPixelrootScene::buildTileBodies(const pr32::physics::TileBehaviorLayer
     // while the whole width stays solid. Fewer StaticActor bodies means fewer
     // entries scanned by every collision query (the engine's checkCollision is
     // a linear scan over the collision system's entity list).
-    uint8_t coverEnd[240];
+    uint8_t coverEnd[392];
     std::memset(coverEnd, 0, sizeof(coverEnd));
     for (int y = 0; y < h; ++y) {
         int x = 0;
@@ -835,6 +886,27 @@ void SuperPixelrootScene::rebuildForLevel() {
         // Each exported tilemap installs its own background palette; tiles
         // reference that palette's indices.
         vis.initTilemap();
+        // The generated headers store MAP_WIDTH/MAP_HEIGHT as uint8_t (the
+        // ToolSuite exporter is unchanged), so World 8-1's 389 and World 8-4's
+        // 392 column extents truncate on assignment. Sync the tilemap and
+        // foreground extents from the exported rooms (max origin + size).
+        int sceneW = 0;
+        int sceneH = 0;
+        for (uint16_t r = 0; r < vis.roomLayer->roomCount; ++r) {
+            const auto& room = vis.roomLayer->rooms[r];
+            const int right = static_cast<int>(room.originCol + room.cols);
+            const int bottom = static_cast<int>(room.originRow + room.rows);
+            if (right > sceneW) sceneW = right;
+            if (bottom > sceneH) sceneH = bottom;
+        }
+        if (sceneW > 0 && sceneH > 0) {
+            vis.tilemap->width = static_cast<uint16_t>(sceneW);
+            vis.tilemap->height = static_cast<uint16_t>(sceneH);
+            if (vis.foreground != nullptr) {
+                vis.foreground->width = static_cast<uint16_t>(sceneW);
+                vis.foreground->height = static_cast<uint16_t>(sceneH);
+            }
+        }
         std::memset(tileVisibleMask, 0, sizeof(tileVisibleMask));
         const uint8_t* indices = vis.tilemap->indices;
         for (int i = 0; i < vis.cells; ++i) {
@@ -917,7 +989,7 @@ void SuperPixelrootScene::debugSetPlayerBig(bool big) {
 void SuperPixelrootScene::debugAddTrampoline(int tx, int ty) {
     if (world.trampolineCount >= rules::World::kMaxTrampolines) return;
     rules::Trampoline t;
-    t.tx = static_cast<uint8_t>(tx);
+    t.tx = static_cast<uint16_t>(tx);
     t.ty = static_cast<uint8_t>(ty);
     world.trampolines[world.trampolineCount++] = t;
     buildTrampolineBodies();
@@ -926,7 +998,7 @@ void SuperPixelrootScene::debugAddTrampoline(int tx, int ty) {
 void SuperPixelrootScene::debugAddLava(int tx, int ty, int wTiles, int hTiles) {
     if (world.lavaCount >= rules::World::kMaxLava) return;
     rules::Lava l;
-    l.tx = static_cast<uint8_t>(tx);
+    l.tx = static_cast<uint16_t>(tx);
     l.ty = static_cast<uint8_t>(ty);
     l.w = static_cast<uint8_t>(wTiles);
     l.h = static_cast<uint8_t>(hTiles);
@@ -936,7 +1008,7 @@ void SuperPixelrootScene::debugAddLava(int tx, int ty, int wTiles, int hTiles) {
 void SuperPixelrootScene::debugAddFireBar(int tx, int ty, int length, int speed, int dir) {
     if (world.fireBarCount >= rules::World::kMaxFireBars) return;
     rules::FireBar b;
-    b.tx = static_cast<uint8_t>(tx);
+    b.tx = static_cast<uint16_t>(tx);
     b.ty = static_cast<uint8_t>(ty);
     b.length = static_cast<uint8_t>(length);
     b.speed = speed ? rules::World::kFireBarSpeedFast : rules::World::kFireBarSpeedSlow;
@@ -947,7 +1019,7 @@ void SuperPixelrootScene::debugAddFireBar(int tx, int ty, int length, int speed,
 void SuperPixelrootScene::debugAddPodoboo(int tx, int ty) {
     if (world.podobooCount >= rules::World::kMaxPodoboos) return;
     rules::Podoboo p;
-    p.tx = static_cast<uint8_t>(tx);
+    p.tx = static_cast<uint16_t>(tx);
     p.ty = static_cast<uint8_t>(ty);
     p.y = static_cast<float>(ty) * 16.0f;
     world.podoboos[world.podobooCount++] = p;
@@ -964,7 +1036,7 @@ void SuperPixelrootScene::debugSetUnderwater(bool on) {
 void SuperPixelrootScene::debugAddCurrent(int tx, int widthTiles) {
     if (world.currentCount >= rules::World::kMaxCurrents) return;
     rules::Current c;
-    c.tx = static_cast<uint8_t>(tx);
+    c.tx = static_cast<uint16_t>(tx);
     c.widthTiles = static_cast<uint8_t>(widthTiles);
     world.currents[world.currentCount++] = c;
 }
@@ -974,7 +1046,7 @@ void SuperPixelrootScene::debugAddEnemy(rules::EnemyType type, int tx, int ty) {
     rules::Enemy e;
     e.type = type;
     e.state = rules::EnemyState::Inactive;
-    e.spawnX = static_cast<uint8_t>(tx);
+    e.spawnX = static_cast<uint16_t>(tx);
     e.spawnFeetRow = static_cast<uint8_t>(ty);
     e.spawnRoom = world.room;
     e.spawnGroup = 0;
@@ -1003,7 +1075,7 @@ void SuperPixelrootScene::debugAddVineBlock(int tx, int ty) {
         rules::Block b;
         b.kind = rules::BlockKind::VineBrick;
         b.state = rules::BlockState::Active;
-        b.tx = static_cast<uint8_t>(tx);
+        b.tx = static_cast<uint16_t>(tx);
         b.ty = static_cast<uint8_t>(ty);
         world.blocks[world.blockCount++] = b;
     }
@@ -1013,7 +1085,7 @@ void SuperPixelrootScene::debugAddVineBlock(int tx, int ty) {
 void SuperPixelrootScene::debugAddCannon(int tx, int ty, int heightTiles) {
     if (world.cannonCount >= rules::World::kMaxCannons) return;
     rules::Cannon c;
-    c.tx = static_cast<uint8_t>(tx);
+    c.tx = static_cast<uint16_t>(tx);
     c.ty = static_cast<uint8_t>(ty);
     c.heightTiles = static_cast<uint8_t>(heightTiles);
     c.timer = 0;
@@ -1024,7 +1096,7 @@ void SuperPixelrootScene::debugAddCannon(int tx, int ty, int heightTiles) {
 void SuperPixelrootScene::debugAddCoral(int tx, int ty, int wTiles, int hTiles) {
     if (world.coralCount >= rules::World::kMaxCorals) return;
     rules::Coral c;
-    c.tx = static_cast<uint8_t>(tx);
+    c.tx = static_cast<uint16_t>(tx);
     c.ty = static_cast<uint8_t>(ty);
     c.w = static_cast<uint8_t>(wTiles);
     c.h = static_cast<uint8_t>(hTiles);
@@ -1203,8 +1275,8 @@ void SuperPixelrootScene::updateViewer() {
     const rules::LevelDef& d = world.def();
 
     // Up/Down: previous/next room of the level (wraps; a 1-room level ignores
-    // it). Start: next level (1-1 -> ... -> 6-4 -> 7-1 -> 7-2 -> 7-3 -> 7-4
-    // -> 1-1), always room 0.
+    // it). Start: next level (1-1 -> ... -> 6-4 -> 7-1 -> 7-2 -> 7-3 -> 7-4 ->
+    // 8-1 -> 8-2 -> 8-3 -> 8-4 -> 1-1), always room 0.
     if (d.roomCount > 1) {
         if (pressed(in.up, viewerPrev_.up)) {
             const uint8_t r = (world.room == 0)
@@ -1246,6 +1318,10 @@ void SuperPixelrootScene::updateViewer() {
             : (world.level == rules::LevelId::World71) ? rules::LevelId::World72
             : (world.level == rules::LevelId::World72) ? rules::LevelId::World73
             : (world.level == rules::LevelId::World73) ? rules::LevelId::World74
+            : (world.level == rules::LevelId::World74) ? rules::LevelId::World81
+            : (world.level == rules::LevelId::World81) ? rules::LevelId::World82
+            : (world.level == rules::LevelId::World82) ? rules::LevelId::World83
+            : (world.level == rules::LevelId::World83) ? rules::LevelId::World84
                                                        : rules::LevelId::World11;
         viewerLoad(next, 0);
     }

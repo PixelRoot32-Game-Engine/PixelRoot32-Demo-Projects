@@ -1388,6 +1388,235 @@ const LevelDef kLevel74 = {
     -1, 0, -1, true, -1,
 };
 
+// ---------------------------------------------------------------------------
+// World 8-1: main 389x15 Overworld (SMB1 L_GroundArea17, area `$30`, header
+// `$92 $31`) + room 1 underground bonus 16x15 sub-room (L_UndergroundArea3
+// page 2). 300 s, spawn (2,13), no checkpoint; 38 blocks + hidden 1-Up (80,8);
+// 32 coins (15 main + 17 bonus); 62 enemies (50 stream + 12 Piranha); warps:
+// pipe (104,9) -> bonus drop col 2, bonus exit mouth (13,11) -> main pipe
+// 115/116; flagpole 376, end castle 380; secondary hard on.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms81[] = {
+    {RoomTheme::Overworld, 389, 15, ld::level_8_1::kRoomSolid0, false},
+    {RoomTheme::Underground, 16, 15, ld::level_8_1::kRoomSolid1, true},
+};
+
+const WarpDef kWarps81[] = {
+    // Main warp pipe (cols 104..105, top row 9): press Down -> drop into the
+    // underground bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 104, 9, 0, 1, WarpArrival::DropFromTop, 2, 0},
+    // Bonus exit mouth (cols 13..15, rows 11..12): walk right -> emerge on
+    // the main return pipe (cols 115..116, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding,
+     116, 11},
+};
+
+const LevelDef kLevel81 = {
+    "8-1",
+    kRooms81, 2,
+    0, 2, 13,
+    ld::level_8_1::kBlocks, 38,
+    ld::level_8_1::kHiddenBlocks, 1,
+    ld::level_8_1::kEnemies, 62,
+    ld::level_8_1::kCoins, 32,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    kWarps81, 2,
+    0, 376, 2, 12, 380, 8,
+    false, -1, -1,
+    8, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 8-2: main 227x15 Overworld (SMB1 L_GroundArea19, area `$32`, header
+// `$50 $b1`) + room 1 underground bonus 16x15 sub-room (L_UndergroundArea3
+// page 8). 400 s, spawn (2,13), no checkpoint; 71 blocks (45 main + 26 bonus),
+// 0 hidden, 23 enemies (all room 0), 10 bonus coins; 10 Turtle Cannons; 1
+// trampoline (44,11); warps: pipe (156,9) -> bonus drop col 2, bonus exit
+// mouth (13,11) -> main pipe 163/164; flagpole 216, castle 220; Lakitu stop
+// 62; secondary hard on.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms82[] = {
+    {RoomTheme::Overworld, 227, 15, ld::level_8_2::kRoomSolid0, false},
+    {RoomTheme::Underground, 16, 15, ld::level_8_2::kRoomSolid1, true},
+};
+
+const ld::TrampolineDef kTrampolines82[] = {
+    {0, 44, 11},
+};
+
+const WarpDef kWarps82[] = {
+    // Main warp pipe (cols 156..157, top row 9): press Down -> drop into the
+    // underground bonus room at column 2.
+    {0, WarpTrigger::DownOnPipe, 156, 9, 0, 1, WarpArrival::DropFromTop, 2, 0},
+    // Bonus exit mouth (cols 13..15, rows 11..12): walk right -> emerge on
+    // the main pipe (cols 163..164, top row 11).
+    {1, WarpTrigger::RightIntoMouth, 13, 11, 2, 0, WarpArrival::EmergeStanding,
+     164, 11},
+};
+
+const LevelDef kLevel82 = {
+    "8-2",
+    kRooms82, 2,
+    0, 2, 13,
+    ld::level_8_2::kBlocks, 71,
+    ld::level_8_2::kHiddenBlocks, 0,
+    ld::level_8_2::kEnemies, 23,
+    ld::level_8_2::kCoins, 10,
+    nullptr, 0,
+    nullptr, 0,
+    kTrampolines82, 1,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_8_2::kCannons, ld::level_8_2::kCannonCount,
+    nullptr, 0,
+    kWarps82, 2,
+    0, 216, 2, 12, 220, 8,
+    false, -1, -1,
+    8, -1, 0, 0, 0, 0, 0, 0, 0,
+    400, -1,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, 62,
+};
+
+// ---------------------------------------------------------------------------
+// World 8-3: one 229x15 Overworld room (SMB1 L_GroundArea2, area `$21`,
+// header `$90 $b1`). 300 s, spawn (2,13), no checkpoint; 33 blocks (30 plain
+// bricks + PowerBrick (66,5)/(116,5) + TenCoinBrick (190,9)); 0 coins; 14
+// enemies (8 Hammer Bro, 1 green Koopa, 2 green Paratroopa, 3 Piranha); 3
+// Turtle Cannons; no warps/loops/platforms; flagpole 214, tall castle 222;
+// secondary hard on.
+// ---------------------------------------------------------------------------
+
+const RoomDef kRooms83[] = {
+    {RoomTheme::Overworld, 229, 15, ld::level_8_3::kRoomSolid0, false},
+};
+
+const LevelDef kLevel83 = {
+    "8-3",
+    kRooms83, 1,
+    0, 2, 13,
+    ld::level_8_3::kBlocks, 33,
+    ld::level_8_3::kHiddenBlocks, 0,
+    ld::level_8_3::kEnemies, 14,
+    ld::level_8_3::kCoins, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    ld::level_8_3::kCannons, ld::level_8_3::kCannonCount,
+    nullptr, 0,
+    nullptr, 0,
+    0, 214, 2, 12, 222, 8,
+    false, -1, -1,
+    8, -1, 0, 0, 0, 0, 0, 0, 0,
+    300, -1,
+    -1, -1, 0, 0,
+    -1, 0, -1,
+    nullptr, 0,
+    -1, 0, -1, true, -1,
+};
+
+// ---------------------------------------------------------------------------
+// World 8-4: main 320x15 Castle room (SMB1 L_CastleArea6, area `$65`, header
+// `$5b $06`) + room 1 72x15 Underwater room (L_WaterArea3, area `$02`, header
+// `$49 $0f`), both non-sub. 400 s, spawn (2,7), no checkpoint; 1 HiddenCoin
+// block (150,9), 0 hidden 1-Up, 0 coins; 29 enemies (25 main incl. 15
+// Piranha + 4 water incl. the pipe-B Piranha); 1 HoriPlatform (70,13) over the
+// lava pool; 6 lava pools, 5 room-1 fire bars, 1 Podoboo (279,13); 3 immediate
+// loop commands at cols 96/176/256; 8 warps (7 main pipes + water side exit);
+// real Bowser at (295,10) on bridge 288/10/13, axe (301,8), flame stream 293;
+// flying Cheep frenzy 221..234; secondary hard on.
+// ---------------------------------------------------------------------------
+
+const LoopDef kLoops84[] = {
+    // Page 6/11/16 page-boundary triggers; reqFeetRow 17 is impossible in a
+    // 15-row map so each is an immediate loopback (puzzle 0) to the fixed
+    // guide-floor destinations (33,13)/(113,13)/(193,13).
+    {0, 96, 17, 33, 13, 0},
+    {0, 176, 17, 113, 13, 0},
+    {0, 256, 17, 193, 13, 0},
+};
+
+const RoomDef kRooms84[] = {
+    {RoomTheme::Castle, 320, 15, ld::level_8_4::kRoomSolid0, false},
+    {RoomTheme::Underwater, 72, 15, ld::level_8_4::kRoomSolid1, false},
+};
+
+const WarpDef kWarps84[] = {
+    // 7 main vertical pipes (DownOnPipe, x=pipe left, topY=pipe top).
+    {0, WarpTrigger::DownOnPipe, 51, 11, 0, 0, WarpArrival::EmergeStanding,
+     20, 11},
+    {0, WarpTrigger::DownOnPipe, 81, 8, 0, 0, WarpArrival::EmergeStanding,
+     116, 11},
+    {0, WarpTrigger::DownOnPipe, 132, 11, 0, 0, WarpArrival::EmergeStanding,
+     20, 11},
+    {0, WarpTrigger::DownOnPipe, 152, 6, 0, 0, WarpArrival::EmergeStanding,
+     196, 11},
+    {0, WarpTrigger::DownOnPipe, 212, 7, 0, 0, WarpArrival::EmergeStanding,
+     20, 11},
+    {0, WarpTrigger::DownOnPipe, 228, 8, 0, 1, WarpArrival::EmergeStanding,
+     4, 11},
+    {0, WarpTrigger::DownOnPipe, 266, 11, 0, 0, WarpArrival::EmergeStanding,
+     20, 11},
+    // Water room 1 side exit pipe (local x=68, rows 7..8) -> main exit H.
+    {1, WarpTrigger::RightIntoMouth, 68, 7, 2, 0, WarpArrival::EmergeStanding,
+     260, 11},
+};
+
+const LevelDef kLevel84 = {
+    "8-4",
+    kRooms84, 2,
+    0, 2, 7,
+    ld::level_8_4::kBlocks, 1,
+    ld::level_8_4::kHiddenBlocks, 0,
+    ld::level_8_4::kEnemies, 29,
+    ld::level_8_4::kCoins, 0,
+    nullptr, 0,
+    ld::level_8_4::kPlatforms, ld::level_8_4::kPlatformCount,
+    nullptr, 0,
+    ld::level_8_4::kLava, ld::level_8_4::kLavaCount,
+    ld::level_8_4::kFireBars, ld::level_8_4::kFireBarCount,
+    ld::level_8_4::kPodoboos, ld::level_8_4::kPodobooCount,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    nullptr, 0,
+    kWarps84, 8,
+    -1, 0, 0, 0, 0, 0,
+    false, -1, -1,
+    8, 0, 295, 10, 301, 8, 288, 10, 13,
+    400, 293,
+    -1, -1, 0, 0,
+    0, 221, 234,
+    kLoops84, 3,
+    -1, 0, -1, true, -1,
+};
+
 }  // namespace
 
 const LevelDef& levelDef(LevelId id) {
@@ -1419,6 +1648,10 @@ const LevelDef& levelDef(LevelId id) {
         case LevelId::World72: return kLevel72;
         case LevelId::World73: return kLevel73;
         case LevelId::World74: return kLevel74;
+        case LevelId::World81: return kLevel81;
+        case LevelId::World82: return kLevel82;
+        case LevelId::World83: return kLevel83;
+        case LevelId::World84: return kLevel84;
         default: return kLevel11;
     }
 }
@@ -1452,7 +1685,11 @@ LevelId nextLevel(LevelId id) {
         case LevelId::World71: return LevelId::World72;
         case LevelId::World72: return LevelId::World73;
         case LevelId::World73: return LevelId::World74;
-        case LevelId::World74: return LevelId::World11;
+        case LevelId::World74: return LevelId::World81;
+        case LevelId::World81: return LevelId::World82;
+        case LevelId::World82: return LevelId::World83;
+        case LevelId::World83: return LevelId::World84;
+        case LevelId::World84: return LevelId::World11;
         default: return LevelId::World11;
     }
 }
