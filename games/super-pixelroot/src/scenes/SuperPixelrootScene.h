@@ -93,6 +93,12 @@ public:
     /// Selects the level started by the next `init()` (native `--level 2`).
     void setStartLevel(rules::LevelId id) { startLevelOverride_ = id; }
 
+    /// Debug invincibility (native `--debug`): enemy/hazard damage is ignored.
+    void setDebugInvincible(bool on) { world.debugSetInvincible(on); }
+
+    /// Debug lives override (native `--lives`): every reset starts with N.
+    void setDebugLives(uint8_t n) { world.debugSetLives(n); }
+
     /// Native level-viewer mode: freeze gameplay so the world can be panned
     /// and inspected (Left/Right pan, B fast, Up/Down room, Start next level).
     void setViewerMode(bool on) { viewerMode_ = on; }

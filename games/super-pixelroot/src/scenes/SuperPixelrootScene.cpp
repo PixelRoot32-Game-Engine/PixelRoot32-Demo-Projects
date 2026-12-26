@@ -2402,6 +2402,11 @@ void SuperPixelrootScene::drawHud(pr32::graphics::Renderer& renderer) {
     // Lives are shown at the bottom-left while playing.
     std::snprintf(buf, sizeof(buf), "LIVES x%u", static_cast<unsigned>(world.lives));
     renderer.drawText(buf, 8, 228, kColGray, 1, font);
+
+    // Debug invincibility indicator (bottom-right, toggled by Select).
+    if (world.debugInvincible()) {
+        renderer.drawText("DEBUG", 192, 228, kColYellow, 1, font);
+    }
 }
 
 void SuperPixelrootScene::drawOverlayMessages(pr32::graphics::Renderer& renderer) {

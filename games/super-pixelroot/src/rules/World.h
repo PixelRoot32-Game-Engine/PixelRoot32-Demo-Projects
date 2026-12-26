@@ -892,6 +892,19 @@ public:
     /// Host-test / tool hook: toggles the Hard Mode flag (normally set by the
     /// title screen Start once the world-8 ending unlocked it).
     void debugSetHardMode(bool on) { hardMode_ = on; }
+    /// Debug invincibility (native `--debug` / Select toggle): enemy contact
+    /// and every hazard routed through hurtPlayer() cannot injure the hero.
+    /// Pits, lava and the level timer still kill (die() is not suppressed).
+    void debugSetInvincible(bool on) { debugInvincible_ = on; }
+    bool debugInvincible() const { return debugInvincible_; }
+    /// Debug lives override (native `--lives`): nonzero makes every new game,
+    /// title boot and level reset start with this many lives instead of 3.
+    /// 0 restores the normal 3 lives.
+    void debugSetLives(uint8_t n) {
+        debugLives_ = n;
+        if (n > 0) lives = n;
+    }
+    uint8_t debugLives() const { return debugLives_; }
     /// True when the hero's tick started inside a current (Whirlpool_Flag).
     bool inCurrent() const { return inCurrent_; }
     /// S10: true once the level timer is below 100 units (the scene speeds up
@@ -933,6 +946,11 @@ private:
     bool prevJump_ = false;
     bool prevRun_ = false;
     bool prevStart_ = false;
+    bool prevSelect_ = false;
+    /// Session-persistent debug invincibility (never reset by level loads).
+    bool debugInvincible_ = false;
+    /// Session-persistent debug lives override (0 = normal 3 lives).
+    uint8_t debugLives_ = 0;
     /// True on a tick consumed by the pause toggle/state (beginTick returned
     /// early; endTick leaves every timer, enemy and animation untouched).
     bool freezeTick_ = false;
@@ -968,6 +986,9 @@ private:
     uint16_t flameStreamTimer_ = 0;
     uint8_t flameStreamSpawnCount_ = 0;
     uint8_t timeTick_ = 0;
+    /// SMB1 StompTimer: frame timer incremented by a stomp and decremented
+    /// once per tick; added to StompChainCounter when selecting the award.
+    uint8_t stompTimer_ = 0;
     uint8_t pendingWarp_ = 0xFF;
     uint8_t fireworksDue_ = 0;      ///< bursts earned by the timer digit at the flag
     uint8_t fireworksLeft_ = 0;     ///< bursts still to fire
@@ -1076,6 +1097,9 @@ private:
     bool touchesLava() const;
 
     void stepEnemies();
+    /// SMB1 OffscreenBoundsCheck: erase a normal enemy beyond the extended
+    /// screen bounds (returns true when it was erased).
+    bool eraseIfOffscreen(Enemy& e);
     void stepBulletBillFrenzy();
     void stepWaterFrenzy();
     void stepFlyingFrenzy();
@@ -1109,7 +1133,9 @@ private:
                  bool& hitWall, bool& hitFloor) const;
     void breakBrick(int blockIndex);
     void bumpEnemiesOnBlock(int tx, int ty);
+    void awardFloateyPoints(uint8_t control, float x, float y);
     void awardStomp(float x, float y);
+    void awardShellKick(float x, float y);
     void bouncePlayer();
     void kickShell(Enemy& e, int dir);
     void hurtPlayer();

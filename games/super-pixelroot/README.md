@@ -98,10 +98,40 @@ modules (Tilemap Editor, Sprite Compiler, Music Editor, SFX Editor).
 | Z | A | Jump (hold for higher jump) |
 | X | B | Run; throw fireball (fire form) |
 | Enter | Start | Title: start a new game (hold Z = A for Continue after Game Over). Advance after `COURSE CLEAR!` / `GAME OVER` |
-| Right Shift | Select | Unused (single-player build) |
+| Right Shift | Select | Toggle debug invincibility during play (`DEBUG` on the HUD; see below) |
 
 The native bindings live in `src/platforms/native.h`; button slots are defined in
 `src/GameConstants.h`.
+
+### Debug invincibility (native)
+
+```
+.pio\build\native\program.exe --level 8-4 --debug   # any level, no enemy/hazard damage
+.pio\build\native\program.exe --level 1-1 --invincible   # alias
+.pio\build\native\program.exe --level 8-4 --debug --lives 99  # 99 lives (no Game Over reset)
+```
+
+`--debug` (alias `--invincible`) starts any `--level` in game mode with debug
+invincibility on. While on, `World::hurtPlayer()` is skipped: enemy contact
+(walkers, shells, Paratroopas, Piranha Plants, Spinies, Bullet Bills,
+Cheep-cheeps, Bloopers, Hammer Bro hammers, Lakitu's eggs), underwater
+contact, fire bars, Podoboos, Bowser flames/hammers and Bowser contact cannot
+shrink or kill the hero. Stomps, shells, fireballs, power-ups, coins, blocks,
+pipes, warps, loops, flagpole and the boss/axe/ending flow keep working, so
+every level can be played to its exit. Pits, lava and the level timer still
+kill because they call `die()` directly (still testable as level mechanics).
+Right Shift (Select) toggles the mode live while playing (edge-triggered, with
+the pause tone); a yellow `DEBUG` label at the bottom-right of the HUD shows
+when it is on. The mode persists across rooms, deaths, level transitions and
+the title. The bench tool accepts the same `--debug` / `--invincible` flag.
+
+`--lives <n>` (debug lives override, 1..250; larger values clamp to 250) makes
+every new game, title boot and level reset start with n lives instead of 3, so
+dying (pits, lava, timer, or with invincibility toggled off) still respawns in
+the same level instead of reaching Game Over and returning to the title / World
+1-1. Lives still decrement per death and 1-UPs add up to the normal 250 cap;
+the HUD shows `LIVES xN`. `World::debugSetLives(0)` restores the normal 3
+lives. The bench tool accepts `--lives <n>` too.
 
 ### Level viewer (native, frozen inspection)
 
@@ -411,14 +441,37 @@ without playing. A yellow line at the bottom shows
   Hammer Bro 1000 (Bowser stays 5000). Fireball kills, block bumps and Starman
   contact award that table value; Buzzy Beetles and Bullet Bills stay
   fireproof (fireball spent, enemy lives, no score), Spiny cannot be stomped
-  or block-killed and Piranha Plants cannot be stomped. The stomp chain stays
-  for Goomba / Koopa / Buzzy (100, 200, 400, 800, 1000, 2000, 4000, 8000, then
-  1-UP, reset on landing), while Cheep-cheeps, Blooper, Hammer Bro, Lakitu,
-  Bullet Bill and Paratroopa award their table value flat (stomping a
-  Paratroopa still demotes it to a green Koopa). A kicked shell's bulldozer
-  chain (`Enemy::shellChain`, reset on every kick) awards 500, 800, 1000,
-  2000, 4000, 5000, 8000 and then a 1-UP for each further enemy defeated by
-  that kick.
+  or block-killed and Piranha Plants cannot be stomped. Stomp-chain scoring
+  follows SMB1 `HandleStompedShellE`: `StompChainCounter` (reset on landing)
+  plus `StompTimer` (incremented per stomp, decays one per tick) select
+  FloateyNum control 1..11 = 100, 200, 400, 500, 800, 1000, 2000, 4000, 5000,
+  8000, 1-UP (control 11 also emits `Sfx::OneUp`, matching SMB1
+  `FloateyNumbersRoutine`); the normal bounce rhythm gives the full sequence
+  and the 11th stomp is a 1-UP (`test_stomp_sequence_uses_smb1_floatey_table`).
+  Cheep-cheeps,
+  Blooper, Hammer Bro, Lakitu, Bullet Bill and Paratroopa award their table
+  value flat (stomping a Paratroopa still demotes it to a green Koopa). A
+  kicked shell's bulldozer chain (`Enemy::shellChain`, reset on every kick)
+  awards 500, 800, 1000, 2000, 4000, 5000, 8000 and then a 1-UP for each
+  further enemy defeated by that kick. Kicking an idle shell awards SMB1 kick
+  points (`control = 3 + StompChainCounter`: 400 on the ground, 500 after one
+  stomp, 1-UP from counter 8; the revival-window `KickedShellPtsData` case is
+  not modeled because shells do not revive here). Stomping a shell (idle or
+  moving) bounces the hero: an idle shell is kicked away (kick points), a
+  moving shell is stopped and awards the stomp chain (`HandleStompedShellE`),
+  so repeatedly bouncing on the same shell without touching the ground yields
+  points and reaches 1-UPs (`test_shell_stomp_chain_scores_and_one_up_bounce`).
+  A moving shell's wall/pipe rebound sound (`Sfx::Bump`) only plays while the
+  shell is in the camera view (`test_moving_shell_bounce_sfx_only_on_screen`).
+- Off-screen enemy erasure (SMB1 `OffscreenBoundsCheck`): after enemy movement
+  each frame, normal enemies are erased once their X leaves the extended screen
+  bounds: `cameraX - 72` on the left and `cameraX + 240 + 72` on the right
+  (port canvas 240 px vs the NES 256, margins unchanged). Hammer Bro and
+  Piranha Plant use the SMB1 16 px left margin (`cameraX - 16`); Piranha Plant
+  and the Spiny egg are kept on the right side; the dry-room Flying Cheep-cheep
+  skips the check; Bullet Bills keep their own bounds check. A shell left far
+  behind is therefore erased and cannot bounce off a distant pipe and return
+  (`test_offscreen_bounds_erase_matches_smb1`).
 - Time, hurry-up and single-player pause (S10): the level timer counts down
   one unit per 24 ticks only while `Phase::Playing`; at 0 Time Up ends the
   life (death sound/music, big or small hero) and the respawned life reloads
@@ -542,6 +595,8 @@ pio run -e native
 .pio\build\native\program.exe --level 8-2  # start World 8-2 directly
 .pio\build\native\program.exe --level 8-3  # start World 8-3 directly
 .pio\build\native\program.exe --level 8-4  # start World 8-4 directly
+.pio\build\native\program.exe --level 8-4 --debug  # same + debug invincibility
+.pio\build\native\program.exe --level 8-4 --debug --lives 99  # + 99 lives
 
 # ESP32 hardware targets (same wiring as games/top_down_city; flash with -t upload)
 pio run -e esp32dev_ST7789
@@ -556,9 +611,10 @@ pio run -e bench
 .pio\build\bench\program.exe auto 3600 --csv bench.csv
 .pio\build\bench\program.exe runjump --realtime --window --csv rt.csv
 .pio\build\bench\program.exe underground --level 1-2 --room 1 --teleport 2224,208 --shot 1=shot.ppm
+.pio\build\bench\program.exe idle 60 --level 8-1 --debug --shot 30=shot.ppm
 ```
 
-`host_test` runs four suites (182 cases): `test_rules_physics` (SMB constants and
+`host_test` runs four suites (188 cases): `test_rules_physics` (SMB constants and
 motion, crouch-slide), `test_rules_world` (blocks, power-ups, enemies, shells,
 fireballs, bonus room, flagpole, scoring, lives, World 1-2 warps, World 1-3
 layout/objects/enemy table/platforms/checkpoint/flagpole/title, World 1-4
@@ -660,8 +716,24 @@ death cue, costs a life and reloads the timer to 400; Start pauses on an
 edge and plays Sfx::Pause, held Start does not toggle again, holding
 right+run+jump for 30 ticks while paused freezes time, hero and enemy,
 releasing/repressing Start resumes with the resume tick frozen too, and Start
-on the title still starts the game)) and `test_smoke` (fixed-step, rounded
-native step and level data).
+on the title still starts the game), and debug invincibility (enemy side
+contact and direct `hurtPlayerForTest` are ignored for small and big heroes,
+stomps and score still work, Select toggles the mode edge-triggered, pits stay
+lethal, the flag survives level loads;
+`test_debug_invincible_blocks_hurt_and_toggles_with_select`), debug lives
+override (level/title/new-game resets use the override, a death decrements it
+and respawns in the same level, 0 restores 3;
+`test_debug_lives_override_survives_resets_and_death`), SMB1 StompChainCounter/
+StompTimer table and shell kick/stomp scoring (11-step FloateyNum table to
+1-UP, kick control 3 + counter, idle shell kicked, moving shell stopped, chain
+kept while airborne; `test_stomp_sequence_uses_smb1_floatey_table`,
+`test_shell_stomp_chain_scores_and_one_up_bounce`), moving-shell rebound audio
+(`Sfx::Bump` only while on screen;
+`test_moving_shell_bounce_sfx_only_on_screen`), and SMB1 off-screen enemy
+erasure (72 px left/right margins, 16 px Hammer Bro/Piranha left margin,
+right-side Piranha/Spiny-egg exemptions, flying Cheep-cheep exemption;
+`test_offscreen_bounds_erase_matches_smb1`)) and `test_smoke` (fixed-step,
+rounded native step and level data).
 
 ### Native frame pacing
 

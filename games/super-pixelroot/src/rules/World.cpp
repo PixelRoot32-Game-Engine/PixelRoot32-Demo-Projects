@@ -140,6 +140,15 @@ uint16_t enemyPoints(EnemyType type) {
 /// then the 1-UP control 11).
 constexpr uint16_t kShellChainPts[7] = {500, 800, 1000, 2000, 4000, 5000, 8000};
 
+/// SMB1 FloateyNum point table: control 1..10 (100 .. 8000); control 11 is
+/// 1-UP (FloateyNumbersRoutine caps every higher control to 11).
+constexpr uint16_t kFloateyPts[10] = {
+    100, 200, 400, 500, 800, 1000, 2000, 4000, 5000, 8000};
+
+uint8_t clampFloateyControl(uint16_t control) {
+    return control >= 11 ? 11 : static_cast<uint8_t>(control);
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -605,6 +614,7 @@ void World::startLevel(LevelId id, bool keepPlayerPower) {
 
     cameraX = 0.0f;
     stompChain = 0;
+    stompTimer_ = 0;
     flagGrabbed_ = false;
     ceilingHit_ = false;
     engineMovedPlayer_ = false;
@@ -650,7 +660,7 @@ void World::bootTitle() {
     // show the single-player title screen. A fresh session has no Hard Mode
     // unlock and world selection starts at 1.
     startLevel(LevelId::World11, false);
-    lives = 3;
+    lives = debugLives_ ? debugLives_ : 3;
     score = 0;
     coinsCollected = 0;
     continueAvailable_ = false;
@@ -690,26 +700,28 @@ void World::startFromTitle(bool continueRun) {
             }
         }
     }
-    lives = 3;
+    lives = debugLives_ ? debugLives_ : 3;
     score = 0;
     coinsCollected = 0;
     player = PlayerState{};
     prevJump_ = false;
     prevRun_ = false;
     prevStart_ = false;
+    prevSelect_ = false;
     continueAvailable_ = false;
     continueLevel_ = LevelId::World11;
     startLevelWithCard(target, false);
 }
 
 void World::newGame() {
-    lives = 3;
+    lives = debugLives_ ? debugLives_ : 3;
     score = 0;
     coinsCollected = 0;
     player = PlayerState{};
     prevJump_ = false;
     prevRun_ = false;
     prevStart_ = false;
+    prevSelect_ = false;
     startLevel(LevelId::World11, false);
 }
 
@@ -797,7 +809,7 @@ void World::advanceLevel() {
         // World 8-4 ends through castleEnding() (Princess ending, never
         // advanceLevel); any future level falls back to the title, keeping
         // the session Hard Mode unlock / world selection.
-        lives = 3;
+        lives = debugLives_ ? debugLives_ : 3;
         score = 0;
         coinsCollected = 0;
         continueAvailable_ = false;
@@ -892,6 +904,8 @@ void World::enterRoom(uint8_t targetRoom, WarpArrival arrival, uint16_t toX, uin
     climbVine_ = -1;
     phase = Phase::Playing;
     phaseTimer = 0;
+    stompChain = 0;
+    stompTimer_ = 0;
     flagGrabbed_ = false;
     ceilingHit_ = false;
     pendingWarp_ = 0xFF;
@@ -997,13 +1011,14 @@ void World::teleportPlayerFeet(float x, float feetY) {
 }
 
 void World::debugStartInLevel(LevelId id) {
-    lives = 3;
+    lives = debugLives_ ? debugLives_ : 3;
     score = 0;
     coinsCollected = 0;
     player = PlayerState{};
     prevJump_ = false;
     prevRun_ = false;
     prevStart_ = false;
+    prevSelect_ = false;
     startLevel(id, false);
 }
 
@@ -1372,14 +1387,22 @@ void World::beginTick(const InputState& input) {
     const bool jumpPressed = in.jump && !prevJump_;
     const bool runPressed = in.run && !prevRun_;
     const bool startPressed = in.start && !prevStart_;
+    const bool selectPressed = in.select && !prevSelect_;
     prevJump_ = in.jump;
     prevRun_ = in.run;
     prevStart_ = in.start;
+    prevSelect_ = in.select;
 
     // S10 single-player pause: Start toggles it during play (edge-triggered);
     // both the pause and the resume tick are frozen so no rules time passes
     // while the pause sound plays, and held inputs cannot move the hero.
     if (phase == Phase::Playing) {
+        // Debug invincibility toggle (Select, unused in single-player play):
+        // edge-triggered, feedback through the pause tone, HUD shows DEBUG.
+        if (selectPressed) {
+            debugInvincible_ = !debugInvincible_;
+            emitSfx(Sfx::Pause);
+        }
         if (startPressed) {
             paused = !paused;
             freezeTick_ = true;
@@ -1820,6 +1843,38 @@ void World::stepFlyingFrenzy() {
         static_cast<uint8_t>(kFlyingFrenzyTimers[k & 3] - 1);
 }
 
+bool World::eraseIfOffscreen(Enemy& e) {
+    // SMB1 OffscreenBoundsCheck (RunNormalEnemies, after the enemy movement):
+    // normal enemies are erased once they are more than 72 px past the screen
+    // edge (left or right). Hammer Bro and Piranha Plant use a 16 px left
+    // margin; Piranha Plant and the Spiny egg are not erased on the right
+    // side; FlyingCheepCheep is skipped entirely. The port's canvas is 240 px
+    // wide (NES 256) with the same 72 px margins. Bullet Bills already run
+    // their own SMB1 OffscreenBoundsCheck-equivalent in their handler.
+    if (e.state == EnemyState::Inactive || e.state == EnemyState::Dead) {
+        return false;
+    }
+    if (e.type == EnemyType::CheepRed && !underwater()) return false;
+    if (e.type == EnemyType::BulletBill) return false;
+    const float leftMargin =
+        (e.type == EnemyType::HammerBro || e.type == EnemyType::PiranhaPlant)
+            ? 16.0f : 72.0f;
+    if (e.x < cameraX - leftMargin) {
+        e.state = EnemyState::Dead;
+        return true;
+    }
+    if (e.x >= cameraX + static_cast<float>(kScreenW) + 72.0f) {
+        const bool exemptRight =
+            e.type == EnemyType::PiranhaPlant ||
+            (e.type == EnemyType::Spiny && e.spinyEgg);
+        if (!exemptRight) {
+            e.state = EnemyState::Dead;
+            return true;
+        }
+    }
+    return false;
+}
+
 void World::stepEnemies() {
     stepWaterFrenzy();
     stepFlyingFrenzy();
@@ -2081,7 +2136,15 @@ void World::stepEnemies() {
         bool floor = false;
         moveBox(e.x, e.y, e.w, e.h, e.vx, e.vy, wall, floor);
         if (wall) {
-            if (e.state == EnemyState::ShellMoving) emitSfx(Sfx::Bump);
+            // Only a visible shell chimes on a wall rebound: a shell left
+            // bouncing between pipes off screen must stay silent (its tile
+            // collision keeps running, only the Sfx is gated).
+            const bool shellVisible =
+                e.x + static_cast<float>(e.w) > cameraX &&
+                e.x < cameraX + static_cast<float>(kScreenW);
+            if (e.state == EnemyState::ShellMoving && shellVisible) {
+                emitSfx(Sfx::Bump);
+            }
             e.dir = static_cast<int8_t>(-e.dir);
         }
         if (floor) e.vy = 0.0f;
@@ -2929,15 +2992,40 @@ void World::stepCoins() {
     }
 }
 
-void World::awardStomp(float x, float y) {
-    static const uint16_t kChainScores[8] = {100, 200, 400, 800, 1000, 2000, 4000, 8000};
-    if (stompChain >= 8) {
+void World::awardFloateyPoints(uint8_t control, float x, float y) {
+    if (control >= 11) {
+        // SMB1 FloateyNumbersRoutine control 11: extra life + Sfx_ExtraLife.
         addLife();
         addOneUpPopup(x, y);
-    } else {
-        addScorePopup(kChainScores[stompChain], x, y);
-        ++stompChain;
+        emitSfx(Sfx::OneUp);
+        return;
     }
+    if (control == 0) return;
+    addScorePopup(kFloateyPts[control - 1], x, y);
+}
+
+void World::awardStomp(float x, float y) {
+    // SMB1 HandleStompedShellE: StompChainCounter increments, the award is
+    // control = StompChainCounter + StompTimer (capped to control 11 = 1-UP),
+    // then StompTimer increments (the frame timer decays one per tick, so a
+    // normal bounce rhythm yields 100, 200, 400, 500, 800, 1000, 2000, 4000,
+    // 5000, 8000, then 1-UPs; near-simultaneous stomps add the timer bonus).
+    if (stompChain < 255) ++stompChain;
+    const uint8_t control = clampFloateyControl(
+        static_cast<uint16_t>(stompChain) + stompTimer_);
+    awardFloateyPoints(control, x, y);
+    if (stompTimer_ < 255) ++stompTimer_;
+}
+
+void World::awardShellKick(float x, float y) {
+    // SMB1 HandlePECollisions kick branch: a kicked shell awards control
+    // 3 + StompChainCounter (400 on the ground, 500 right after a stomp,
+    // 1-UP once the counter reaches 8). The kick does not increment either
+    // counter; the revival-window KickedShellPtsData special case is not
+    // modeled because shells do not revive in this port.
+    const uint8_t control = clampFloateyControl(
+        static_cast<uint16_t>(stompChain) + 3);
+    awardFloateyPoints(control, x, y);
 }
 
 void World::bouncePlayer() {
@@ -2952,10 +3040,14 @@ void World::kickShell(Enemy& e, int dir) {
     e.vx = static_cast<float>(dir) * kShellSpeed;
     e.shellChain = 0;
     emitSfx(Sfx::Kick);
+    awardShellKick(e.x + static_cast<float>(e.w) * 0.5f, e.y);
 }
 
 void World::hurtPlayer() {
-    if (phase != Phase::Playing || player.invulnerable || player.starTicks > 0) return;
+    if (phase != Phase::Playing || debugInvincible_ || player.invulnerable ||
+        player.starTicks > 0) {
+        return;
+    }
     if (player.big || player.fire) {
         phase = Phase::Shrinking;
         phaseTimer = kShrinkTicks;
@@ -3103,6 +3195,9 @@ void World::stepPlayerEnemyInteractions() {
             }
         } else if (e.state == EnemyState::ShellIdle) {
             if (stomp) {
+                // SMB1 schedule: landing on a still shell is a kick (the kick
+                // score is awarded inside kickShell); the port keeps its
+                // bounce so repeated shell bounces stay practical.
                 kickShell(e, player.facingRight ? 1 : -1);
                 bouncePlayer();
             } else {
@@ -3115,9 +3210,12 @@ void World::stepPlayerEnemyInteractions() {
             }
         } else {  // ShellMoving
             if (stomp) {
+                // SMB1: stomping a moving shell stops it and still awards the
+                // stomp-chain points / 1-UP and bounces the hero.
                 e.state = EnemyState::ShellIdle;
                 e.dir = 0;
                 e.vx = 0.0f;
+                awardStomp(e.x + static_cast<float>(e.w) * 0.5f, e.y);
                 bouncePlayer();
                 emitSfx(Sfx::Stomp);
             } else {
@@ -3129,6 +3227,8 @@ void World::stepPlayerEnemyInteractions() {
 }
 
 void World::stepTimers() {
+    // SMB1 frame timers (DecTimers): StompTimer decays one per tick.
+    if (stompTimer_ > 0) --stompTimer_;
     ++timeTick_;
     if (timeTick_ >= kTimeUnitTicks) {
         timeTick_ = 0;
@@ -3231,6 +3331,8 @@ void World::performLoopback(const LoopDef& lp) {
     if (cam < 0.0f) cam = 0.0f;
     if (cam > maxCam) cam = maxCam;
     cameraX = cam;
+    stompChain = 0;
+    stompTimer_ = 0;
     buildBlocks(room);
     buildEnemies(room);
     buildFireBars(room);
@@ -4292,6 +4394,12 @@ void World::endTick() {
     if (player.onGround) stompChain = 0;
 
     updateCamera();
+    // SMB1 OffscreenBoundsCheck (RunNormalEnemies, after enemy movement and
+    // with the frame's screen bounds): erase normal enemies that left the
+    // extended screen bounds. A shell left behind cannot bounce back later.
+    for (int i = 0; i < enemyCount; ++i) {
+        eraseIfOffscreen(enemies[i]);
+    }
     handleLoops();
     if (phase != Phase::Playing) return;
 

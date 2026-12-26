@@ -1683,7 +1683,9 @@ void test_world12_red_koopa_turns_at_ledge(void) {
     }
     TEST_ASSERT_TRUE(red != nullptr);
     TEST_ASSERT_TRUE(green != nullptr);
-    w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+    // Keep the camera near the floor segment so the Koopas stay on screen
+    // (SMB1 OffscreenBoundsCheck erases enemies left far behind).
+    w.teleportPlayerFeet(150.0f * 16.0f + 2.0f, 13.0f * 16.0f);
     w.player.onGround = true;
 
     // Floor segment at cols 145..152, pit at 138..144: walking left toward
@@ -2087,7 +2089,7 @@ void test_paratroopas_hop_hover_and_lose_wings(void) {
         e.y = 13.0f * 16.0f - 24.0f;
         e.dir = -1;
         e.vy = 0.0f;
-        w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+        w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
         w.player.onGround = true;
         bool hopped = false;
         for (int i = 0; i < 20 && !hopped; ++i) {
@@ -2140,7 +2142,7 @@ void test_paratroopas_hop_hover_and_lose_wings(void) {
         e.y = 100.0f;
         e.baseY = 100.0f;
         e.dir = -1;
-        w.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+        w.teleportPlayerFeet(2.0f * 16.0f + 2.0f, 13.0f * 16.0f);
         w.player.onGround = true;
         const float x0 = e.x;
         stepN(w, 20);
@@ -4137,7 +4139,7 @@ void test_lakitu_follows_drops_eggs_and_respawns(void) {
     l.state = EnemyState::Squashed;
     l.vx = 0.0f;
     l.vy = 0.0f;
-    l.x = 150.0f;
+    l.x = 600.0f;  // on screen near the hero (offscreen enemies are erased)
     l.y = 40.0f;
     int guard = 0;
     while (l.state == EnemyState::Squashed && guard++ < 200) {
@@ -10820,6 +10822,7 @@ void test_world61_enemies_lakitu_stop_and_checkpoint_flagpole(void) {
     k.player.vx = 0.0f;
     k.player.vy = 0.0f;
     k.player.onGround = true;
+    k.enemies[0].x = k.player.x;  // the active Lakitu follows to the new screen
     k.debugStep(InputState{});
     TEST_ASSERT_TRUE(k.cameraX + 240.0f + 48.0f >= 184.0f * 16.0f);
     const float lx = k.enemies[0].x;
@@ -10835,7 +10838,7 @@ void test_world61_enemies_lakitu_stop_and_checkpoint_flagpole(void) {
     k.enemies[0].state = EnemyState::Squashed;
     k.enemies[0].vx = 0.0f;
     k.enemies[0].vy = 0.0f;
-    k.enemies[0].x = 150.0f;
+    k.enemies[0].x = k.player.x;  // keep the falling Lakitu on screen
     k.enemies[0].y = 40.0f;
     int guard = 0;
     while (k.enemies[0].state == EnemyState::Squashed && guard++ < 300) {
@@ -15839,6 +15842,432 @@ void test_world84_flying_frenzy_flame_stream_and_boss_wake(void) {
     }
 }
 
+void test_debug_invincible_blocks_hurt_and_toggles_with_select(void) {
+    // Enemy side contact does not hurt while debug invincibility is on.
+    World w;
+    w.newGame();
+    w.debugSetInvincible(true);
+    TEST_ASSERT_TRUE(w.debugInvincible());
+    Enemy& g = w.enemies[0];
+    g.spawned = true;
+    g.state = EnemyState::Walk;
+    g.type = EnemyType::Goomba;
+    g.w = 14;
+    g.h = 14;
+    g.x = 100.0f;
+    g.y = 13.0f * 16.0f - 14.0f;
+    g.dir = 1;
+    w.teleportPlayerFeet(100.0f, 13.0f * 16.0f);
+    w.player.onGround = true;
+    w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_FALSE(w.player.invulnerable);
+
+    // Direct hurt (firebar/Podoboo/flame/hammer/boss path) is a no-op too.
+    w.hurtPlayerForTest();
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+
+    // Big hero keeps his power form on the same side contact.
+    World b;
+    b.newGame();
+    b.debugSetInvincible(true);
+    b.player.big = true;
+    b.player.height = kPlayerBigHeight;
+    Enemy& gb = b.enemies[0];
+    gb.spawned = true;
+    gb.state = EnemyState::Walk;
+    gb.type = EnemyType::Goomba;
+    gb.w = 14;
+    gb.h = 14;
+    gb.x = 100.0f;
+    gb.y = 13.0f * 16.0f - 14.0f;
+    gb.dir = 1;
+    b.teleportPlayerFeet(100.0f, 13.0f * 16.0f);
+    b.player.onGround = true;
+    b.debugStep(InputState{});
+    TEST_ASSERT_TRUE(b.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(b.player.big);
+    TEST_ASSERT_EQUAL_INT(kPlayerBigHeight, b.player.height);
+
+    // Stomping still defeats the enemy (only damage is suppressed).
+    World st;
+    st.newGame();
+    st.debugSetInvincible(true);
+    Enemy& gs = st.enemies[0];
+    gs.spawned = true;
+    gs.state = EnemyState::Walk;
+    gs.type = EnemyType::Goomba;
+    gs.w = 14;
+    gs.h = 14;
+    gs.x = 100.0f;
+    gs.y = 13.0f * 16.0f - 14.0f;
+    gs.dir = -1;
+    gs.vy = 0.0f;
+    st.player.x = gs.x;
+    st.player.y = gs.y - static_cast<float>(st.player.height) + 8.0f;
+    st.player.vy = 1.0f;
+    st.player.onGround = false;
+    st.debugStep(InputState{});
+    TEST_ASSERT_TRUE(gs.state == EnemyState::Squashed);
+    TEST_ASSERT_EQUAL_UINT32(100, st.score);
+    TEST_ASSERT_TRUE(st.phase == Phase::Playing);
+
+    // Select toggles the mode at runtime (edge-triggered, held = no repeat).
+    World t;
+    t.newGame();
+    InputState sel;
+    sel.select = true;
+    t.debugStep(sel);
+    TEST_ASSERT_TRUE(t.debugInvincible());
+    t.debugStep(sel);
+    TEST_ASSERT_TRUE(t.debugInvincible());
+    t.debugStep(InputState{});
+    t.debugStep(sel);
+    TEST_ASSERT_FALSE(t.debugInvincible());
+
+    // With the mode off, the same side hit kills the small hero again.
+    World off;
+    off.newGame();
+    Enemy& go = off.enemies[0];
+    go.spawned = true;
+    go.state = EnemyState::Walk;
+    go.type = EnemyType::Goomba;
+    go.w = 14;
+    go.h = 14;
+    go.x = 100.0f;
+    go.y = 13.0f * 16.0f - 14.0f;
+    go.dir = 1;
+    off.teleportPlayerFeet(100.0f, 13.0f * 16.0f);
+    off.player.onGround = true;
+    off.debugStep(InputState{});
+    TEST_ASSERT_TRUE(off.phase == Phase::Dying);
+
+    // Pits stay lethal: only hurtPlayer() damage is suppressed.
+    World fall;
+    fall.newGame();
+    fall.debugSetInvincible(true);
+    fall.player.y = 300.0f;
+    fall.player.onGround = false;
+    fall.debugStep(InputState{});
+    TEST_ASSERT_TRUE(fall.phase == Phase::Dying);
+
+    // The mode survives a fresh level start (CLI flag applied before init).
+    World keep;
+    keep.debugSetInvincible(true);
+    keep.debugStartInLevel(LevelId::World84);
+    TEST_ASSERT_TRUE(keep.debugInvincible());
+}
+
+void test_debug_lives_override_survives_resets_and_death(void) {
+    World w;
+    w.debugSetLives(99);
+    TEST_ASSERT_EQUAL_UINT8(99, w.lives);
+    TEST_ASSERT_EQUAL_UINT8(99, w.debugLives());
+
+    // Any level start uses the debug override instead of the default 3.
+    w.debugStartInLevel(LevelId::World81);
+    TEST_ASSERT_EQUAL_UINT8(99, w.lives);
+    TEST_ASSERT_TRUE(w.level == LevelId::World81);
+
+    // One death costs one life and respawns in the same level (no Game Over).
+    w.hurtPlayerForTest();
+    TEST_ASSERT_TRUE(w.phase == Phase::Dying);
+    int guard = 0;
+    while (w.phase == Phase::Dying && guard++ < 300) w.debugStep(InputState{});
+    TEST_ASSERT_TRUE(w.phase == Phase::Playing);
+    TEST_ASSERT_TRUE(w.level == LevelId::World81);
+    TEST_ASSERT_EQUAL_UINT8(98, w.lives);
+
+    // Title boot and a new game still apply the override, and 0 restores 3.
+    w.bootTitle();
+    TEST_ASSERT_EQUAL_UINT8(99, w.lives);
+    w.newGame();
+    TEST_ASSERT_EQUAL_UINT8(99, w.lives);
+    w.debugSetLives(0);
+    w.debugStartInLevel(LevelId::World11);
+    TEST_ASSERT_EQUAL_UINT8(3, w.lives);
+}
+
+void test_stomp_sequence_uses_smb1_floatey_table(void) {
+    // SMB1 FloateyNum control 1..11: 100, 200, 400, 500, 800, 1000, 2000,
+    // 4000, 5000, 8000, then 1-UP. With a normal bounce rhythm StompTimer
+    // decays to zero between stomps, so each stomp selects
+    // control = StompChainCounter + 0.
+    World w;
+    w.newGame();
+    w.enemyCount = 0;
+    const uint16_t expect[10] = {100, 200, 400, 500, 800,
+                                 1000, 2000, 4000, 5000, 8000};
+    uint32_t total = 0;
+    for (int i = 0; i < 11; ++i) {
+        // Fresh Goomba under a falling hero (one per stomp).
+        w.enemyCount = 1;
+        Enemy& g = w.enemies[0];
+        g = Enemy{};
+        g.type = EnemyType::Goomba;
+        g.state = EnemyState::Walk;
+        g.spawned = true;
+        g.w = 14;
+        g.h = 14;
+        g.x = 100.0f;
+        g.y = 13.0f * 16.0f - 14.0f;
+        g.dir = -1;
+        w.player.x = 100.0f;
+        w.player.y = g.y - static_cast<float>(w.player.height) + 8.0f;
+        w.player.vy = 1.0f;
+        w.player.onGround = false;
+        w.player.facingRight = true;
+        const uint8_t livesBefore = w.lives;
+        w.debugStep(InputState{});
+        const bool oneUpSfx = hasSfx(w, Sfx::OneUp);
+        // Empty frame: no stomp, hero stays airborne (chain is not reset),
+        // StompTimer decays one tick.
+        w.enemyCount = 0;
+        w.player.y = 100.0f;
+        w.player.vy = 0.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+        if (i < 10) {
+            total += expect[i];
+            TEST_ASSERT_EQUAL_UINT32(total, w.score);
+            TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(i + 1), w.stompChain);
+            TEST_ASSERT_EQUAL_UINT8(livesBefore, w.lives);
+            TEST_ASSERT_FALSE(oneUpSfx);
+        } else {
+            TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(livesBefore + 1), w.lives);
+            TEST_ASSERT_EQUAL_UINT32(total, w.score);
+            TEST_ASSERT_TRUE(hasOneUpPopup(w));
+            TEST_ASSERT_TRUE(oneUpSfx);
+        }
+    }
+}
+
+void test_shell_stomp_chain_scores_and_one_up_bounce(void) {
+    // Kicking an idle shell from the side on the ground awards 400 (SMB1
+    // control 3 + StompChainCounter 0).
+    {
+        World k;
+        k.newGame();
+        k.enemyCount = 1;
+        Enemy& ks = k.enemies[0];
+        ks = Enemy{};
+        ks.type = EnemyType::Buzzy;
+        ks.state = EnemyState::ShellIdle;
+        ks.spawned = true;
+        ks.w = 14;
+        ks.h = 14;
+        ks.x = 100.0f;
+        ks.y = 13.0f * 16.0f - 14.0f;
+        ks.dir = -1;
+        k.player.x = ks.x - 6.0f;
+        k.player.y = 13.0f * 16.0f - static_cast<float>(k.player.height);
+        k.player.vy = 0.0f;
+        k.player.onGround = true;
+        k.debugStep(InputState{});
+        TEST_ASSERT_TRUE(ks.state == EnemyState::ShellMoving);
+        TEST_ASSERT_EQUAL_UINT32(400, k.score);
+        TEST_ASSERT_EQUAL_UINT8(0, k.stompChain);
+    }
+
+    // Bouncing on the shell without touching the ground alternates kick
+    // points (idle shell: control 3 + chain) and stomp points (moving shell:
+    // HandleStompedShellE). Each stomp is followed by an empty frame so
+    // StompTimer decays as in a normal bounce rhythm:
+    // 400,100,500,200,800,400,1000,500,2000,800,4000,1000,5000,2000,8000,
+    // 4000,1-UP,5000 -> lives 4, score 35700, chain 9.
+    const uint16_t expect[18] = {
+        400, 100, 500, 200, 800, 400, 1000, 500, 2000,
+        800, 4000, 1000, 5000, 2000, 8000, 4000, 0, 5000};
+    World w;
+    w.newGame();
+    w.enemyCount = 1;
+    Enemy& s = w.enemies[0];
+    s = Enemy{};
+    s.type = EnemyType::Buzzy;
+    s.state = EnemyState::ShellIdle;
+    s.spawned = true;
+    s.w = 14;
+    s.h = 14;
+    s.x = 100.0f;
+    s.y = 13.0f * 16.0f - 14.0f;
+    s.dir = -1;
+    uint32_t total = 0;
+    for (int i = 0; i < 18; ++i) {
+        w.player.x = s.x;
+        w.player.y = s.y - static_cast<float>(w.player.height) + 8.0f;
+        w.player.vy = 1.0f;
+        w.player.onGround = false;
+        w.player.facingRight = true;
+        w.debugStep(InputState{});
+        const bool oneUpSfx = hasSfx(w, Sfx::OneUp);
+        total += expect[i];
+        TEST_ASSERT_EQUAL_UINT32(total, w.score);
+        TEST_ASSERT_TRUE(w.player.vy < 0.0f);
+        TEST_ASSERT_FALSE(w.player.onGround);
+        TEST_ASSERT_EQUAL_UINT8(i >= 16 ? 4 : 3, w.lives);
+        TEST_ASSERT_EQUAL(i == 16, oneUpSfx);
+        // Idle shell is kicked away / moving shell stops again, alternating.
+        TEST_ASSERT_TRUE(s.state == ((i % 2 == 0) ? EnemyState::ShellMoving
+                                                   : EnemyState::ShellIdle));
+        // Empty frame: StompTimer decays, hero stays airborne (chain lives).
+        w.player.y = 100.0f;
+        w.player.vy = 0.0f;
+        w.player.onGround = false;
+        w.debugStep(InputState{});
+    }
+    TEST_ASSERT_EQUAL_UINT8(4, w.lives);
+    TEST_ASSERT_EQUAL_UINT32(35700, w.score);
+    TEST_ASSERT_EQUAL_UINT8(9, w.stompChain);
+    TEST_ASSERT_TRUE(hasOneUpPopup(w));
+}
+
+void test_moving_shell_bounce_sfx_only_on_screen(void) {
+    auto placeShellAtPipe28 = [](World& w) -> Enemy& {
+        w.debugStartInLevel(LevelId::World11);
+        w.enemyCount = 1;
+        Enemy& s = w.enemies[0];
+        s = Enemy{};
+        s.type = EnemyType::Buzzy;
+        s.state = EnemyState::ShellMoving;
+        s.spawned = true;
+        s.w = 14;
+        s.h = 14;
+        s.x = 28.0f * 16.0f - 14.0f - 2.0f;  // just left of the pipe at col 28
+        s.y = 13.0f * 16.0f - 14.0f;
+        s.dir = 1;
+        s.vy = 0.0f;
+        return s;
+    };
+
+    // On screen: the bounce plays Sfx::Bump and reverses the shell.
+    World on;
+    Enemy& onShell = placeShellAtPipe28(on);
+    on.cameraX = 221.0f;
+    on.teleportPlayerFeet(20.0f * 16.0f, 13.0f * 16.0f);
+    on.player.onGround = true;
+    on.debugStep(InputState{});
+    TEST_ASSERT_EQUAL_INT(-1, onShell.dir);
+    TEST_ASSERT_TRUE(hasSfx(on, Sfx::Bump));
+
+    // Off screen but still inside the SMB1 72 px offscreen margin (the shell
+    // is 12 px right of the screen edge, so it is not erased yet): the bounce
+    // is silent.
+    World off;
+    Enemy& offShell = placeShellAtPipe28(off);
+    off.cameraX = 180.0f;
+    off.teleportPlayerFeet(200.0f, 13.0f * 16.0f);
+    off.player.onGround = true;
+    off.debugStep(InputState{});
+    TEST_ASSERT_TRUE(offShell.state == EnemyState::ShellMoving);
+    TEST_ASSERT_EQUAL_INT(-1, offShell.dir);
+    TEST_ASSERT_FALSE(hasSfx(off, Sfx::Bump));
+}
+
+void test_offscreen_bounds_erase_matches_smb1(void) {
+    auto makeEnemy = [](World& w, EnemyType type, EnemyState state,
+                        float x) -> Enemy& {
+        w.debugStartInLevel(LevelId::World11);
+        w.enemyCount = 1;
+        Enemy& e = w.enemies[0];
+        e = Enemy{};
+        e.type = type;
+        e.state = state;
+        e.spawned = true;
+        e.w = 14;
+        e.h = 14;
+        e.x = x;
+        e.y = 13.0f * 16.0f - 14.0f;
+        e.dir = 1;
+        return e;
+    };
+    // Player to the right pins the camera at 900 (target below the camera,
+    // which only scrolls forward).
+    auto pinCamera = [](World& w) {
+        w.cameraX = 900.0f;
+        w.teleportPlayerFeet(950.0f, 13.0f * 16.0f);
+        w.player.onGround = true;
+    };
+
+    // Normal enemy left margin: erase below cameraX - 72 (828), keep at 828.
+    World l1;
+    Enemy& el1 = makeEnemy(l1, EnemyType::Buzzy, EnemyState::ShellIdle, 828.0f);
+    pinCamera(l1);
+    l1.debugStep(InputState{});
+    TEST_ASSERT_TRUE(el1.state == EnemyState::ShellIdle);
+    World l2;
+    Enemy& el2 = makeEnemy(l2, EnemyType::Buzzy, EnemyState::ShellIdle, 827.0f);
+    pinCamera(l2);
+    l2.debugStep(InputState{});
+    TEST_ASSERT_TRUE(el2.state == EnemyState::Dead);
+
+    // Right margin: erase at cameraX + 240 + 72 (1212), keep at 1211.
+    World r1;
+    Enemy& er1 = makeEnemy(r1, EnemyType::Buzzy, EnemyState::ShellIdle, 1211.0f);
+    pinCamera(r1);
+    r1.debugStep(InputState{});
+    TEST_ASSERT_TRUE(er1.state == EnemyState::ShellIdle);
+    World r2;
+    Enemy& er2 = makeEnemy(r2, EnemyType::Buzzy, EnemyState::ShellIdle, 1212.0f);
+    pinCamera(r2);
+    r2.debugStep(InputState{});
+    TEST_ASSERT_TRUE(er2.state == EnemyState::Dead);
+
+    // The reported case: a moving shell left far behind is erased instead of
+    // bouncing between pipes and coming back.
+    World back;
+    Enemy& eb = makeEnemy(back, EnemyType::Buzzy, EnemyState::ShellMoving, 432.0f);
+    pinCamera(back);
+    back.debugStep(InputState{});
+    TEST_ASSERT_TRUE(eb.state == EnemyState::Dead);
+
+    // Hammer Bro and Piranha Plant use the narrower 16 px left margin.
+    World p1;
+    Enemy& ep1 = makeEnemy(p1, EnemyType::PiranhaPlant, EnemyState::Piranha, 884.0f);
+    ep1.w = 16;
+    ep1.h = 24;
+    ep1.dir = 0;
+    pinCamera(p1);
+    p1.debugStep(InputState{});
+    TEST_ASSERT_TRUE(ep1.state == EnemyState::Piranha);
+    World p2;
+    Enemy& ep2 = makeEnemy(p2, EnemyType::PiranhaPlant, EnemyState::Piranha, 883.0f);
+    ep2.w = 16;
+    ep2.h = 24;
+    ep2.dir = 0;
+    pinCamera(p2);
+    p2.debugStep(InputState{});
+    TEST_ASSERT_TRUE(ep2.state == EnemyState::Dead);
+
+    // Piranha Plant and the Spiny egg are exempt on the right side.
+    World pr;
+    Enemy& epr = makeEnemy(pr, EnemyType::PiranhaPlant, EnemyState::Piranha, 1300.0f);
+    epr.w = 16;
+    epr.h = 24;
+    epr.dir = 0;
+    pinCamera(pr);
+    pr.debugStep(InputState{});
+    TEST_ASSERT_TRUE(epr.state == EnemyState::Piranha);
+
+    World sp;
+    Enemy& esp = makeEnemy(sp, EnemyType::Spiny, EnemyState::Walk, 1300.0f);
+    esp.spinyEgg = true;
+    esp.y = 100.0f;
+    esp.vy = 0.0f;
+    pinCamera(sp);
+    sp.debugStep(InputState{});
+    TEST_ASSERT_TRUE(esp.state == EnemyState::Walk);
+    TEST_ASSERT_TRUE(esp.spinyEgg);
+
+    // Flying Cheep-cheeps (dry-room arc) are exempt from the horizontal check.
+    World fc;
+    Enemy& efc = makeEnemy(fc, EnemyType::CheepRed, EnemyState::Walk, 700.0f);
+    efc.y = 100.0f;
+    efc.vy = 0.0f;
+    pinCamera(fc);
+    fc.debugStep(InputState{});
+    TEST_ASSERT_TRUE(efc.state == EnemyState::Walk);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_new_game_state);
@@ -16005,5 +16434,11 @@ int main(int, char**) {
     RUN_TEST(test_world84_lift_over_lava_survival_and_step_off_kills);
     RUN_TEST(test_world84_water_death_respawns_on_pipe_b);
     RUN_TEST(test_world84_flying_frenzy_flame_stream_and_boss_wake);
+    RUN_TEST(test_debug_invincible_blocks_hurt_and_toggles_with_select);
+    RUN_TEST(test_debug_lives_override_survives_resets_and_death);
+    RUN_TEST(test_stomp_sequence_uses_smb1_floatey_table);
+    RUN_TEST(test_shell_stomp_chain_scores_and_one_up_bounce);
+    RUN_TEST(test_moving_shell_bounce_sfx_only_on_screen);
+    RUN_TEST(test_offscreen_bounds_erase_matches_smb1);
     return UNITY_END();
 }

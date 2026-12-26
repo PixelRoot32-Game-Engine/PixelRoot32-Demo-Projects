@@ -23,6 +23,10 @@
 //   --window      do not force SDL dummy video (needed for --realtime vsync)
 //   --focus       realtime only: re-assert the bench window as foreground
 //   --present     in fixed mode, also present each frame (vsync)
+//   --debug       debug invincibility (alias --invincible): enemy/hazard
+//                 damage ignored; HUD shows DEBUG
+//   --lives <n>   debug lives override: start every game/level reset with n
+//                 lives instead of 3 (max 250)
 //
 // Scenarios (scripted buttons per frame):
 //   idle      no input
@@ -2451,6 +2455,8 @@ int main(int argc, char* argv[]) {
     bool present = false;
     bool window = false;
     bool focus = false;
+    bool debugInvincible = false;
+    int startLives = 0;
     std::string levelArg;
     int roomArg = -1;
     bool hasTeleport = false;
@@ -2488,6 +2494,10 @@ int main(int argc, char* argv[]) {
             window = true;
         } else if (a == "--focus") {
             focus = true;
+        } else if (a == "--debug" || a == "--invincible") {
+            debugInvincible = true;
+        } else if (a == "--lives" && argi + 1 < argc) {
+            startLives = std::atoi(argv[++argi]);
         } else if (!a.empty() && a[0] != '-' && scenario == "runjump" && argi == 1) {
             scenario = a;
         } else if (!a.empty() && a[0] != '-' && frames < 0) {
@@ -2574,6 +2584,13 @@ int main(int argc, char* argv[]) {
             : world13 ? superpixelroot::rules::LevelId::World13
             : world12 ? superpixelroot::rules::LevelId::World12
                       : superpixelroot::rules::LevelId::World11);
+    }
+    if (debugInvincible) {
+        superPixelrootScene.setDebugInvincible(true);
+    }
+    if (startLives > 0) {
+        const int clamped = startLives > 250 ? 250 : startLives;
+        superPixelrootScene.setDebugLives(static_cast<uint8_t>(clamped));
     }
     engine.init();
     engine.setScene(&superPixelrootScene);

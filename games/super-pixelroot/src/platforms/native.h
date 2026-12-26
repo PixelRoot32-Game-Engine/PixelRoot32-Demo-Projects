@@ -1,6 +1,7 @@
 #ifdef PLATFORM_NATIVE
 
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 
 #include <SDL2/SDL.h>
@@ -97,14 +98,24 @@ superpixelroot::SuperPixelrootScene superPixelrootScene;
 
 int main(int argc, char* argv[]) {
     // Optional `--level <1-1|...|6-4|7-1|7-2|7-3|7-4|8-1|8-2|8-3|8-4|11|...|64|71|...|74|81|...|84|1|2|3|4>`
-    // to start a level, and `--viewer` for the frozen level viewer
-    // (Left/Right pan, X fast pan, Up/Down room, Enter next level).
+    // to start a level, `--debug` (alias `--invincible`) to start with debug
+    // invincibility (enemy/hazard damage ignored), `--lives <n>` to start
+    // each game/level reset with n lives (debug lives override, max 250), and
+    // `--viewer` for the frozen level viewer (Left/Right pan, X fast pan,
+    // Up/Down room, Enter next level).
     bool viewer = false;
+    bool debugInvincible = false;
+    int startLives = 0;
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
         if (std::strcmp(a, "--viewer") == 0 ||
             std::strcmp(a, "--inspect") == 0) {
             viewer = true;
+        } else if (std::strcmp(a, "--debug") == 0 ||
+                   std::strcmp(a, "--invincible") == 0) {
+            debugInvincible = true;
+        } else if (std::strcmp(a, "--lives") == 0 && i + 1 < argc) {
+            startLives = std::atoi(argv[++i]);
         } else if (std::strcmp(a, "--level") == 0 && i + 1 < argc) {
             const char* v = argv[++i];
             if (std::strcmp(v, "8-4") == 0 || std::strcmp(v, "84") == 0) {
@@ -230,6 +241,13 @@ int main(int argc, char* argv[]) {
     }
     if (viewer) {
         superPixelrootScene.setViewerMode(true);
+    }
+    if (debugInvincible) {
+        superPixelrootScene.setDebugInvincible(true);
+    }
+    if (startLives > 0) {
+        const int clamped = startLives > 250 ? 250 : startLives;
+        superPixelrootScene.setDebugLives(static_cast<uint8_t>(clamped));
     }
 
 #ifdef _WIN32
