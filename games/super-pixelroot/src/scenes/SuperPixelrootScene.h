@@ -193,12 +193,16 @@ private:
     SfxScheduler sfxScheduler;
 
     void runOneTick();
+    /// Read the current input: the scripted override when set, else the engine input manager.
+    rules::InputState readInput() const;
     void syncActorFromRules();
     void syncPlatformActors();
     void cleanupStaticBodies();
     void cleanupPlatformActors();
     void rebuildForLevel();
     void rebuildTileBodiesOnly();
+    /// Rebuild the static bodies of the current room (tiles, blocks, hazards).
+    void buildRoomBodies();
     void rebuildPlatforms();
     void buildTileBodies(const pixelroot32::physics::TileBehaviorLayer& layer,
                          const pixelroot32::gameplay::RoomData& room);
@@ -211,10 +215,8 @@ private:
     void applyMusicCue(rules::MusicCue cue);
     void syncMusicPause();
     void syncHurryTempo();
-    void applySfx(rules::Sfx sfx);
     void playSfx(rules::Sfx sfx);
 
-    void drawWorld(pr32::graphics::Renderer& renderer, int cameraX);
     void drawPlatforms(pr32::graphics::Renderer& renderer);
     void drawLevelTexts(pr32::graphics::Renderer& renderer);
     void drawCastleMessage(pr32::graphics::Renderer& renderer);
