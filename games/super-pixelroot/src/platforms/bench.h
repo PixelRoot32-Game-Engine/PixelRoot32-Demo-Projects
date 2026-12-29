@@ -251,6 +251,7 @@
 #include <graphics/Renderer.h>
 #include <platforms/EngineConfig.h>
 
+#include "platforms/LevelArg.h"
 #include "scenes/SuperPixelrootScene.h"
 
 namespace pr32 = pixelroot32;
@@ -2517,73 +2518,12 @@ int main(int argc, char* argv[]) {
 
     if (scenario == "viewer") {
         superPixelrootScene.setViewerMode(true);
-        const bool world84 = (levelArg == "8-4" || levelArg == "84");
-        const bool world83 = (levelArg == "8-3" || levelArg == "83");
-        const bool world82 = (levelArg == "8-2" || levelArg == "82");
-        const bool world81 = (levelArg == "8-1" || levelArg == "81");
-        const bool world74 = (levelArg == "7-4" || levelArg == "74");
-        const bool world73 = (levelArg == "7-3" || levelArg == "73");
-        const bool world72 = (levelArg == "7-2" || levelArg == "72");
-        const bool world71 = (levelArg == "7-1" || levelArg == "71");
-        const bool world64 = (levelArg == "6-4" || levelArg == "64");
-        const bool world63 = (levelArg == "6-3" || levelArg == "63");
-        const bool world62 = (levelArg == "6-2" || levelArg == "62");
-        const bool world61 = (levelArg == "6-1" || levelArg == "61");
-        const bool world54 = (levelArg == "5-4" || levelArg == "54");
-        const bool world53 = (levelArg == "5-3" || levelArg == "53");
-        const bool world52 = (levelArg == "5-2" || levelArg == "52");
-        const bool world51 = (levelArg == "5-1" || levelArg == "51");
-        const bool world44 = (levelArg == "4-4" || levelArg == "44");
-        const bool world43 = (levelArg == "4-3" || levelArg == "43");
-        const bool world42 = (levelArg == "4-2" || levelArg == "42");
-        const bool world41 = (levelArg == "4-1" || levelArg == "41");
-        const bool world34 = (levelArg == "3-4" || levelArg == "34");
-        const bool world33 = (levelArg == "3-3" || levelArg == "33");
-        const bool world32 = (levelArg == "3-2" || levelArg == "32");
-        const bool world31 = (levelArg == "3-1" || levelArg == "31");
-        const bool world24 = (levelArg == "2-4" || levelArg == "24");
-        const bool world23 = (levelArg == "2-3" || levelArg == "23");
-        const bool world22 = (levelArg == "2-2" || levelArg == "22");
-        const bool world21 = (levelArg == "2-1" || levelArg == "21");
-        const bool world14 = (levelArg == "1-4" || levelArg == "14" ||
-                              levelArg == "4");
-        const bool world13 = (levelArg == "1-3" || levelArg == "13" ||
-                              levelArg == "3");
-        const bool world12 = (levelArg == "1-2" || levelArg == "12" ||
-                              levelArg == "2");
-        superPixelrootScene.setStartLevel(
-            world84 ? superpixelroot::rules::LevelId::World84
-            : world83 ? superpixelroot::rules::LevelId::World83
-            : world82 ? superpixelroot::rules::LevelId::World82
-            : world81 ? superpixelroot::rules::LevelId::World81
-            : world74 ? superpixelroot::rules::LevelId::World74
-            : world73 ? superpixelroot::rules::LevelId::World73
-            : world72 ? superpixelroot::rules::LevelId::World72
-            : world71 ? superpixelroot::rules::LevelId::World71
-            : world64 ? superpixelroot::rules::LevelId::World64
-            : world63 ? superpixelroot::rules::LevelId::World63
-            : world62 ? superpixelroot::rules::LevelId::World62
-            : world61 ? superpixelroot::rules::LevelId::World61
-            : world54 ? superpixelroot::rules::LevelId::World54
-            : world53 ? superpixelroot::rules::LevelId::World53
-            : world52 ? superpixelroot::rules::LevelId::World52
-            : world51 ? superpixelroot::rules::LevelId::World51
-            : world44 ? superpixelroot::rules::LevelId::World44
-            : world43 ? superpixelroot::rules::LevelId::World43
-            : world42 ? superpixelroot::rules::LevelId::World42
-            : world41 ? superpixelroot::rules::LevelId::World41
-            : world34 ? superpixelroot::rules::LevelId::World34
-            : world33 ? superpixelroot::rules::LevelId::World33
-            : world32 ? superpixelroot::rules::LevelId::World32
-            : world31 ? superpixelroot::rules::LevelId::World31
-            : world24 ? superpixelroot::rules::LevelId::World24
-            : world23 ? superpixelroot::rules::LevelId::World23
-            : world22 ? superpixelroot::rules::LevelId::World22
-            : world21 ? superpixelroot::rules::LevelId::World21
-            : world14 ? superpixelroot::rules::LevelId::World14
-            : world13 ? superpixelroot::rules::LevelId::World13
-            : world12 ? superpixelroot::rules::LevelId::World12
-                      : superpixelroot::rules::LevelId::World11);
+        superpixelroot::rules::LevelId id;
+        if (superpixelroot::platform::parseLevelId(levelArg.c_str(), id)) {
+            superPixelrootScene.setStartLevel(id);
+        } else {
+            superPixelrootScene.setStartLevel(superpixelroot::rules::LevelId::World11);
+        }
     }
     if (debugInvincible) {
         superPixelrootScene.setDebugInvincible(true);
