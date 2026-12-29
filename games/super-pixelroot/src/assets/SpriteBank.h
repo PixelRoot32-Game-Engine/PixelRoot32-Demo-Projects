@@ -2,14 +2,12 @@
 
 // Sprite descriptors for the compiled PixelRoot32 Sprite Compiler headers.
 // Each header is generated from assets_src/sprites/<sheet>/<sheet>.pr32sprite
-// by `pr32-sprite-compiler` (see _ref/tools/gen_sprites.py); this file only
+// by `pr32-sprite-compiler`; this file only
 // joins the generated 4bpp arrays into engine Sprite4bpp descriptors.
 //
-// Art style: flat geometric PixelRoot look (see _ref/Super - PixelRoot -
-// Style.png and _ref/Player Sprite - Style.png) with cell sizes and general
-// proportions taken from the NES reference sheets (_ref/mario adnd luigi.png,
-// items.png, enemies.png) -- solid palette fills, crisp stair-step shapes, no
-// outlines. Animation frame ranges:
+// Art style: flat geometric PixelRoot look with consistent cell sizes and
+// general proportions across the sprite bank -- solid palette fills, crisp
+// stair-step shapes, no outlines. Animation frame ranges:
 //   small hero : 16x16 cells (NES small-Mario size); idle 2 (blink), walk 4,
 //                run 4, skid, jump 4 (takeoff, rise, apex, fall), dead,
 //                climb 2
